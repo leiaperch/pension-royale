@@ -16,25 +16,24 @@ namespace PensionRoyale.Menu
         [SerializeField, Tooltip("Point regardé. Si vide, l'origine du monde.")]
         private Transform pivot;
 
-        [SerializeField, Tooltip("Hauteur du point visé au-dessus du pivot.")]
-        private float lookAtHeight = 1.6f;
+        [SerializeField, Tooltip("Hauteur du point visé au-dessus du pivot. Plus elle est haute, moins la caméra plonge et moins on voit de pelouse vide.")]
+        private float lookAtHeight = 1.8f;
 
-        [Header("Orbite")]
-        [SerializeField] private float radius = 13f;
-        [SerializeField] private float height = 4.2f;
-        [SerializeField] private float startAngleDegrees = 18f;
-        [SerializeField] private float degreesPerSecond = 3f;
+        [Header("Balayage")]
+        [Tooltip("Un aller-retour lent, pas une orbite complète : derrière, il n'y a que " +
+                 "l'arrière de la maison, et la barrière du fond finirait par passer devant.")]
+        [SerializeField] private float radius = 8.5f;
+
+        [SerializeField] private float height = 3.4f;
+        [SerializeField] private float centreAngleDegrees;
+        [SerializeField] private float sweepAmplitudeDegrees = 22f;
+
+        [Tooltip("Durée d'un aller-retour complet, en secondes.")]
+        [SerializeField] private float sweepPeriod = 34f;
 
         [Header("Flottement")]
         [SerializeField] private float bobAmplitude = 0.35f;
         [SerializeField] private float bobSpeed = 0.4f;
-
-        private float _angle;
-
-        private void Awake()
-        {
-            _angle = startAngleDegrees;
-        }
 
         private void OnEnable()
         {
@@ -43,20 +42,17 @@ namespace PensionRoyale.Menu
 
         private void LateUpdate()
         {
-            _angle += degreesPerSecond * Time.deltaTime;
-
-            if (_angle >= 360f)
-            {
-                _angle -= 360f;
-            }
-
             Apply();
         }
 
         private void Apply()
         {
             var center = pivot != null ? pivot.position : Vector3.zero;
-            var radians = _angle * Mathf.Deg2Rad;
+
+            var phase = sweepPeriod > 0.01f ? Time.time * (2f * Mathf.PI / sweepPeriod) : 0f;
+            var angle = centreAngleDegrees + Mathf.Sin(phase) * sweepAmplitudeDegrees;
+
+            var radians = angle * Mathf.Deg2Rad;
             var bob = Mathf.Sin(Time.time * bobSpeed) * bobAmplitude;
 
             transform.position = center + new Vector3(

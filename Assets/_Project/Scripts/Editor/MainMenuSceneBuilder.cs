@@ -31,7 +31,7 @@ namespace PensionRoyale.EditorTools
             BuildLighting();
             BuildPostProcessing();
             var pivot = new GameObject("Pivot").transform;
-            pivot.position = new Vector3(0f, 0.5f, 5.5f);
+            pivot.position = new Vector3(0f, 0.5f, 4f);
 
             BuildGround();
             BuildPension();
@@ -153,23 +153,97 @@ namespace PensionRoyale.EditorTools
 
         private static void BuildDogs()
         {
-            var controller = Find<AnimatorController>("Animation_Dog");
+            // Trois postures différentes : assis qui remue la queue, debout qui renifle,
+            // couché qui dort. Un menu où les trois chiens font la même chose au même
+            // moment se voit tout de suite.
+            SpawnDog("SK_Dog_GoldenRetrieve_01", new Vector3(-2.6f, 0f, 1.8f), 140f,
+                BuildLoopingController("_POLYGON_Dog_Action_Sitting_TailWag", "Golden", 0f));
 
-            // Triangle large au milieu du jardin : quel que soit l'angle de l'orbite,
-            // au moins un chien reste dans le cadre.
-            SpawnDog("SK_Dog_GoldenRetrieve_01", new Vector3(-2.2f, 0f, 5.6f), 155f, controller);
-            SpawnDog("SK_Dog_Husky_01", new Vector3(1.9f, 0f, 7.4f), 215f, controller);
-            SpawnDog("SK_Dog_Shiba_01", new Vector3(0.4f, 0f, 3.4f), 25f, controller);
+            SpawnDog("SK_Dog_Husky_01", new Vector3(-4.8f, 0f, 4.6f), 175f,
+                BuildLoopingController("_POLYGON_Dog_Action_Standing_Sniff", "Husky", 0.35f));
+
+            SpawnDog("SK_Dog_Shiba_01", new Vector3(1.9f, 0f, 3.2f), 40f,
+                BuildLoopingController("_POLYGON_Dog_Sleep_Idle", "Shiba", 0.7f));
+        }
+
+        /// <summary>
+        /// Contrôleur à un seul état, bouclé par une transition de l'état vers lui-même.
+        /// Passer par la transition plutôt que par le drapeau de boucle de la clip permet
+        /// de faire tourner n'importe quelle animation du pack, y compris celles que
+        /// Synty n'a pas marquées comme bouclables.
+        /// </summary>
+        private static AnimatorController BuildLoopingController(string clipFile, string label, float cycleOffset)
+        {
+            var clip = FindClip(clipFile);
+
+            if (clip == null)
+            {
+                Debug.LogWarning($"[MainMenu] Animation introuvable : {clipFile}");
+                return null;
+            }
+
+            var path = $"Assets/_Project/Settings/Menu_{label}.controller";
+            AssetDatabase.DeleteAsset(path);
+
+            var controller = AnimatorController.CreateAnimatorControllerAtPathWithClip(path, clip);
+            var state = controller.layers[0].stateMachine.defaultState;
+
+            // Décalage de phase pour que les trois chiens ne soient pas synchrones.
+            state.cycleOffset = cycleOffset;
+
+            var loop = state.AddTransition(state);
+            loop.hasExitTime = true;
+            loop.exitTime = 1f;
+            loop.duration = 0.2f;
+
+            EditorUtility.SetDirty(controller);
+            return controller;
+        }
+
+        /// <summary>
+        /// Les clips du pack sont des sous-assets de FBX. Il faut écarter la clip
+        /// « __preview__ » que Unity génère pour l'aperçu de l'inspecteur.
+        /// </summary>
+        private static AnimationClip FindClip(string fbxName)
+        {
+            foreach (var guid in AssetDatabase.FindAssets($"{fbxName} t:Model"))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+
+                if (System.IO.Path.GetFileNameWithoutExtension(path) != fbxName)
+                {
+                    continue;
+                }
+
+                foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(path))
+                {
+                    if (asset is AnimationClip clip && !clip.name.StartsWith("__preview__"))
+                    {
+                        return clip;
+                    }
+                }
+            }
+
+            return null;
         }
 
         private static void SpawnDog(string prefabName, Vector3 position, float rotationY, AnimatorController controller)
         {
-            var dog = Place(prefabName, position, rotationY);
+            // Les clips Synty portent du root motion : dès qu'un contrôleur est assigné,
+            // l'éditeur écrit la position de la racine et le chien décolle du sol.
+            // On garde donc la position sur un ancrage parent, que l'animation ne touche pas.
+            var anchor = new GameObject($"Ancrage {prefabName}");
+            anchor.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, rotationY, 0f));
+
+            var dog = Place(prefabName, Vector3.zero, 0f, 1f, anchor.transform);
 
             if (dog == null)
             {
                 return;
             }
+
+            dog.transform.localPosition = Vector3.zero;
+            dog.transform.localRotation = Quaternion.identity;
 
             var animator = dog.GetComponentInChildren<Animator>();
 
@@ -296,16 +370,18 @@ namespace PensionRoyale.EditorTools
             // dans l'éditeur.
             // Cadrage rapproché : le sujet du menu, ce sont les chiens, pas l'architecture.
             // À 30 unités un chien d'un mètre faisait trois pixels.
-            const float startAngle = 18f;
-            const float radius = 13f;
-            const float height = 4.2f;
+            // Doit rester cohérent avec les valeurs par défaut de MenuCameraDrift.
+            const float startAngle = 0f;
+            const float radius = 8.5f;
+            const float height = 3.4f;
+            const float lookAtHeight = 1.8f;
 
             var radians = startAngle * Mathf.Deg2Rad;
             cameraObject.transform.position = pivot.position + new Vector3(
                 Mathf.Sin(radians) * radius,
                 height,
                 Mathf.Cos(radians) * radius);
-            cameraObject.transform.LookAt(pivot.position + Vector3.up * 1.6f);
+            cameraObject.transform.LookAt(pivot.position + Vector3.up * lookAtHeight);
         }
 
         // -------------------------------------------------------------------- UI
@@ -334,16 +410,20 @@ namespace PensionRoyale.EditorTools
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             var rounded = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
 
-            MakeLabel(canvasObject.transform, "Pension", new Vector2(0f, 300f), 64, font,
+            // Toute l'interface est calée à gauche : la moitié droite du cadre reste
+            // libre pour les chiens, qui sont le sujet du menu.
+            const float column = -520f;
+
+            MakeLabel(canvasObject.transform, "Pension", new Vector2(column, 300f), 64, font,
                 new Color(0.18f, 0.71f, 0.77f));
-            MakeLabel(canvasObject.transform, "ROYALE", new Vector2(0f, 210f), 110, font,
+            MakeLabel(canvasObject.transform, "ROYALE", new Vector2(column, 208f), 110, font,
                 new Color(1f, 0.79f, 0.24f));
 
-            MakeButton(canvasObject.transform, "Reprendre", new Vector2(0f, 30f), rounded, font,
+            MakeButton(canvasObject.transform, "Reprendre", new Vector2(column, 40f), rounded, font,
                 new Color(1f, 0.79f, 0.24f), new Color(0.18f, 0.13f, 0.05f));
-            MakeButton(canvasObject.transform, "Nouvelle pension", new Vector2(0f, -70f), rounded, font,
+            MakeButton(canvasObject.transform, "Nouvelle pension", new Vector2(column, -60f), rounded, font,
                 new Color(0.18f, 0.71f, 0.77f), Color.white);
-            MakeButton(canvasObject.transform, "Le Dex des races", new Vector2(0f, -170f), rounded, font,
+            MakeButton(canvasObject.transform, "Le Dex des races", new Vector2(column, -160f), rounded, font,
                 new Color(0.18f, 0.71f, 0.77f), Color.white);
         }
 
@@ -365,7 +445,7 @@ namespace PensionRoyale.EditorTools
             outline.effectDistance = new Vector2(4f, -4f);
 
             var rect = go.GetComponent<RectTransform>();
-            rect.sizeDelta = new Vector2(900f, size + 30f);
+            rect.sizeDelta = new Vector2(760f, size + 30f);
             rect.anchoredPosition = position;
         }
 
