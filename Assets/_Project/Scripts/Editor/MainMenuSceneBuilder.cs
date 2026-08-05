@@ -5,6 +5,7 @@ using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
@@ -392,7 +393,12 @@ namespace PensionRoyale.EditorTools
             {
                 var es = new GameObject("EventSystem");
                 es.AddComponent<EventSystem>();
-                es.AddComponent<StandaloneInputModule>();
+
+                // InputSystemUIInputModule et surtout pas StandaloneInputModule :
+                // le projet est en New Input System seul (GDD §7.3), et l'ancien module
+                // lit UnityEngine.Input, ce qui lève une InvalidOperationException
+                // dès la première frame.
+                es.AddComponent<InputSystemUIInputModule>();
             }
 
             var canvasObject = new GameObject("Canvas menu");
