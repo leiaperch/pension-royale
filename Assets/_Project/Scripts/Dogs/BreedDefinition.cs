@@ -1,0 +1,141 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace PensionRoyale.Dogs
+{
+    /// <summary>
+    /// Multiplicateur appliqué à la vitesse de chute d'un besoin pour une race donnée.
+    /// Un husky vide son besoin de jeu bien plus vite qu'un shiba.
+    /// </summary>
+    [Serializable]
+    public struct NeedModifier
+    {
+        public NeedType need;
+
+        [Tooltip("1 = vitesse normale. 2 = le besoin se vide deux fois plus vite.")]
+        [Range(0.25f, 3f)] public float decayMultiplier;
+    }
+
+    /// <summary>
+    /// Tout ce qui définit une race. Ticket J1-03.
+    ///
+    /// Le pack Synty fournit les 18 races comme autant de maillages d'un même FBX sur un
+    /// squelette unique (voir docs/DECISIONS.md, D-008). Une race est donc décrite ici par
+    /// un prefab et ses matériaux de robe, pas par un rig ni des animations qui lui
+    /// seraient propres : les 88 clips sont communs à tout le monde.
+    ///
+    /// Objectif de conception : ajouter une race ne doit demander aucune ligne de C#.
+    /// </summary>
+    [CreateAssetMenu(
+        fileName = "Breed_",
+        menuName = "Pension Royale/Race",
+        order = 0)]
+    public class BreedDefinition : ScriptableObject
+    {
+        [Header("Identité")]
+        [SerializeField, Tooltip("Identifiant stable, jamais affiché. Ne plus le changer une fois des sauvegardes créées.")]
+        private string breedId = "husky";
+
+        [SerializeField, Tooltip("Nom affiché à la joueuse.")]
+        private string displayName = "Husky sibérien";
+
+        [SerializeField] private DogSize size = DogSize.Large;
+        [SerializeField] private DogRarity rarity = DogRarity.Common;
+
+        [Header("Apparence")]
+        [SerializeField, Tooltip("Prefab Synty de la race, par exemple SK_Dog_Husky_01.")]
+        private GameObject modelPrefab;
+
+        [SerializeField, Tooltip("Robes disponibles. La première sert de robe par défaut.")]
+        private Material[] coatVariants = Array.Empty<Material>();
+
+        [Header("Comportement")]
+        [SerializeField] private Temperament temperament = new Temperament(0.5f, 0.5f, 0.5f);
+
+        [SerializeField, Tooltip("Besoins qui se vident plus ou moins vite que la normale pour cette race.")]
+        private NeedModifier[] needModifiers = Array.Empty<NeedModifier>();
+
+        [Header("Économie")]
+        [SerializeField, Tooltip("Pièces versées pour un séjour d'une journée à satisfaction pleine, avant multiplicateur de prestige.")]
+        private int baseDailyFee = 40;
+
+        [SerializeField, Tooltip("Palier de prestige à partir duquel la race apparaît dans la file d'attente.")]
+        private int prestigeRequired;
+
+        [Header("Dex")]
+        [SerializeField, TextArea(3, 6)] private string dexEntry;
+
+        public string BreedId => breedId;
+        public string DisplayName => displayName;
+        public DogSize Size => size;
+        public DogRarity Rarity => rarity;
+        public GameObject ModelPrefab => modelPrefab;
+        public IReadOnlyList<Material> CoatVariants => coatVariants;
+        public Temperament Temperament => temperament;
+        public int BaseDailyFee => baseDailyFee;
+        public int PrestigeRequired => prestigeRequired;
+        public string DexEntry => dexEntry;
+
+        /// <summary>
+        /// Multiplicateur de dégradation pour un besoin. Renvoie 1 si la race n'a pas
+        /// de particularité sur ce besoin.
+        /// </summary>
+        public float GetDecayMultiplier(NeedType need)
+        {
+            for (var i = 0; i < needModifiers.Length; i++)
+            {
+                if (needModifiers[i].need == need)
+                {
+                    return needModifiers[i].decayMultiplier;
+                }
+            }
+
+            return 1f;
+        }
+
+        /// <summary>
+        /// Robe correspondant à l'index donné, ramené dans les bornes. Renvoie null si la
+        /// race n'a aucune robe renseignée, ce qui est une erreur de données et non un cas
+        /// de jeu normal.
+        /// </summary>
+        public Material GetCoat(int index)
+        {
+            if (coatVariants.Length == 0)
+            {
+                return null;
+            }
+
+            return coatVariants[Mathf.Abs(index) % coatVariants.Length];
+        }
+
+        /// <summary>
+        /// Échelle appliquée au modèle. Tous les chiens Synty partagent le même squelette,
+        /// c'est l'échelle qui distingue un shiba d'un husky à l'écran.
+        /// </summary>
+        public float GetScale()
+        {
+            switch (size)
+            {
+                case DogSize.Small:  return 0.75f;
+                case DogSize.Large:  return 1.15f;
+                default:             return 1f;
+            }
+        }
+
+#if UNITY_EDITOR
+        private void OnValidate()
+        {
+            if (string.IsNullOrWhiteSpace(breedId))
+            {
+                Debug.LogWarning($"[{name}] breedId est vide, la race sera introuvable en base.", this);
+            }
+
+            if (baseDailyFee < 1)
+            {
+                baseDailyFee = 1;
+            }
+        }
+#endif
+    }
+}

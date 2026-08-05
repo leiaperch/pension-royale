@@ -117,7 +117,13 @@ ces animations toutes faites.
 
 ---
 
-### J1-03 — Données de race (`BreedDefinition`) · M
+### J1-03 — Données de race (`BreedDefinition`) · M · **fait le 2026-08-06**
+`BreedDefinition`, `BreedDatabase`, `Temperament` et `NeedModifier` dans
+`Assets/_Project/Scripts/Dogs/`. Les 4 races sont générées par `BreedSeeder`
+(menu *Pension Royale → Générer les races du jalon 1*), rejouable sans doublon :
+golden retriever, husky, shiba, dalmatien, avec **10 robes** ramassées automatiquement
+par préfixe. Le nombre de robes n'est pas codé en dur, le dalmatien n'en a qu'une.
+
 **Intention** : rendre l'ajout d'une race possible sans code.
 **Critères d'acceptation**
 - ScriptableObject avec : id, nom affiché, gabarit (S/M/L), prefab de mesh, liste de

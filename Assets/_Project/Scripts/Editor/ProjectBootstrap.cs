@@ -61,28 +61,30 @@ namespace PensionRoyale.EditorTools
 
         private static UniversalRenderPipelineAsset CreateUrpPipeline()
         {
-            var existing = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(UrpAssetPath);
-            if (existing != null)
+            var urp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(UrpAssetPath);
+
+            if (urp == null)
             {
-                Debug.Log("[Bootstrap] Asset URP déjà présent, réutilisé.");
-                return existing;
+                var rendererData = ScriptableObject.CreateInstance<UniversalRendererData>();
+                AssetDatabase.CreateAsset(rendererData, RendererPath);
+
+                urp = UniversalRenderPipelineAsset.Create(rendererData);
+                urp.name = "PensionRoyale_URP";
+                AssetDatabase.CreateAsset(urp, UrpAssetPath);
+                Debug.Log("[Bootstrap] Pipeline URP créé.");
             }
 
-            var rendererData = ScriptableObject.CreateInstance<UniversalRendererData>();
-            AssetDatabase.CreateAsset(rendererData, RendererPath);
-
-            var urp = UniversalRenderPipelineAsset.Create(rendererData);
-            urp.name = "PensionRoyale_URP";
-
-            // Réglages mobiles, voir GDD §7.2 : un seul niveau de qualité, cascade unique,
-            // MSAA 2x, pas de HDR. Le style bas-poly Synty n'a besoin de rien de plus.
+            // Réglages réappliqués à chaque exécution, y compris sur un asset existant,
+            // sinon changer une valeur ici resterait sans effet.
             urp.msaaSampleCount = 2;
-            urp.supportsHDR = false;
             urp.shadowDistance = 30f;
             urp.shadowCascadeCount = 1;
 
-            AssetDatabase.CreateAsset(urp, UrpAssetPath);
-            Debug.Log("[Bootstrap] Pipeline URP créé.");
+            // HDR activé : sans lui les valeurs sont tranchées à 1 avant le tone mapping,
+            // et les aplats saturés de Synty virent au blanc.
+            urp.supportsHDR = true;
+
+            EditorUtility.SetDirty(urp);
             return urp;
         }
 
@@ -107,12 +109,13 @@ namespace PensionRoyale.EditorTools
             PlayerSettings.productName = "Pension Royale";
             PlayerSettings.colorSpace = ColorSpace.Linear;
 
-            // Mobile tenu à la main, en portrait, sans rotation.
-            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
-            PlayerSettings.allowedAutorotateToPortrait = true;
+            // Paysage : on regarde dans une chambre en 3D, le portrait l'écraserait.
+            // Décidé le 2026-08-06, voir GDD §7.3.
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            PlayerSettings.allowedAutorotateToPortrait = false;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
-            PlayerSettings.allowedAutorotateToLandscapeLeft = false;
-            PlayerSettings.allowedAutorotateToLandscapeRight = false;
 
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.leia.pensionroyale");
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;

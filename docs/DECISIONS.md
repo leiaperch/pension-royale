@@ -432,6 +432,14 @@ La boutique de décoration demandera plus de props d'intérieur que le Town Pack
 fournit. C'est réel, mais **on ne sait pas encore combien**. Le jalon 1 n'a besoin que de
 8 objets, et les 412 props du Town Pack les couvrent largement.
 
+> **Mesuré après import, le 2026-08-06.** Le Town Pack contient **702 prefabs** : 143
+> bâtiments, 340 props, 72 items, 97 éléments d'environnement, 33 génériques, 8 véhicules
+> et 9 personnages (une famille complète plus un commerçant). Le mobilier d'intérieur est
+> bien là : lits simples, doubles et superposés, tables de chevet, bibliothèques, tapis,
+> lavabos, et **`SM_Prop_Bath_01/02`**, la baignoire du ticket J1-09.
+> L'inquiétude ci-dessus était surdimensionnée. La question ne se reposera probablement
+> pas avant le jalon 3.
+
 Acheter un pack de mobilier aujourd'hui, c'est dimensionner sur une intuition. On rouvrira
 la question **après le jalon 1**, quand la boutique existera et qu'on comptera ce qui
 manque vraiment.

@@ -282,6 +282,29 @@ RetroStyle Games, voir [D-001](DECISIONS.md)), et il reste le critère de sélec
 pack retenu est désormais Synty POLYGON Dog, voir [D-006](DECISIONS.md) : son partage de
 rig entre les 18 modèles est **à vérifier avant achat**, au même protocole.
 
+### 7.3 Orientation et interface
+
+**Paysage, verrouillé.** Décidé le 2026-08-06 après comparaison avec Dog Hotel. On regarde
+*dans* une chambre en 3D, le portrait l'écraserait. C'est aussi ce qui a été retenu pour
+l'identité visuelle.
+
+Le vocabulaire d'interface est celui du jeu mobile casual assumé : turquoise verni,
+contours blancs épais, or pour les jauges, boutons ronds aux coins, plateau d'outils en
+bas. Le décor Synty reste mat et à facettes, et ce contraste est volontaire.
+
+**Le plateau d'outils ne remplace pas la fiche du pensionnaire.** Les deux coexistent, et
+la distinction est nette :
+
+- le **plateau du bas** contient les *actions* disponibles dans la chambre (brosser,
+  nourrir, laver, nettoyer) ;
+- la **fiche** contient le *background* du chien et la *liste des tâches du séjour*, avec
+  ce qui reste à faire et pourquoi.
+
+Le plateau dit ce que je peux faire maintenant, la fiche dit ce que ce chien attend de moi.
+Fusionner les deux ferait disparaître le background, et c'est précisément lui qui rend
+chaque pensionnaire différent (§3.2). Une pastille sur l'icône de fiche signale quand une
+tâche vient d'être remplie.
+
 ### 7.2 Budget mobile
 
 - Cible : 60 fps sur un Android milieu de gamme de 2023, 30 fps plancher.
