@@ -77,12 +77,29 @@ namespace PensionRoyale.EditorTools
 
             var building = new GameObject("Bâtiment").transform;
 
+            // Un terrain qui déborde largement du bâtiment. Sans lui, le sol de la
+            // pension s'arrête net et le reste du cadre est du fond bleu uni : c'est ce
+            // qui donnait cette impression de vide, pas le manque de mobilier.
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            ground.name = "Terrain";
+            ground.transform.SetParent(building, false);
+            ground.transform.localScale = Vector3.one * 12f;   // 120 m de côté
+            ground.transform.position = new Vector3(0f, -0.05f, 0f);
+
+            var groundMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "M_Terrain" };
+            groundMaterial.SetColor("_BaseColor", new Color(0.38f, 0.57f, 0.30f));
+            ground.GetComponent<Renderer>().sharedMaterial = groundMaterial;
+
             // Sol, chambres plus couloir devant.
             var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
             floor.name = "Sol";
             floor.transform.SetParent(building, false);
-            floor.transform.localScale = new Vector3((totalWidth + roomSize * 2f) / 10f, 1f, (roomSize + 5f) / 10f);
-            floor.transform.position = new Vector3(0f, 0f, roomSize * 0.5f - 2.5f);
+            // Couloir de trois mètres, pas cinq. À cinq, c'est la plus grande surface de
+            // l'écran et rien ne s'y passe : le vide venait d'abord de là.
+            const float corridorDepth = 3f;
+            floor.transform.localScale = new Vector3((totalWidth + roomSize * 2f) / 10f,
+                1f, (roomSize + corridorDepth) / 10f);
+            floor.transform.position = new Vector3(0f, 0f, (roomSize - corridorDepth) * 0.5f);
 
             var floorMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "M_SolPension" };
             floorMaterial.SetColor("_BaseColor", new Color(0.80f, 0.69f, 0.53f));
@@ -123,21 +140,37 @@ namespace PensionRoyale.EditorTools
 
                 MakeBowl("SM_Prop_Bowl_Green_01", "SM_Prop_Bowl_Water_01", FixtureKind.Ecuelle,
                     rooms[i].RoomId, centre + new Vector3(-0.8f, 0f, -1f), room.transform);
-                Place("SM_Prop_Basket_01", centre + new Vector3(-1.7f, 0f, 1.6f), 30f, room.transform);
-                Place("SM_Prop_BathroomRug_01", centre + new Vector3(0.1f, 0.01f, 0.2f), i * 25f, room.transform);
+                Place("SM_Prop_Basket_01", centre + new Vector3(0.2f, 0f, 2.05f), 30f, room.transform);
+                Place("SM_Prop_BathroomRug_01", centre + new Vector3(0.4f, 0.01f, 0.1f), i * 25f, room.transform);
 
-                // Jouets qui traînent, un par chambre, différents.
+                // Une chambre de cinq mètres sur cinq avec un panier et deux gamelles se
+                // lit comme une pièce vide. Il faut occuper les angles, pas seulement le
+                // centre : c'est le bord du cadre qui donne l'impression de vide.
+                var backLeft = new[] { "SM_Prop_House_01", "SM_Prop_Bookshelf_01",
+                                       "SM_Prop_House_01", "SM_Prop_Cabinet_01" };
+                Place(backLeft[i % backLeft.Length], centre + new Vector3(-1.7f, 0f, 1.9f), 180f, room.transform);
+
+                var backRight = new[] { "SM_Prop_BedsideTable_01", "SM_Prop_Cabinet_01",
+                                        "SM_Prop_Bookshelf_02", "SM_Prop_BedsideTable_01" };
+                Place(backRight[i % backRight.Length], centre + new Vector3(2f, 0f, 2f), 180f, room.transform);
+
+                var lamps = new[] { "SM_Prop_LampStanding_01", "SM_Prop_LampStanding_02" };
+                Place(lamps[i % lamps.Length], centre + new Vector3(2f, 0f, -1.7f), 0f, room.transform);
+
+                var plants = new[] { "SM_Prop_PotPlant_01", "SM_Prop_PotPlant_02", "SM_Prop_PotPlant_03" };
+                Place(plants[i % plants.Length], centre + new Vector3(-2f, 0f, -1.8f), 0f, room.transform);
+
+                // Trois jouets par chambre, tous différents d'une chambre à l'autre :
+                // quatre pièces identiques se repèrent immédiatement.
                 var toys = new[] { "SM_Prop_Ball_01", "SM_Prop_Toy_Duck_01", "SM_Prop_Bone_01", "SM_Prop_Toy_RubberBone_01" };
                 Place(toys[i % toys.Length], centre + new Vector3(0.9f, 0f, -1.3f), i * 40f, room.transform);
 
                 var extras = new[] { "SM_Prop_Ball_02", "SM_Prop_Stick_01", "SM_Prop_Toy_Chicken_01", "SM_Prop_Disc_Red_01" };
-                Place(extras[i % extras.Length], centre + new Vector3(-1.9f, 0f, 0.5f), i * 70f, room.transform);
+                Place(extras[i % extras.Length], centre + new Vector3(-1.9f, 0f, 0.6f), i * 70f, room.transform);
 
-                // Rien d'extérieur ici : un buisson dans une chambre, c'est du remplissage
-                // qui se voit. Le mobilier alterne d'une chambre à l'autre.
-                var furniture = new[] { "SM_Prop_BedsideTable_01", "SM_Prop_Bookshelf_01",
-                                        "SM_Prop_Lamp_01", "SM_Prop_Chair_01" };
-                Place(furniture[i % furniture.Length], centre + new Vector3(1.9f, 0f, 2.1f), 180f, room.transform);
+                var extras2 = new[] { "SM_Prop_Disc_Yellow_01", "SM_Prop_Ball_03",
+                                      "SM_Prop_Roll_01", "SM_Prop_Toy_Duck_01" };
+                Place(extras2[i % extras2.Length], centre + new Vector3(1.5f, 0f, 0.3f), i * 95f, room.transform);
 
                 var anchor = new GameObject("Ancrage").transform;
                 anchor.SetParent(room.transform, false);
@@ -152,13 +185,39 @@ namespace PensionRoyale.EditorTools
             // l'accueil à gauche où les gens arrivent, les chambres au centre, la
             // salle de bain à droite. Le jardin est **dehors**, devant la façade.
             // ----------------------------------------------------------------
-            var corridorZ = -3.2f;
+            var corridorZ = -2.1f;
 
-            // Couloir de service : uniquement du matériel de toilettage.
-            Place("SM_Prop_TowelRack_01", new Vector3(left + 3f, 0f, corridorZ), 0f, building);
-            Place("SM_Prop_FoodBag_01", new Vector3(left + 5.2f, 0f, corridorZ + 0.2f), -15f, building);
-            Place("SM_Prop_Carrier_01", new Vector3(left + 7.4f, 0f, corridorZ), 40f, building);
-            Place("SM_Prop_Shelf_01_Combined", new Vector3(left + 9.6f, 0f, corridorZ - 0.3f), 0f, building);
+            // Couloir de service. C'est la plus grande surface de l'écran après le
+            // jardin : quatre objets sur vingt mètres s'y perdent. Deux rangées, une
+            // contre les chambres et une au bord, pour que le regard ait où se poser.
+            var corridor = new GameObject("Couloir").transform;
+            corridor.SetParent(building, false);
+
+            // Une seule rangée, contre le bord avant. Les meubles hauts posés devant les
+            // chambres masquaient précisément ce qu'on est censé regarder, et le tapis en
+            // plusieurs morceaux se lisait comme une rangée de trous dans le sol.
+            var alongEdge = new[] { "SM_Prop_FoodBag_01", "SM_Prop_Carrier_01", "SM_Prop_Barrel_01",
+                                    "SM_Prop_CardboardBox_02", "SM_Prop_Bucket_01",
+                                    "SM_Prop_CardboardBox_04", "SM_Prop_LaundryBin_01",
+                                    "SM_Prop_CardboardBox_05" };
+
+            for (var i = 0; i < alongEdge.Length; i++)
+            {
+                Place(alongEdge[i], new Vector3(left + 0.6f + i * 2.7f, 0f, -2.4f), i * 47f, corridor);
+            }
+
+            // Le matériel de toilettage se loge dans les angles des cloisons, où il ne
+            // cache rien.
+            for (var i = 1; i < roomCount; i++)
+            {
+                var x = left + roomSize * i;
+                Place(i % 2 == 0 ? "SM_Prop_TowelRack_01" : "SM_Prop_Shelf_01_Combined",
+                    new Vector3(x + 0.55f, 0f, -0.7f), 0f, corridor);
+            }
+
+            Place("SM_Prop_PotPlant_03", new Vector3(left - 0.9f, 0f, -1.2f), 0f, corridor);
+            Place("SM_Prop_PotPlant_01", new Vector3(left + totalWidth + 0.9f, 0f, -1.2f), 0f, corridor);
+            Place("SM_Prop_ParkBench_01", new Vector3(left + totalWidth * 0.5f, 0f, -2.5f), 180f, corridor);
 
             // --- L'accueil, à gauche : c'est par là qu'on entre. ---
             var lobby = new GameObject("Accueil").transform;
@@ -175,11 +234,43 @@ namespace PensionRoyale.EditorTools
                 PlaceWall(lobby, left - roomSize + panel * (i + 0.5f), roomSize, 0f);
             }
 
-            Place("SM_Prop_Desk_01", new Vector3(lobbyX, 0f, roomSize * 0.6f), 180f, lobby);
-            Place("SM_Prop_DeskChair_01", new Vector3(lobbyX, 0f, roomSize * 0.6f - 1.1f), 0f, lobby);
-            Place("SM_Prop_Chair_01", new Vector3(lobbyX - 1.6f, 0f, 0.8f), 20f, lobby);
-            Place("SM_Prop_Chair_01", new Vector3(lobbyX + 1.2f, 0f, 0.4f), -25f, lobby);
-            Place("SM_Prop_Plant_01", new Vector3(lobbyX + 1.9f, 0f, roomSize - 1f), 0f, lobby);
+            // Un bureau seul se lit comme un bureau administratif, pas comme un accueil.
+            // Ce qui fait un accueil : un **comptoir** qu'on aborde de face, quelqu'un
+            // derrière, quelqu'un devant, et un coin où l'on patiente.
+            const float counterZ = 3f;
+
+            // Deux bureaux bout à bout font le comptoir. Les plans de cuisine du pack
+            // avaient l'air de ce qu'ils sont, une cuisine.
+            Place("SM_Prop_Desk_01", new Vector3(lobbyX - 0.8f, 0f, counterZ), 180f, lobby);
+            Place("SM_Prop_Desk_02", new Vector3(lobbyX + 0.9f, 0f, counterZ), 180f, lobby);
+            Place("SM_Prop_DeskChair_01", new Vector3(lobbyX + 0.3f, 0f, counterZ + 1f), 180f, lobby);
+
+            Place("SM_Prop_Computer_Screen_01", new Vector3(lobbyX + 1.1f, 0.78f, counterZ + 0.15f), 170f, lobby);
+            Place("SM_Prop_Computer_Keyboard_01", new Vector3(lobbyX + 1f, 0.78f, counterZ - 0.25f), 172f, lobby);
+            Place("SM_Prop_Phone_01", new Vector3(lobbyX - 1.3f, 0.78f, counterZ + 0.05f), 20f, lobby);
+            Place("SM_Prop_Book_Group_03", new Vector3(lobbyX - 0.5f, 0.78f, counterZ - 0.1f), 12f, lobby);
+
+            // Pas de personnages : ceux du pack Town sont des maillages statiques figés
+            // en croix, sans squelette ni animation. Un accueil vide vaut mieux qu'un
+            // accueil avec des gens en T.
+
+            // Le coin d'attente, tourné vers le comptoir.
+            Place("SM_Prop_Couch_02", new Vector3(lobbyX - 1.6f, 0f, 0.3f), 75f, lobby);
+            Place("SM_Prop_CoffeeTable_01", new Vector3(lobbyX - 0.1f, 0f, 0.2f), 0f, lobby);
+            Place("SM_Prop_Book_Group_06", new Vector3(lobbyX - 0.1f, 0.45f, 0.2f), 30f, lobby);
+            Place("SM_Prop_Chair_01", new Vector3(lobbyX + 1.6f, 0f, 0.4f), -80f, lobby);
+            Place("SM_Prop_PotPlant_02", new Vector3(lobbyX + 1.9f, 0f, counterZ - 0.6f), 0f, lobby);
+            Place("SM_Prop_LampStanding_02", new Vector3(lobbyX - 2f, 0f, 1.6f), 0f, lobby);
+            Place("SM_Prop_Clock_01", new Vector3(lobbyX + 0.4f, 2.2f, counterZ + 1.6f), 180f, lobby);
+
+            // Ce qui dit « pension pour chiens » plutôt que « bureau » : la caisse de
+            // transport posée près de l'entrée, et les affaires qui arrivent avec.
+            Place("SM_Prop_Carrier_01", new Vector3(lobbyX + 1.7f, 0f, -1.4f), -25f, lobby);
+            Place("SM_Prop_DoggieBag_01", new Vector3(lobbyX + 1.2f, 0f, -1.9f), 15f, lobby);
+            Place("SM_Prop_FoodBag_01", new Vector3(lobbyX - 1.9f, 0f, -1.6f), 20f, lobby);
+
+            // Le paillasson marque l'entrée : il dit par où les clients arrivent.
+            Place("SM_Prop_FloorMat_01", new Vector3(lobbyX, 0.01f, corridorZ + 0.6f), 0f, lobby);
 
             var visitorAnchor = new GameObject("Point d'arrivée").transform;
             visitorAnchor.SetParent(lobby, false);
@@ -209,36 +300,134 @@ namespace PensionRoyale.EditorTools
             // --- Le jardin, DEVANT la maison et à ciel ouvert. ---
             var garden = new GameObject("Jardin").transform;
             garden.SetParent(building, false);
-            var gardenZ = -11f;
+            // Remonté de -11 à -8,5 : il occupait la moitié basse du cadre avec six mètres
+            // de pelouse rase entre la façade et le premier obstacle.
+            var gardenZ = -7f;
 
-            var lawn = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            lawn.name = "Pelouse";
-            lawn.transform.SetParent(garden, false);
-            lawn.transform.localScale = new Vector3((totalWidth + roomSize * 2f) / 10f, 1f, 1.1f);
-            lawn.transform.position = new Vector3(0f, -0.02f, gardenZ + 1f);
+            // Pas de plan de pelouse : le terrain fait déjà l'herbe. Deux plans verts de
+            // teintes voisines laissaient une arête visible en plein milieu du jardin.
 
-            var lawnMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "M_Pelouse" };
-            lawnMaterial.SetColor("_BaseColor", new Color(0.42f, 0.62f, 0.33f));
-            lawn.GetComponent<Renderer>().sharedMaterial = lawnMaterial;
+            // Le parcours d'agility, réparti en profondeur et non aligné sur une seule
+            // rangée : une file d'obstacles à la même distance se lit comme une frise.
+            Place("SM_Prop_Obstacle_Jump_01", new Vector3(-6.2f, 0f, gardenZ + 0.4f), 8f, garden);
+            Place("SM_Prop_Obstacle_Poles_01", new Vector3(-2.2f, 0f, gardenZ - 1.4f), 0f, garden);
+            Place("SM_Prop_Obstacle_TubeJump_01", new Vector3(2.2f, 0f, gardenZ + 0.6f), -6f, garden);
+            Place("SM_Prop_Obstacle_Ramp_01", new Vector3(6.4f, 0f, gardenZ - 1.6f), 0f, garden);
+            Place("SM_Prop_Obstacle_SeeSaw_01", new Vector3(-9.6f, 0f, gardenZ - 1.8f), 0f, garden);
+            Place("SM_Prop_Obstacle_Pole_Single_01", new Vector3(9.8f, 0f, gardenZ + 0.5f), 0f, garden);
+            Place("SM_Prop_Ball_Thrower_01", new Vector3(-11.8f, 0f, gardenZ + 1.4f), 20f, garden);
 
-            // Le parcours d'agility a enfin sa place : dehors, sur l'herbe.
-            Place("SM_Prop_Obstacle_Jump_01", new Vector3(-5f, 0f, gardenZ), 0f, garden);
-            Place("SM_Prop_Obstacle_Poles_01", new Vector3(-1f, 0f, gardenZ - 0.4f), 0f, garden);
-            Place("SM_Prop_Obstacle_TubeJump_01", new Vector3(3.4f, 0f, gardenZ), 0f, garden);
-            Place("SM_Prop_Obstacle_Ramp_01", new Vector3(7f, 0f, gardenZ - 0.3f), 0f, garden);
-            Place("SM_Prop_Ball_Thrower_01", new Vector3(-8f, 0f, gardenZ + 1.6f), 20f, garden);
+            // Le coin repos du jardin, côté façade, où les chiens traînent entre deux jeux.
+            Place("SM_Prop_House_01", new Vector3(12.2f, 0f, gardenZ + 1.6f), -20f, garden);
+            Place("SM_Prop_ParkBench_01", new Vector3(-4.5f, 0f, gardenZ + 1.4f), 0f, garden);
+            Place("SM_Prop_ParkBench_01", new Vector3(4.5f, 0f, gardenZ + 1.4f), 0f, garden);
+            Place("SM_Prop_Bowl_Metal_01", new Vector3(11.4f, 0f, gardenZ + 0.6f), 0f, garden);
+            Place("SM_Prop_Stick_01", new Vector3(-0.4f, 0f, gardenZ + 2.2f), 35f, garden);
+            Place("SM_Prop_Ball_03", new Vector3(7.6f, 0f, gardenZ + 1.2f), 0f, garden);
+            Place("SM_Prop_Bone_01", new Vector3(-7.8f, 0f, gardenZ + 2.4f), 70f, garden);
 
-            // Clôture du jardin, pour que les chiens ne sortent pas.
-            for (var x = -12f; x <= 12f; x += 2f)
+            // Clôture du jardin, sur trois côtés : une seule barrière au fond laisse les
+            // angles ouverts sur le vide.
+            // La clôture descend jusqu'au bord du cadre : posée plus haut, elle laissait
+            // une bande d'herbe rase en bas d'écran, qui se lisait comme du vide.
+            const float fenceZ = -12.8f;
+
+            for (var x = -14f; x <= 14f; x += 2f)
             {
-                Place("SM_Env_Fence_White_Straight_01", new Vector3(x, 0f, gardenZ - 3f), 0f, garden);
+                Place("SM_Env_Fence_White_Straight_01", new Vector3(x, 0f, fenceZ), 0f, garden);
             }
 
-            Place("SM_Env_Tree_01", new Vector3(-12.5f, 0f, gardenZ - 1f), 0f, garden);
-            Place("SM_Env_Tree_02", new Vector3(12.5f, 0f, gardenZ - 1.5f), 90f, garden);
-            Place("SM_Env_FlowerPatch_01", new Vector3(-9.5f, 0f, gardenZ - 2.4f), 0f, garden);
-            Place("SM_Env_Bush_03", new Vector3(9.5f, 0f, gardenZ - 2.2f), 0f, garden);
-            Place("SM_Prop_Streetlamp_01", new Vector3(0f, 0f, gardenZ - 2.8f), 0f, garden);
+            for (var z = fenceZ; z < gardenZ + 3.5f; z += 2f)
+            {
+                Place("SM_Env_Fence_White_Straight_01", new Vector3(-14f, 0f, z), 90f, garden);
+                Place("SM_Env_Fence_White_Straight_01", new Vector3(14f, 0f, z), 90f, garden);
+            }
+
+            Place("SM_Env_Tree_01", new Vector3(-15.8f, 0f, gardenZ - 1f), 0f, garden);
+            Place("SM_Env_Tree_02", new Vector3(15.8f, 0f, gardenZ - 1.5f), 90f, garden);
+            Place("SM_Env_FlowerPatch_01", new Vector3(-11.5f, 0f, fenceZ + 0.9f), 0f, garden);
+            Place("SM_Env_FlowerPatch_02", new Vector3(11.5f, 0f, fenceZ + 0.9f), 0f, garden);
+            Place("SM_Env_FlowerPatch_03", new Vector3(-5.5f, 0f, fenceZ + 0.8f), 0f, garden);
+            Place("SM_Env_Bush_03", new Vector3(-2.6f, 0f, fenceZ + 1f), 0f, garden);
+            Place("SM_Env_Bush_01", new Vector3(3.4f, 0f, fenceZ + 1f), 0f, garden);
+            Place("SM_Env_Bush_04", new Vector3(7.2f, 0f, fenceZ + 0.9f), 40f, garden);
+            Place("SM_Prop_Streetlamp_01", new Vector3(-9f, 0f, fenceZ + 1.2f), 0f, garden);
+            Place("SM_Prop_Streetlamp_01", new Vector3(9f, 0f, fenceZ + 1.2f), 0f, garden);
+
+            // Le fond du jardin : les agrès de la petite sœur, qui remplissent la bande
+            // basse tout en restant cohérents avec un jardin de pension.
+            Place("SM_Prop_Obstacle_TubeJump_01", new Vector3(-12.2f, 0f, fenceZ + 2.4f), 20f, garden);
+            Place("SM_Prop_Obstacle_Jump_01", new Vector3(-0.2f, 0f, fenceZ + 2.6f), 90f, garden);
+            Place("SM_Prop_Obstacle_Poles_01", new Vector3(5.4f, 0f, fenceZ + 2.8f), 0f, garden);
+            Place("SM_Prop_House_01", new Vector3(12.4f, 0f, fenceZ + 2.6f), 15f, garden);
+            Place("SM_Prop_ParkBench_01", new Vector3(-6.4f, 0f, fenceZ + 3f), 0f, garden);
+
+            // Le centre du jardin restait une étendue verte lisse. La pataugeoire lui
+            // donne un point de mire, l'allée relie la maison au parcours, et les touffes
+            // d'herbe cassent l'uniformité du plan : c'est elle qui faisait « vide »,
+            // bien plus que le manque de gros objets.
+            Place("SM_Prop_Pool_Child_01", new Vector3(0f, 0f, gardenZ - 1.2f), 0f, garden);
+            Place("SM_Prop_Outdoor_Table_01", new Vector3(-11.5f, 0f, gardenZ - 1.8f), 15f, garden);
+
+            // L'allée part du bord de la maison et descend vers le parcours.
+            for (var x = -0.6f; x <= 0.6f; x += 1.2f)
+            {
+                for (var z = -3.6f; z > gardenZ - 4f; z -= 1.2f)
+                {
+                    Place("SM_Env_Path_01", new Vector3(x, 0.01f, z), 0f, garden);
+                }
+            }
+
+            // Uniquement des touffes. « SM_Env_Grass_01 » et « _02 » ne sont pas des
+            // touffes mais de grandes dalles d'herbe : semées par dizaines elles
+            // recouvraient le jardin et débordaient sur le sol du couloir.
+            var tufts = new[] { "SM_Env_Grass_Patch_01", "SM_Env_Grass_Patch_02",
+                                "SM_Env_Grass_Patch_03", "SM_Env_Grass_Patch_04" };
+
+            // Semis déterministe : la même scène à chaque reconstruction, mais sans le
+            // damier qu'une grille régulière produirait.
+            for (var i = 0; i < 64; i++)
+            {
+                var tx = -13.5f + (i * 7.3f) % 27f;
+                var tz = gardenZ + 2.8f - (i * 3.1f) % 9.4f;
+
+                if (Mathf.Abs(tx) < 2f && tz > gardenZ - 4.5f && tz < gardenZ + 0.5f)
+                {
+                    continue;   // on ne sème pas sur l'allée
+                }
+
+                Place(tufts[i % tufts.Length], new Vector3(tx, 0f, tz), i * 33f, garden);
+            }
+
+            // --- L'arrière-plan, derrière et sur les côtés du bâtiment. ---
+            // Le cadre voit jusqu'à z = +9 et x = ±17, soit au-delà des murs. Un terrain
+            // vert nu à cet endroit se lit comme une dalle qui flotte ; une haie ferme la
+            // vue et les arbres donnent l'échelle.
+            var backdrop = new GameObject("Arrière-plan").transform;
+            backdrop.SetParent(building, false);
+
+            var hedges = new[] { "SM_Env_Hedge_01", "SM_Env_Hedge_02", "SM_Env_Hedge_03" };
+            var index = 0;
+
+            for (var x = -19f; x <= 19f; x += 2f)
+            {
+                Place(hedges[index++ % hedges.Length], new Vector3(x, 0f, 7.5f), 0f, backdrop);
+            }
+
+            var backTrees = new[] { "SM_Env_Tree_Tall_01", "SM_Env_Tree_Pine_01",
+                                    "SM_Env_Tree_Large_01", "SM_Env_Tree_Tall_02" };
+
+            for (var i = 0; i < backTrees.Length; i++)
+            {
+                var x = -13f + i * 8.6f;
+                Place(backTrees[i], new Vector3(x, 0f, 10f + (i % 2) * 1.4f), i * 55f, backdrop);
+            }
+
+            // Les côtés, sinon le bâtiment se termine dans le vide à gauche et à droite.
+            Place("SM_Env_Tree_Pine_02", new Vector3(-18.5f, 0f, 2f), 0f, backdrop);
+            Place("SM_Env_Tree_03", new Vector3(18.5f, 0f, 2.5f), 120f, backdrop);
+            Place("SM_Env_Bush_02", new Vector3(-17f, 0f, -2f), 0f, backdrop);
+            Place("SM_Env_Bush_04", new Vector3(17.2f, 0f, -1.6f), 40f, backdrop);
 
             // Caméra tactile.
             var cameraObject = new GameObject("Camera pension");
@@ -247,8 +436,13 @@ namespace PensionRoyale.EditorTools
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.42f, 0.73f, 0.87f);
             camera.fieldOfView = 45f;
-            camera.transform.position = new Vector3(0f, 17f, -18f);
-            camera.transform.LookAt(new Vector3(0f, 0f, -1f));
+
+            // Cadrage **mesuré**, pas choisi à vue. À 45° d'inclinaison, la bande de sol
+            // visible allait de z = -11 à z = +23 alors que le bâtiment s'arrête à z = +5 :
+            // le haut du cadre partait très loin dans le vide. À 60°, elle va de -13 à +9,
+            // soit exactement le jardin, la maison, et rien de plus.
+            camera.transform.position = new Vector3(0f, 19f, -16f);
+            camera.transform.LookAt(new Vector3(0f, 0f, -5f));
             cameraObject.AddComponent<AudioListener>();
             var rig = cameraObject.AddComponent<CameraRig>();
 
@@ -463,8 +657,10 @@ namespace PensionRoyale.EditorTools
             shelf.transform.SetParent(camera.transform, false);
 
             // Devant la caméra et en bas de l'écran, assez près pour être gros au doigt.
-            shelf.transform.localPosition = new Vector3(0f, -1.35f, 3.4f);
-            shelf.transform.localRotation = Quaternion.Euler(-15f, 0f, 0f);
+            // À 3,2 m et 45° de champ, le demi-cadre fait 1,33 m de haut : au-delà de
+            // -1,05 les outils sortent par le bas.
+            shelf.transform.localPosition = new Vector3(0f, -1.02f, 3.2f);
+            shelf.transform.localRotation = Quaternion.Euler(-18f, 0f, 0f);
 
             var tools = new[]
             {
@@ -498,6 +694,10 @@ namespace PensionRoyale.EditorTools
                 var box = holder.AddComponent<BoxCollider>();
                 box.size = Vector3.one * 0.34f;
                 box.center = new Vector3(0f, 0.12f, 0f);
+
+                // Rangés dès la construction : sinon ils flottent en permanence devant la
+                // caméra dans la vue d'ensemble, y compris dans l'éditeur.
+                holder.SetActive(false);
 
                 slots.Add(new WorldToolTray.ToolSlot { kind = tool.kind, prop = holder.transform });
             }
