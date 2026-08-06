@@ -16,6 +16,13 @@ namespace PensionRoyale.Dogs
     {
         [SerializeField] private Animator animator;
 
+        [SerializeField, Tooltip("Animation de repos, jouée en boucle. Sans elle le chien " +
+                                 "est une statue et la pension a l'air morte.")]
+        private RuntimeAnimatorController idleController;
+
+        [SerializeField, Tooltip("Animation jouée quand on caresse le chien.")]
+        private RuntimeAnimatorController reactionController;
+
         private readonly Dictionary<string, SkinnedMeshRenderer> _parts =
             new Dictionary<string, SkinnedMeshRenderer>();
 
@@ -79,6 +86,13 @@ namespace PensionRoyale.Dogs
             // distingue un shiba d'un husky à l'écran.
             transform.localScale = Vector3.one * breed.GetScale();
             name = $"Chien {instance.DisplayName} ({breed.BreedId})";
+
+            // Une coque recyclée par le pool garderait sinon la pose du chien précédent.
+            if (animator != null && idleController != null)
+            {
+                StopAllCoroutines();
+                animator.runtimeAnimatorController = idleController;
+            }
         }
 
         /// <summary>Éteint le chien avant son retour au pool.</summary>
@@ -104,6 +118,32 @@ namespace PensionRoyale.Dogs
             if (_parts.TryGetValue(attachmentName, out var part))
             {
                 part.gameObject.SetActive(visible);
+            }
+        }
+
+        /// <summary>
+        /// Réaction à une caresse. Le chien revient à son repos tout seul : l'appelant
+        /// n'a rien à ordonnancer, il caresse et c'est tout.
+        /// </summary>
+        public void PlayReaction(float duration = 1.4f)
+        {
+            if (animator == null || reactionController == null)
+            {
+                return;
+            }
+
+            StopAllCoroutines();
+            StartCoroutine(ReactionRoutine(duration));
+        }
+
+        private System.Collections.IEnumerator ReactionRoutine(float duration)
+        {
+            animator.runtimeAnimatorController = reactionController;
+            yield return new WaitForSeconds(duration);
+
+            if (idleController != null)
+            {
+                animator.runtimeAnimatorController = idleController;
             }
         }
 

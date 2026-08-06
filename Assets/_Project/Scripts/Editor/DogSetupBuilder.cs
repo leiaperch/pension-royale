@@ -47,15 +47,15 @@ namespace PensionRoyale.EditorTools
 
             animator.applyRootMotion = false;
 
-            var controller = FindAsset<AnimatorController>("Animation_Dog");
+            // Deux contrôleurs à état unique : le repos que le chien joue en boucle, et
+            // la réaction à une caresse. Le contrôleur Synty d'origine est un graphe
+            // complet dont on ne connaît pas les noms d'états, inutilisable tel quel.
+            var idle = BuildLoopingController("_POLYGON_Dog_Action_Standing_TailWag", "Dog_Idle");
+            var reaction = BuildLoopingController("_POLYGON_Dog_Action_Standing_Beg", "Dog_Caresse");
 
-            if (controller != null)
+            if (idle != null)
             {
-                animator.runtimeAnimatorController = controller;
-            }
-            else
-            {
-                Debug.LogWarning("[DogSetup] Contrôleur Animation_Dog introuvable.");
+                animator.runtimeAnimatorController = idle;
             }
 
             var view = instance.GetComponent<DogView>();
@@ -86,6 +86,8 @@ namespace PensionRoyale.EditorTools
 
             var so = new SerializedObject(view);
             so.FindProperty("animator").objectReferenceValue = animator;
+            so.FindProperty("idleController").objectReferenceValue = idle;
+            so.FindProperty("reactionController").objectReferenceValue = reaction;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             var saved = PrefabUtility.SaveAsPrefabAsset(instance, ShellPath);
@@ -200,6 +202,50 @@ namespace PensionRoyale.EditorTools
             AssetDatabase.SaveAssets();
             Debug.Log($"[DogSetup] Réglages des besoins créés : {path}");
             return settings;
+        }
+
+        /// <summary>Contrôleur à un état, bouclé par une transition sur lui-même.</summary>
+        private static AnimatorController BuildLoopingController(string clipFile, string assetName)
+        {
+            var path = $"Assets/_Project/Settings/{assetName}.controller";
+            AssetDatabase.DeleteAsset(path);
+
+            AnimationClip clip = null;
+
+            foreach (var guid in AssetDatabase.FindAssets($"{clipFile} t:Model"))
+            {
+                var modelPath = AssetDatabase.GUIDToAssetPath(guid);
+
+                if (Path.GetFileNameWithoutExtension(modelPath) != clipFile)
+                {
+                    continue;
+                }
+
+                foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(modelPath))
+                {
+                    if (asset is AnimationClip candidate && !candidate.name.StartsWith("__preview__"))
+                    {
+                        clip = candidate;
+                        break;
+                    }
+                }
+            }
+
+            if (clip == null)
+            {
+                Debug.LogWarning($"[DogSetup] Animation introuvable : {clipFile}");
+                return null;
+            }
+
+            var controller = AnimatorController.CreateAnimatorControllerAtPathWithClip(path, clip);
+            var state = controller.layers[0].stateMachine.defaultState;
+            var loop = state.AddTransition(state);
+            loop.hasExitTime = true;
+            loop.exitTime = 1f;
+            loop.duration = 0.15f;
+
+            EditorUtility.SetDirty(controller);
+            return controller;
         }
 
         private static GameObject FindPrefab(string assetName)

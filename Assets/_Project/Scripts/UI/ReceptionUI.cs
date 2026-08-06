@@ -83,9 +83,13 @@ namespace PensionRoyale.UI
 
             var candidates = runner.Game.Queue.Candidates;
 
+            // Notification, pas panneau permanent : quand personne n'attend, l'accueil
+            // disparaît complètement au lieu d'occuper un quart de l'écran pour dire
+            // qu'il n'a rien à dire.
+            _panel.gameObject.SetActive(candidates.Count > 0);
+
             if (candidates.Count == 0)
             {
-                MakeLabel(_panel, "Personne n'attend pour l'instant.", 22, muted, 340f, 40f);
                 return;
             }
 

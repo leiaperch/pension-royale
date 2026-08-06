@@ -158,7 +158,33 @@ namespace PensionRoyale
 
         private void OnTapped(Collider collider)
         {
-            Select(collider != null ? collider.GetComponentInParent<DogView>() : null);
+            var view = collider != null ? collider.GetComponentInParent<DogView>() : null;
+
+            // Toucher un chien, c'est le caresser : à chaque fois, même s'il est déjà
+            // sélectionné. C'est le geste le plus fréquent du jeu, il doit toujours
+            // répondre quelque chose.
+            if (view != null && view.IsBound)
+            {
+                Pet(view);
+            }
+
+            Select(view);
+        }
+
+        /// <summary>Caresse : un cœur, une réaction du chien, un peu d'affinité.</summary>
+        public void Pet(DogView view)
+        {
+            if (view == null || !view.IsBound)
+            {
+                return;
+            }
+
+            Interactions.PetEffect.Spawn(
+                view.transform.position + Vector3.up * 1.1f,
+                view.Instance.Id.GetHashCode() % 100 / 100f);
+
+            view.PlayReaction();
+            view.Instance.AddAffinity(0.01f);
         }
 
         public void Select(DogView view)

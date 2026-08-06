@@ -80,8 +80,8 @@ namespace PensionRoyale.EditorTools
             var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
             floor.name = "Sol";
             floor.transform.SetParent(building, false);
-            floor.transform.localScale = new Vector3(totalWidth / 10f, 1f, (roomSize + 4f) / 10f);
-            floor.transform.position = new Vector3(0f, 0f, roomSize * 0.5f - 2f);
+            floor.transform.localScale = new Vector3(totalWidth / 10f, 1f, (roomSize + 7f) / 10f);
+            floor.transform.position = new Vector3(0f, 0f, roomSize * 0.5f - 3.5f);
 
             var floorMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "M_SolPension" };
             floorMaterial.SetColor("_BaseColor", new Color(0.80f, 0.69f, 0.53f));
@@ -114,10 +114,23 @@ namespace PensionRoyale.EditorTools
                 var room = new GameObject($"Chambre {rooms[i].DisplayName}");
                 room.transform.SetParent(building, false);
 
-                Place("SM_Prop_Bed_01", centre + new Vector3(1.3f, 0f, 1.5f), 200f, room.transform);
+                // Chaque chambre est meublée différemment : quatre pièces identiques
+                // se voient tout de suite et donnent l'impression d'un décor bâclé.
+                Place("SM_Prop_Bed_01", centre + new Vector3(1.3f, 0f, 1.5f), 200f + i * 12f, room.transform);
                 Place("SM_Prop_Bowl_Food_01", centre + new Vector3(-1.5f, 0f, -0.6f), 0f, room.transform);
                 Place("SM_Prop_Bowl_Water_01", centre + new Vector3(-0.8f, 0f, -1f), 0f, room.transform);
-                Place("SM_Prop_Basket_01", centre + new Vector3(-1.6f, 0f, 1.6f), 30f, room.transform);
+                Place("SM_Prop_Basket_01", centre + new Vector3(-1.7f, 0f, 1.6f), 30f, room.transform);
+                Place("SM_Prop_BathroomRug_01", centre + new Vector3(0.1f, 0.01f, 0.2f), i * 25f, room.transform);
+
+                // Jouets qui traînent, un par chambre, différents.
+                var toys = new[] { "SM_Prop_Ball_01", "SM_Prop_Toy_Duck_01", "SM_Prop_Bone_01", "SM_Prop_Toy_RubberBone_01" };
+                Place(toys[i % toys.Length], centre + new Vector3(0.9f, 0f, -1.3f), i * 40f, room.transform);
+
+                var extras = new[] { "SM_Prop_Ball_02", "SM_Prop_Stick_01", "SM_Prop_Toy_Chicken_01", "SM_Prop_Disc_Red_01" };
+                Place(extras[i % extras.Length], centre + new Vector3(-1.9f, 0f, 0.5f), i * 70f, room.transform);
+
+                // Un peu de vie contre le mur du fond.
+                Place("SM_Env_Bush_02", centre + new Vector3(1.9f, 0f, 2.1f), 0f, room.transform);
 
                 var anchor = new GameObject("Ancrage").transform;
                 anchor.SetParent(room.transform, false);
@@ -127,9 +140,21 @@ namespace PensionRoyale.EditorTools
             }
 
             // Le couloir devant les chambres, là où circule la joueuse.
-            Place("SM_Prop_ParkBench_01", new Vector3(left + 1.6f, 0f, -3f), 0f, building);
-            Place("SM_Env_FlowerPatch_01", new Vector3(left + totalWidth - 1.4f, 0f, -3.2f), 0f, building);
-            Place("SM_Prop_TowelRack_01", new Vector3(0f, 0f, -3.4f), 0f, building);
+            Place("SM_Prop_ParkBench_01", new Vector3(left + 1.8f, 0f, -3f), 0f, building);
+            Place("SM_Prop_TowelRack_01", new Vector3(left + 5f, 0f, -3.4f), 0f, building);
+            Place("SM_Prop_Bucket_01", new Vector3(left + 6.4f, 0f, -3.1f), 25f, building);
+            Place("SM_Prop_FoodBag_01", new Vector3(left + 7.6f, 0f, -3.3f), -15f, building);
+            Place("SM_Prop_Carrier_01", new Vector3(left + 9.2f, 0f, -3f), 40f, building);
+            Place("SM_Prop_Brush_Round_01", new Vector3(left + 10.4f, 0f, -3.2f), 0f, building);
+            Place("SM_Env_FlowerPatch_01", new Vector3(left + totalWidth - 2f, 0f, -3.2f), 0f, building);
+            Place("SM_Env_Bush_03", new Vector3(left + totalWidth - 0.6f, 0f, -3f), 0f, building);
+            Place("SM_Prop_Streetlamp_01", new Vector3(left - 0.8f, 0f, -3.6f), 0f, building);
+
+            // Un parcours d'agility replié dans le couloir : c'est du décor aujourd'hui,
+            // et ce sera le mini-jeu du ticket J2-06 sans racheter quoi que ce soit.
+            Place("SM_Prop_Obstacle_Jump_01", new Vector3(left + 2.6f, 0f, -5f), 0f, building);
+            Place("SM_Prop_Obstacle_Poles_01", new Vector3(left + 5.4f, 0f, -5.2f), 0f, building);
+            Place("SM_Prop_Obstacle_TubeJump_01", new Vector3(left + 8.4f, 0f, -5f), 0f, building);
 
             // Caméra tactile.
             var cameraObject = new GameObject("Camera pension");
