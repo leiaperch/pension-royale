@@ -24,6 +24,9 @@ namespace PensionRoyale.EditorTools
             public DogSize maxSize;
             public int capacity, slots, price, prestige;
             public float calm;
+
+            /// <summary>Non renseigné = Pension (valeur 0), donc aucune chambre existante à migrer.</summary>
+            public RoomKind kind;
         }
 
         private struct DecorSeed
@@ -45,7 +48,12 @@ namespace PensionRoyale.EditorTools
             new RoomSeed { id = "chambre_accueil", name = "Chambre d'accueil", maxSize = DogSize.Large,  capacity = 1, slots = 4, calm = 0.6f,  price = 0,   prestige = 0 },
             new RoomSeed { id = "chambre_petite",  name = "Petite chambre",   maxSize = DogSize.Small,  capacity = 1, slots = 3, calm = 0.75f, price = 150, prestige = 0 },
             new RoomSeed { id = "chambre_moyenne", name = "Chambre moyenne",  maxSize = DogSize.Medium, capacity = 1, slots = 4, calm = 0.6f,  price = 280, prestige = 1 },
-            new RoomSeed { id = "suite_royale",    name = "Suite royale",     maxSize = DogSize.Large,  capacity = 2, slots = 8, calm = 0.95f, price = 900, prestige = 5 }
+            new RoomSeed { id = "suite_royale",    name = "Suite royale",     maxSize = DogSize.Large,  capacity = 2, slots = 8, calm = 0.95f, price = 900, prestige = 5 },
+
+            // Le chenil se débloque par prestige, jamais par un prix récurrent (GDD §2.1) :
+            // le prix reste à 0, seul le palier de prestige gate le déblocage.
+            new RoomSeed { id = "chenil_01", name = "Chenil",          maxSize = DogSize.Large, capacity = 2, slots = 4, calm = 0.8f,  price = 0, prestige = 6,  kind = RoomKind.Chenil },
+            new RoomSeed { id = "chenil_02", name = "Chenil agrandi",  maxSize = DogSize.Large, capacity = 3, slots = 6, calm = 0.85f, price = 0, prestige = 10, kind = RoomKind.Chenil }
         };
 
         private static readonly DecorSeed[] Decor =
@@ -135,6 +143,7 @@ namespace PensionRoyale.EditorTools
             var so = new SerializedObject(asset);
             so.FindProperty("roomId").stringValue = seed.id;
             so.FindProperty("displayName").stringValue = seed.name;
+            so.FindProperty("roomKind").enumValueIndex = (int)seed.kind;
             so.FindProperty("maxSize").enumValueIndex = (int)seed.maxSize;
             so.FindProperty("capacity").intValue = seed.capacity;
             so.FindProperty("calm").floatValue = seed.calm;

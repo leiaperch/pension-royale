@@ -4,6 +4,17 @@ using UnityEngine;
 namespace PensionRoyale.Rooms
 {
     /// <summary>
+    /// Catégorie d'une chambre, alignée sur les deux catégories de chiens du GDD §2.
+    /// Pension = 0, pour qu'une chambre déjà sérialisée sans ce champ reste une chambre
+    /// de pension sans migration de données.
+    /// </summary>
+    public enum RoomKind
+    {
+        Pension,
+        Chenil
+    }
+
+    /// <summary>
     /// Gabarit d'une chambre. Ticket J1-14.
     ///
     /// Une chambre accepte une taille de chien **et toutes celles en dessous** : une
@@ -19,6 +30,10 @@ namespace PensionRoyale.Rooms
     {
         [SerializeField] private string roomId = "chambre_01";
         [SerializeField] private string displayName = "Petite chambre";
+
+        [SerializeField, Tooltip("Pension pour un pensionnaire, Chenil pour un résident. " +
+                                 "Les deux ne se mélangent jamais (GDD §2).")]
+        private RoomKind roomKind = RoomKind.Pension;
 
         [SerializeField, Tooltip("Plus grand gabarit accepté. Les tailles inférieures passent aussi.")]
         private DogSize maxSize = DogSize.Medium;
@@ -39,6 +54,7 @@ namespace PensionRoyale.Rooms
 
         public string RoomId => roomId;
         public string DisplayName => displayName;
+        public RoomKind Kind => roomKind;
         public DogSize MaxSize => maxSize;
         public int Capacity => capacity;
         public float Calm => calm;

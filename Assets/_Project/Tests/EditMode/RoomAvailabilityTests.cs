@@ -63,7 +63,8 @@ namespace PensionRoyale.Tests
                         // Une chambre est atteignable si elle est gratuite ou si son
                         // palier de prestige est déjà franchi : dans les deux cas la
                         // joueuse peut finir par l'avoir.
-                        if (room.PrestigeRequired <= prestige && room.Accepts(breed.Size))
+                        if (room.Kind == RoomKind.Pension && room.PrestigeRequired <= prestige &&
+                            room.Accepts(breed.Size))
                         {
                             housed = true;
                             break;
@@ -94,7 +95,8 @@ namespace PensionRoyale.Tests
 
                 foreach (var room in rooms)
                 {
-                    if (room.UnlockPrice <= 0 && room.PrestigeRequired <= 0 && room.Accepts(breed.Size))
+                    if (room.Kind == RoomKind.Pension && room.UnlockPrice <= 0 &&
+                        room.PrestigeRequired <= 0 && room.Accepts(breed.Size))
                     {
                         housed = true;
                         break;

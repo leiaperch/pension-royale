@@ -95,9 +95,26 @@ namespace PensionRoyale
             for (var i = 0; i < Save.Dogs.Count; i++)
             {
                 var dog = Save.Dogs[i];
+
+                if (_breeds == null || !_breeds.TryGet(dog.BreedId, out var breed))
+                {
+                    continue;
+                }
+
+                // Un résident n'a pas de séjour : ses besoins tombent lentement et se
+                // posent haut, sans jamais produire de pénalité ni de notification
+                // (GDD §2.1). Il n'entre donc jamais dans le calcul de satisfaction ni
+                // dans StayReady, qui sont réservés aux pensionnaires.
+                if (dog.Status == DogStatus.Resident)
+                {
+                    NeedDecay.Evaluate(dog, breed, _needs, nowUtc, ResidentNeedDecay.GetMultiplier);
+                    ResidentNeedDecay.ApplyFloor(dog);
+                    continue;
+                }
+
                 var stay = Save.FindStay(dog.Id);
 
-                if (stay == null || _breeds == null || !_breeds.TryGet(dog.BreedId, out var breed))
+                if (stay == null)
                 {
                     continue;
                 }
@@ -262,6 +279,63 @@ namespace PensionRoyale
             Rooms.Remove(dogId);
             Save.Dogs.Remove(dog);
             Save.Stays.Remove(stay);
+            return true;
+        }
+
+        // ------------------------------------------------------------------ chenil
+
+        /// <summary>
+        /// Adopte un pensionnaire à affinité maximale : il devient résident et rejoint le
+        /// chenil (GDD §2, ticket J3-01). Termine le séjour en cours sans paiement ni
+        /// pénalité de satisfaction, une place de chenil libre est la seule condition
+        /// matérielle, jamais un frais.
+        /// </summary>
+        public bool Adopt(string dogId, out string reason)
+        {
+            var dog = FindDog(dogId);
+
+            if (dog == null)
+            {
+                reason = "Ce chien est introuvable.";
+                return false;
+            }
+
+            if (dog.Status == DogStatus.Resident)
+            {
+                reason = "Ce chien vit déjà au chenil.";
+                return false;
+            }
+
+            if (dog.Affinity < 1f)
+            {
+                reason = "Il faut une affinité maximale pour proposer l'adoption.";
+                return false;
+            }
+
+            if (_breeds == null || !_breeds.TryGet(dog.BreedId, out var breed))
+            {
+                reason = "Race inconnue, adoption impossible.";
+                return false;
+            }
+
+            var kennel = Rooms.FindFreeRoomFor(breed.Size, DogStatus.Resident);
+
+            if (kennel == null)
+            {
+                reason = "Le chenil est complet.";
+                return false;
+            }
+
+            // Sens unique, comme PromoteToResident : le séjour s'arrête là où il en est,
+            // sans qu'aucune pénalité ne sanctionne l'état des besoins au moment de
+            // l'adoption (GDD §2.1).
+            var stay = Save.FindStay(dogId);
+            Save.Stays.Remove(stay);
+
+            dog.PromoteToResident();
+            Rooms.Place(kennel.RoomId, dog.Id, breed.Size, DogStatus.Resident);
+
+            reason = null;
             return true;
         }
 

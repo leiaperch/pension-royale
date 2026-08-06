@@ -26,6 +26,7 @@ namespace PensionRoyale.EditorTools
     {
         private const string ScenePath = "Assets/_Project/Scenes/Pension.unity";
         private const string DogPrefabPath = "Assets/_Project/Prefabs/Dog.prefab";
+        private const string HumanPrefabPath = "Assets/_Project/Prefabs/Humain.prefab";
         private const string SoDir = "Assets/_Project/ScriptableObjects";
 
         // Une chambre tous les six mètres, dans l'ordre du catalogue.
@@ -44,6 +45,7 @@ namespace PensionRoyale.EditorTools
 
             // Chargements après NewScene, sinon les références sont invalidées en silence.
             var dogPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(DogPrefabPath);
+            var humanPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(HumanPrefabPath);
             var breeds = AssetDatabase.LoadAssetAtPath<BreedDatabase>($"{SoDir}/BreedDatabase.asset");
             var traits = AssetDatabase.LoadAssetAtPath<TraitTable>($"{SoDir}/TraitTable.asset");
             var needs = AssetDatabase.LoadAssetAtPath<NeedSettings>($"{SoDir}/NeedSettings.asset");
@@ -243,7 +245,7 @@ namespace PensionRoyale.EditorTools
             // avaient l'air de ce qu'ils sont, une cuisine.
             Place("SM_Prop_Desk_01", new Vector3(lobbyX - 0.8f, 0f, counterZ), 180f, lobby);
             Place("SM_Prop_Desk_02", new Vector3(lobbyX + 0.9f, 0f, counterZ), 180f, lobby);
-            Place("SM_Prop_DeskChair_01", new Vector3(lobbyX + 0.3f, 0f, counterZ + 1f), 180f, lobby);
+            Place("SM_Prop_DeskChair_01", new Vector3(lobbyX - 1.5f, 0f, counterZ + 1f), 200f, lobby);
 
             Place("SM_Prop_Computer_Screen_01", new Vector3(lobbyX + 1.1f, 0.78f, counterZ + 0.15f), 170f, lobby);
             Place("SM_Prop_Computer_Keyboard_01", new Vector3(lobbyX + 1f, 0.78f, counterZ - 0.25f), 172f, lobby);
@@ -272,9 +274,26 @@ namespace PensionRoyale.EditorTools
             // Le paillasson marque l'entrée : il dit par où les clients arrivent.
             Place("SM_Prop_FloorMat_01", new Vector3(lobbyX, 0.01f, corridorZ + 0.6f), 0f, lobby);
 
-            var visitorAnchor = new GameObject("Point d'arrivée").transform;
+            // La porte, hors du bâtiment : les clients doivent venir de dehors, sinon ils
+            // apparaissent au milieu de l'accueil et personne ne comprend d'où ils sortent.
+            var visitorAnchor = new GameObject("Porte").transform;
             visitorAnchor.SetParent(lobby, false);
-            visitorAnchor.position = new Vector3(lobbyX, 0f, corridorZ + 0.6f);
+            visitorAnchor.position = new Vector3(lobbyX, 0f, -5.5f);
+            visitorAnchor.rotation = Quaternion.identity;
+
+            var counterAnchor = new GameObject("Devant le comptoir").transform;
+            counterAnchor.SetParent(lobby, false);
+            counterAnchor.position = new Vector3(lobbyX - 0.7f, 0f, counterZ - 1.3f);
+            counterAnchor.rotation = Quaternion.identity;
+
+            // La personne qui tient l'accueil, immobile derrière son comptoir.
+            var keeper = PlacePerson(humanPrefab, 7, new Vector3(lobbyX + 0.3f, 0f, counterZ + 0.95f),
+                180f, lobby);
+
+            if (keeper != null)
+            {
+                keeper.name = "Accueillante";
+            }
 
             // --- La salle de bain, à droite. ---
             var bathroom = new GameObject("Salle de bain").transform;
@@ -492,6 +511,17 @@ namespace PensionRoyale.EditorTools
 
             BuildToolShelf(camera, rig, runner);
 
+            var deskObject = new GameObject("Clients");
+            var desk = deskObject.AddComponent<People.VisitorDesk>();
+            var deskSo = new SerializedObject(desk);
+            deskSo.FindProperty("runner").objectReferenceValue = runner;
+            deskSo.FindProperty("breeds").objectReferenceValue = breeds;
+            deskSo.FindProperty("pool").objectReferenceValue = pool;
+            deskSo.FindProperty("humanPrefab").objectReferenceValue = humanPrefab;
+            deskSo.FindProperty("entrance").objectReferenceValue = visitorAnchor;
+            deskSo.FindProperty("counter").objectReferenceValue = counterAnchor;
+            deskSo.ApplyModifiedPropertiesWithoutUndo();
+
             var receptionObject = new GameObject("Accueil");
             receptionObject.transform.SetParent(canvasObject.transform, false);
             var reception = receptionObject.AddComponent<ReceptionUI>();
@@ -575,6 +605,36 @@ namespace PensionRoyale.EditorTools
             var offset = rotation * new Vector3(1.25f, 0f, 0f);
             Place("SM_Bld_House_InteriorWall_01",
                 new Vector3(centreX, 0f, centreZ) + offset, rotationY, parent);
+        }
+
+        /// <summary>
+        /// Pose un humain de la coquille partagée sur un des neuf personnages du pack.
+        /// </summary>
+        private static GameObject PlacePerson(GameObject prefab, int meshIndex, Vector3 position,
+            float rotationY, Transform parent)
+        {
+            if (prefab == null)
+            {
+                Debug.LogWarning("[Pension] Coquille des humains absente : lance " +
+                                 "« Construire la coquille des humains » avant la scène.");
+                return null;
+            }
+
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            instance.transform.SetParent(parent, false);
+            instance.transform.position = position;
+            instance.transform.rotation = Quaternion.Euler(0f, rotationY, 0f);
+
+            // Bind agit sur les maillages, qui ne sont collectés qu'au réveil : en mode
+            // édition on éteint donc les renderers directement.
+            var meshes = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+
+            for (var i = 0; i < meshes.Length; i++)
+            {
+                meshes[i].enabled = i == meshIndex;
+            }
+
+            return instance;
         }
 
         private static GameObject Place(string prefabName, Vector3 position, float rotationY, Transform parent)

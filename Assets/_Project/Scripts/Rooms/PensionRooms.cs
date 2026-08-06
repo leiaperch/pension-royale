@@ -14,7 +14,13 @@ namespace PensionRoyale.Rooms
         RoomFull,
         DogTooBig,
         AlreadyPlaced,
-        UnknownRoom
+        UnknownRoom,
+
+        /// <summary>
+        /// Un résident ne va qu'au chenil, un pensionnaire qu'en pension (GDD §2). Une
+        /// seule valeur couvre les deux sens du refus.
+        /// </summary>
+        MauvaiseCategorie
     }
 
     /// <summary>État persistant d'une chambre. Ticket J1-14.</summary>
@@ -82,9 +88,13 @@ namespace PensionRoyale.Rooms
 
                 // Toute chambre décrite finit par exister dans la partie, verrouillée
                 // par défaut : sans ça, ajouter une chambre casserait les sauvegardes.
+                // Une chambre gratuite mais qui exige un palier de prestige (le chenil,
+                // GDD §2.1) ne doit pas non plus démarrer débloquée : les deux conditions
+                // comptent, pas seulement le prix.
                 if (FindState(definition.RoomId) == null)
                 {
-                    _states.Add(new RoomState(definition.RoomId, definition.UnlockPrice <= 0));
+                    var freeFromStart = definition.UnlockPrice <= 0 && definition.PrestigeRequired <= 0;
+                    _states.Add(new RoomState(definition.RoomId, freeFromStart));
                 }
             }
         }
@@ -141,10 +151,18 @@ namespace PensionRoyale.Rooms
         }
 
         /// <summary>
+        /// Correspondance stricte entre statut de chien et catégorie de chambre (GDD §2) :
+        /// un résident va au chenil, un pensionnaire en pension, jamais l'inverse.
+        /// </summary>
+        private static RoomKind ExpectedKind(DogStatus status) =>
+            status == DogStatus.Resident ? RoomKind.Chenil : RoomKind.Pension;
+
+        /// <summary>
         /// Vérifie un placement sans l'effectuer. C'est cette méthode qui alimente
         /// l'état grisé du bouton et la phrase qui explique pourquoi.
         /// </summary>
-        public PlacementResult CanPlace(string roomId, string dogId, DogSize size)
+        public PlacementResult CanPlace(string roomId, string dogId, DogSize size,
+            DogStatus status = DogStatus.Guest)
         {
             var definition = GetDefinition(roomId);
             var state = FindState(roomId);
@@ -164,6 +182,11 @@ namespace PensionRoyale.Rooms
                 return PlacementResult.AlreadyPlaced;
             }
 
+            if (definition.Kind != ExpectedKind(status))
+            {
+                return PlacementResult.MauvaiseCategorie;
+            }
+
             if (!definition.Accepts(size))
             {
                 return PlacementResult.DogTooBig;
@@ -177,9 +200,10 @@ namespace PensionRoyale.Rooms
             return PlacementResult.Ok;
         }
 
-        public PlacementResult Place(string roomId, string dogId, DogSize size)
+        public PlacementResult Place(string roomId, string dogId, DogSize size,
+            DogStatus status = DogStatus.Guest)
         {
-            var result = CanPlace(roomId, dogId, size);
+            var result = CanPlace(roomId, dogId, size, status);
 
             if (result != PlacementResult.Ok)
             {
@@ -222,19 +246,22 @@ namespace PensionRoyale.Rooms
         /// <summary>
         /// Première chambre libre acceptant ce gabarit, la plus juste d'abord : on ne
         /// gaspille pas une grande chambre pour un shiba tant qu'une petite est libre.
+        /// Filtrée par catégorie : un résident ne se voit jamais proposer une chambre de
+        /// pension, et réciproquement (GDD §2).
         /// </summary>
-        public RoomState FindFreeRoomFor(DogSize size)
+        public RoomState FindFreeRoomFor(DogSize size, DogStatus status = DogStatus.Guest)
         {
             RoomState best = null;
             var bestSize = DogSize.Large;
+            var expectedKind = ExpectedKind(status);
 
             for (var i = 0; i < _states.Count; i++)
             {
                 var state = _states[i];
                 var definition = GetDefinition(state.RoomId);
 
-                if (definition == null || !state.Unlocked || !definition.Accepts(size) ||
-                    state.OccupantDogIds.Count >= definition.Capacity)
+                if (definition == null || definition.Kind != expectedKind || !state.Unlocked ||
+                    !definition.Accepts(size) || state.OccupantDogIds.Count >= definition.Capacity)
                 {
                     continue;
                 }
@@ -249,7 +276,8 @@ namespace PensionRoyale.Rooms
             return best;
         }
 
-        public bool HasRoomFor(DogSize size) => FindFreeRoomFor(size) != null;
+        public bool HasRoomFor(DogSize size, DogStatus status = DogStatus.Guest) =>
+            FindFreeRoomFor(size, status) != null;
 
         /// <summary>
         /// Vérifie qu'un objet peut être posé dans une chambre : il faut le posséder, et
