@@ -563,6 +563,19 @@ Trois sorties possibles, à trancher au J4-02 :
 Ma préférence va à la **2** : elle conserve la phrase de Lou, elle rend la durée lisible,
 et elle ne demande qu'un réglage du générateur de tâches.
 
+> **Tranché le 2026-08-06 : option 2, validée par Lou**, avec une précision d'elle qui
+> compte : « comme dans Dog Hotel, elles peuvent être répétitives aussi en soi ». Les
+> tâches ne sont pas une liste de courses à cocher une fois, on nourrit, on brosse et on
+> sort encore et encore.
+>
+> Concrètement, **toutes** les tâches montent désormais avec la durée : deux repas et un
+> jeu par jour, un bain et un brossage tous les deux jours, une sortie par jour. Avant,
+> seuls les repas et le jeu suivaient, ce qui était précisément la faille.
+>
+> Deux tests gardent le correctif : le travail total croît proportionnellement à la durée,
+> et le **travail par jour reste stable à moins de 40 % d'écart** entre un séjour de deux,
+> trois et cinq jours. Aucune durée n'est donc abusivement rentable.
+
 ### Ce que la simulation a corrigé au passage
 
 Deux vrais défauts trouvés en écrivant les tests, pas en jouant :

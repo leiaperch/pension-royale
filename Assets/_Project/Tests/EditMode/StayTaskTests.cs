@@ -67,21 +67,23 @@ namespace PensionRoyale.Tests
             var boueux = Trait("boueux", TraitEffect.None,
                 new NeedModifier { need = NeedType.Cleanliness, decayMultiplier = 2f });
 
+            var propre = StayTaskGenerator.Generate(_breed, Background(), 2f);
             var tasks = StayTaskGenerator.Generate(_breed, Background(boueux), 2f);
-            var bath = tasks.Find(t => t.Type == StayTaskType.Bath);
 
-            Assert.AreEqual(2, bath.TargetCount);
-            Assert.AreEqual("Lui donner deux bains", bath.Label);
+            Assert.Greater(tasks.Find(t => t.Type == StayTaskType.Bath).TargetCount,
+                propre.Find(t => t.Type == StayTaskType.Bath).TargetCount);
         }
 
         [Test]
         public void Un_chien_qui_adore_l_eau_en_redemande_aussi()
         {
             // Deux chemins opposés vers la même tâche : sale, ou joueur.
+            var propre = StayTaskGenerator.Generate(_breed, Background(), 2f);
             var tasks = StayTaskGenerator.Generate(_breed,
                 Background(Trait("eau", TraitEffect.LovesWater)), 2f);
 
-            Assert.AreEqual(2, tasks.Find(t => t.Type == StayTaskType.Bath).TargetCount);
+            Assert.Greater(tasks.Find(t => t.Type == StayTaskType.Bath).TargetCount,
+                propre.Find(t => t.Type == StayTaskType.Bath).TargetCount);
         }
 
         [Test]
@@ -104,8 +106,9 @@ namespace PensionRoyale.Tests
                 Background(Trait("poil", TraitEffect.None,
                     new NeedModifier { need = NeedType.Grooming, decayMultiplier = 1.7f })), 2f);
 
-            Assert.AreEqual(1, normal.Find(t => t.Type == StayTaskType.Groom).TargetCount);
-            Assert.AreEqual(2, emmele.Find(t => t.Type == StayTaskType.Groom).TargetCount);
+            Assert.Greater(emmele.Find(t => t.Type == StayTaskType.Groom).TargetCount,
+                normal.Find(t => t.Type == StayTaskType.Groom).TargetCount,
+                "Un poil qui s'emmêle demande toujours un brossage de plus.");
         }
 
         [Test]
@@ -114,9 +117,9 @@ namespace PensionRoyale.Tests
             var tasks = StayTaskGenerator.Generate(_breed, Background(), 1f);
             var bath = tasks.Find(t => t.Type == StayTaskType.Bath);
 
+            Assert.AreEqual(1, bath.TargetCount, "Un séjour d'un jour ne demande qu'un bain.");
             Assert.IsFalse(bath.IsDone);
-            Assert.IsTrue(StayTaskGenerator.Report(tasks, StayTaskType.Bath),
-                "Le bain n'a qu'une occurrence, le signaler doit terminer la tâche.");
+            Assert.IsTrue(StayTaskGenerator.Report(tasks, StayTaskType.Bath));
             Assert.IsTrue(bath.IsDone);
 
             Assert.IsFalse(StayTaskGenerator.Report(tasks, StayTaskType.Bath),
@@ -153,7 +156,41 @@ namespace PensionRoyale.Tests
 
             var completion = StayTaskGenerator.GetCompletion(tasks);
             Assert.Greater(completion, 0f);
-            Assert.Less(completion, 0.2f, "Un repas sur quatre ne doit pas remplir un quart de la barre.");
+            Assert.Less(completion, 0.2f, "Un repas ne doit pas remplir un cinquième de la barre.");
+        }
+
+        [Test]
+        public void Le_travail_monte_proportionnellement_a_la_duree()
+        {
+            // C'est le correctif de D-009 : si le travail ne montait pas avec les jours,
+            // accepter un long séjour rapporterait plus pour le même effort.
+            var deux = StayTaskGenerator.GetTotalWork(StayTaskGenerator.Generate(_breed, Background(), 2f));
+            var cinq = StayTaskGenerator.GetTotalWork(StayTaskGenerator.Generate(_breed, Background(), 5f));
+
+            var ratio = (float)cinq / deux;
+
+            Assert.Greater(ratio, 1.8f, $"Cinq jours doivent demander bien plus de travail que deux ({deux} contre {cinq}).");
+            Assert.Less(ratio, 3.2f, "Mais pas de façon disproportionnée non plus.");
+        }
+
+        [Test]
+        public void Le_paiement_par_unite_de_travail_reste_stable()
+        {
+            // Le tarif vaut « jours × satisfaction ». Pour qu'aucune durée ne soit
+            // abusivement rentable, le travail par jour doit rester à peu près constant.
+            var parJour = new List<float>();
+
+            foreach (var days in new[] { 2f, 3f, 5f })
+            {
+                var work = StayTaskGenerator.GetTotalWork(StayTaskGenerator.Generate(_breed, Background(), days));
+                parJour.Add(work / days);
+            }
+
+            var min = Mathf.Min(parJour[0], Mathf.Min(parJour[1], parJour[2]));
+            var max = Mathf.Max(parJour[0], Mathf.Max(parJour[1], parJour[2]));
+
+            Assert.Less(max / min, 1.4f,
+                $"Le travail par jour varie trop : {min:0.0} à {max:0.0} tâches par jour.");
         }
     }
 }

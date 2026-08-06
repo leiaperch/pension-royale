@@ -69,6 +69,16 @@ namespace PensionRoyale.Stays
     /// </summary>
     public static class StayTaskGenerator
     {
+        /// <summary>
+        /// **Toutes** les tâches montent avec la durée du séjour, et elles se répètent,
+        /// comme dans Dog Hotel. Ce n'est pas une liste de courses à cocher une fois :
+        /// on nourrit, on brosse, on sort, encore et encore.
+        ///
+        /// C'est aussi ce qui rend le paiement juste. Le tarif vaut « jours × satisfaction »,
+        /// et un chien repart dès ses tâches finies : si le travail ne montait pas avec la
+        /// durée, accepter un séjour de cinq jours rapporterait cinq fois plus pour le même
+        /// effort. Voir [D-009](../../../docs/DECISIONS.md).
+        /// </summary>
         public static List<StayTask> Generate(BreedDefinition breed, DogBackground background, float days)
         {
             var tasks = new List<StayTask>();
@@ -81,26 +91,35 @@ namespace PensionRoyale.Stays
 
             var wholeDays = Mathf.Max(1, Mathf.RoundToInt(days));
 
-            // Soins de base, proportionnels à la durée.
-            var meals = wholeDays * 2;
-            tasks.Add(new StayTask(StayTaskType.Feed, meals,
-                meals > 1 ? $"Le nourrir {meals} fois" : "Le nourrir"));
+            // Deux repas par jour, un jeu par jour.
+            Add(tasks, StayTaskType.Feed, wholeDays * 2, "Le nourrir", "Le nourrir {0} fois");
+            Add(tasks, StayTaskType.Play, wholeDays, "Jouer avec lui", "Jouer avec lui {0} fois");
 
-            tasks.Add(new StayTask(StayTaskType.Play, wholeDays,
-                wholeDays > 1 ? $"Jouer avec lui {wholeDays} fois" : "Jouer avec lui"));
+            // Un bain et un brossage tous les deux jours, arrondis au-dessus.
+            var baths = Mathf.CeilToInt(wholeDays / 2f);
+            var grooming = Mathf.CeilToInt(wholeDays / 2f);
 
-            tasks.Add(new StayTask(StayTaskType.Bath, 1, "Lui donner un bain"));
-
-            // Le poil long demande plus de brossage, comme au ticket J1-12.
-            var grooming = breed.GetDecayMultiplier(NeedType.Grooming) >= 1.4f ? 2 : 1;
+            // Poil long : un brossage de plus par tranche, comme au ticket J1-12.
+            if (breed.GetDecayMultiplier(NeedType.Grooming) >= 1.4f)
+            {
+                grooming += Mathf.CeilToInt(wholeDays / 2f);
+            }
 
             if (background != null && background.GetDecayMultiplier(NeedType.Grooming) >= 1.4f)
             {
                 grooming++;
             }
 
-            tasks.Add(new StayTask(StayTaskType.Groom, grooming,
-                grooming > 1 ? $"Le brosser {grooming} fois" : "Le brosser"));
+            // Chien boueux ou amoureux de l'eau : un bain de plus, deux raisons opposées.
+            if (background != null &&
+                (background.GetDecayMultiplier(NeedType.Cleanliness) >= 1.8f ||
+                 background.Has(TraitEffect.LovesWater)))
+            {
+                baths++;
+            }
+
+            Add(tasks, StayTaskType.Bath, baths, "Lui donner un bain", "Lui donner {0} bains");
+            Add(tasks, StayTaskType.Groom, grooming, "Le brosser", "Le brosser {0} fois");
 
             if (background == null)
             {
@@ -110,30 +129,41 @@ namespace PensionRoyale.Stays
             // Puis ce que ce chien-là réclame, et qui vient de son passé.
             if (background.Has(TraitEffect.HatesSolitude))
             {
-                tasks.Add(new StayTask(StayTaskType.Social, 1, "Le mettre avec un autre chien"));
+                Add(tasks, StayTaskType.Social, wholeDays,
+                    "Le mettre avec un autre chien", "Le mettre avec un autre chien {0} fois");
             }
 
             if (background.Has(TraitEffect.Vocal) || breed.Temperament.energy >= 0.85f)
             {
-                tasks.Add(new StayTask(StayTaskType.Walk, wholeDays,
-                    wholeDays > 1 ? $"Le sortir {wholeDays} fois" : "Le sortir"));
-            }
-
-            // Un chien couvert de boue mérite un second bain, et un chien qui adore l'eau
-            // en redemande : deux chemins vers la même tâche, pour des raisons opposées.
-            if (background.GetDecayMultiplier(NeedType.Cleanliness) >= 1.8f ||
-                background.Has(TraitEffect.LovesWater))
-            {
-                var bath = tasks.Find(t => t.Type == StayTaskType.Bath);
-
-                if (bath != null)
-                {
-                    tasks.Remove(bath);
-                    tasks.Insert(2, new StayTask(StayTaskType.Bath, 2, "Lui donner deux bains"));
-                }
+                Add(tasks, StayTaskType.Walk, wholeDays, "Le sortir", "Le sortir {0} fois");
             }
 
             return tasks;
+        }
+
+        private static void Add(List<StayTask> tasks, StayTaskType type, int count,
+            string singular, string pluralFormat)
+        {
+            count = Mathf.Max(1, count);
+            tasks.Add(new StayTask(type, count, count > 1 ? string.Format(pluralFormat, count) : singular));
+        }
+
+        /// <summary>Nombre total d'occurrences à accomplir, toutes lignes confondues.</summary>
+        public static int GetTotalWork(IReadOnlyList<StayTask> tasks)
+        {
+            if (tasks == null)
+            {
+                return 0;
+            }
+
+            var total = 0;
+
+            for (var i = 0; i < tasks.Count; i++)
+            {
+                total += tasks[i].TargetCount;
+            }
+
+            return total;
         }
 
         /// <summary>Part des tâches accomplies, pour la barre de progression de la fiche.</summary>
