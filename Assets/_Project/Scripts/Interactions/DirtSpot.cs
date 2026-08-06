@@ -13,6 +13,12 @@ namespace PensionRoyale.Interactions
     {
         [SerializeField] private Renderer quad;
 
+        [SerializeField, Tooltip("Formes de tache disponibles. Une est tirée par index " +
+                                 "pour qu'aucune tache ne soit identique à sa voisine.")]
+        private Mesh[] shapeVariants;
+
+        [SerializeField] private MeshFilter meshFilter;
+
         private MaterialPropertyBlock _block;
         private Color _baseColor;
         private float _baseScale;
@@ -31,6 +37,20 @@ namespace PensionRoyale.Interactions
             {
                 quad = GetComponentInChildren<Renderer>();
             }
+
+            if (meshFilter == null)
+            {
+                meshFilter = GetComponent<MeshFilter>();
+            }
+
+            // Une forme différente par tache, plus une rotation libre autour de la
+            // normale : sans ça, douze taches identiques se voient tout de suite.
+            if (meshFilter != null && shapeVariants != null && shapeVariants.Length > 0)
+            {
+                meshFilter.sharedMesh = shapeVariants[Mathf.Abs(index) % shapeVariants.Length];
+            }
+
+            transform.localRotation *= Quaternion.Euler(0f, 0f, index * 47f % 360f);
 
             _block = new MaterialPropertyBlock();
             transform.localScale = Vector3.one * scale;

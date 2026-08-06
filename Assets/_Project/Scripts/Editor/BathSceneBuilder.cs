@@ -158,20 +158,109 @@ namespace PensionRoyale.EditorTools
             material.enableInstancing = true;
             EditorUtility.SetDirty(material);
 
-            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            quad.name = "DirtSpot";
-            Object.DestroyImmediate(quad.GetComponent<Collider>());
-            quad.GetComponent<Renderer>().sharedMaterial = material;
+            var shapes = BuildSplatMeshes();
 
-            var spot = quad.AddComponent<DirtSpot>();
+            var go = new GameObject("DirtSpot");
+            var filter = go.AddComponent<MeshFilter>();
+            var renderer = go.AddComponent<MeshRenderer>();
+            filter.sharedMesh = shapes[0];
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+
+            var spot = go.AddComponent<DirtSpot>();
             var so = new SerializedObject(spot);
-            so.FindProperty("quad").objectReferenceValue = quad.GetComponent<Renderer>();
+            so.FindProperty("quad").objectReferenceValue = renderer;
+            so.FindProperty("meshFilter").objectReferenceValue = filter;
+
+            var variants = so.FindProperty("shapeVariants");
+            variants.arraySize = shapes.Length;
+
+            for (var i = 0; i < shapes.Length; i++)
+            {
+                variants.GetArrayElementAtIndex(i).objectReferenceValue = shapes[i];
+            }
+
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            var saved = PrefabUtility.SaveAsPrefabAsset(quad, SpotPrefabPath);
-            Object.DestroyImmediate(quad);
+            var saved = PrefabUtility.SaveAsPrefabAsset(go, SpotPrefabPath);
+            Object.DestroyImmediate(go);
 
             return saved.GetComponent<DirtSpot>();
+        }
+
+        /// <summary>
+        /// Fabrique des taches irrégulières en maillage plat. Un éventail de triangles
+        /// autour d'un centre, avec un rayon qui varie d'un sommet à l'autre : ça donne
+        /// une silhouette organique à facettes, exactement le vocabulaire Synty, et sans
+        /// aucune texture ni transparence à configurer.
+        /// </summary>
+        private static Mesh[] BuildSplatMeshes()
+        {
+            const string path = "Assets/_Project/Settings/SplatShapes.asset";
+            AssetDatabase.DeleteAsset(path);
+
+            var shapes = new Mesh[5];
+
+            for (var s = 0; s < shapes.Length; s++)
+            {
+                var random = new System.Random(1234 + s * 91);
+                var points = 9 + s % 3;
+
+                var vertices = new Vector3[points + 1];
+                var normals = new Vector3[points + 1];
+                var uvs = new Vector2[points + 1];
+
+                vertices[0] = Vector3.zero;
+                normals[0] = Vector3.back;
+                uvs[0] = new Vector2(0.5f, 0.5f);
+
+                for (var i = 0; i < points; i++)
+                {
+                    var angle = (float)i / points * Mathf.PI * 2f;
+
+                    // Le rayon varie fortement d'un sommet à l'autre : c'est ce qui
+                    // empêche la tache de ressembler à un disque régulier.
+                    var radius = 0.5f * (0.55f + (float)random.NextDouble() * 0.45f);
+
+                    vertices[i + 1] = new Vector3(Mathf.Cos(angle) * radius, Mathf.Sin(angle) * radius, 0f);
+                    normals[i + 1] = Vector3.back;
+                    uvs[i + 1] = new Vector2(0.5f + Mathf.Cos(angle) * 0.5f, 0.5f + Mathf.Sin(angle) * 0.5f);
+                }
+
+                var triangles = new int[points * 3];
+
+                for (var i = 0; i < points; i++)
+                {
+                    // Enroulement choisi pour que la face visible soit du côté -Z, la
+                    // même convention que le Quad d'Unity.
+                    triangles[i * 3] = 0;
+                    triangles[i * 3 + 1] = 1 + (i + 1) % points;
+                    triangles[i * 3 + 2] = 1 + i;
+                }
+
+                var mesh = new Mesh
+                {
+                    name = $"Splat_{s + 1:00}",
+                    vertices = vertices,
+                    normals = normals,
+                    uv = uvs,
+                    triangles = triangles
+                };
+
+                mesh.RecalculateBounds();
+                shapes[s] = mesh;
+            }
+
+            AssetDatabase.CreateAsset(shapes[0], path);
+
+            for (var i = 1; i < shapes.Length; i++)
+            {
+                AssetDatabase.AddObjectToAsset(shapes[i], path);
+            }
+
+            AssetDatabase.SaveAssets();
+            return shapes;
         }
 
         private static AnimatorController BuildShakeController()
