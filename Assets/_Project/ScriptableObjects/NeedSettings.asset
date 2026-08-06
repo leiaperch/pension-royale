@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 66762e377b9dd264bbb1862c1d01aa06, type: 3}
+  m_Name: NeedSettings
+  m_EditorClassIdentifier: 
+  rates:
+  - need: 0
+    perHour: 0.06
+  - need: 1
+    perHour: 0.14
+  - need: 2
+    perHour: 0.11
+  - need: 3
+    perHour: 0.04
+  floor: 0.2
+  alertThreshold: 0.3
+  maxCatchUpHours: 12

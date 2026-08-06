@@ -87,6 +87,26 @@ Notés ici parce qu'ils coûtent chacun une heure quand on retombe dessus.
   contrôle de nullité passe, puis l'affectation écrit un null silencieux.
 - **Le projet est en New Input System seul.** `StandaloneInputModule` lève une
   `InvalidOperationException` dès la première frame ; utiliser `InputSystemUIInputModule`.
+- **`git filter-branch` réécrit aussi le répertoire de travail.** Sortir `Assets/Synty`
+  de l'historique a supprimé les fichiers du disque, et le projet s'est retrouvé sans
+  aucun modèle. Réimporter les deux packages suffit à réparer, mais il faut le savoir
+  avant de lancer la commande.
+- **Un générateur qui réutilise son résultat précédent ment.** `BuildBench` ne
+  reconstruisait la coque que si elle manquait : un composant ajouté à `BuildShell`
+  n'arrivait jamais sur un prefab déjà généré. Ces outils recréent toujours ce qu'ils
+  produisent.
+
+---
+
+## Tests
+
+```bash
+"C:\Program Files\Unity\Hub\Editor\6000.0.51f1\Editor\Unity.exe" -batchmode -runTests -projectPath . -testPlatform EditMode -testResults TestResults.xml
+```
+
+Les tests couvrent la dégradation des besoins : plancher après une longue absence,
+plafond de rattrapage, équivalence entre un grand pas et beaucoup de petits, horloge qui
+recule, et relecture d'une sauvegarde antérieure à l'ajout d'un besoin.
 
 ---
 

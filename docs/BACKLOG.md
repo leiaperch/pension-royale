@@ -178,7 +178,21 @@ pas. Les proportions viennent de l'échelle par gabarit et les robes de matéria
 
 ---
 
-### J1-06 — Système de besoins · M
+### J1-06 — Système de besoins · M · **fait le 2026-08-06**
+`NeedSettings` (réglages data-driven), `NeedDecay` (calcul pur, sans Unity), `NeedService`
+(évaluation périodique et au retour de veille), `DogNeedGauges` (barrettes au-dessus du
+chien), `IGameClock` (horloge injectable).
+
+**Une seule mécanique** pour le jeu en cours et pour l'absence : chaque chien retient la
+date de sa dernière évaluation, et la même formule s'applique qu'il se soit écoulé deux
+secondes ou trois jours. Il n'y a pas de « mode hors ligne » à maintenir en parallèle.
+
+Vérifié par **5 tests EditMode, tous verts** (`Assets/_Project/Tests/EditMode/`) :
+trois jours d'absence ne descendent aucune jauge sous le plancher, une semaine n'est pas
+pire que le plafond de rattrapage, le temps écoulé d'un coup équivaut au temps écoulé par
+petits pas, une horloge qui recule ne rend rien, et une vieille sauvegarde se relit.
+Lancer avec `-runTests -testPlatform EditMode`.
+
 **Critères d'acceptation**
 - Enum `NeedType` : Propreté, Faim, Jeu, Toilettage. (Sortie et Social arrivent en J2.)
 - Chaque besoin a un taux de dégradation par race et un plancher : il ne descend jamais

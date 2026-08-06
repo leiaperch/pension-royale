@@ -26,6 +26,10 @@ namespace PensionRoyale.Dogs
                                  "Coûte un Instantiate en cours de partie, donc on le signale.")]
         private bool growWhenEmpty = true;
 
+        [SerializeField, Tooltip("Facultatif. Si présent, les chiens sortis du pool sont " +
+                                 "automatiquement suivis par le service des besoins.")]
+        private NeedService needService;
+
         private readonly Stack<DogView> _available = new Stack<DogView>();
         private readonly List<DogView> _inUse = new List<DogView>();
 
@@ -74,6 +78,18 @@ namespace PensionRoyale.Dogs
             view.gameObject.SetActive(true);
             view.Bind(instance, breed);
 
+            if (needService != null)
+            {
+                var gauges = view.GetComponent<DogNeedGauges>();
+
+                if (gauges != null)
+                {
+                    gauges.Initialise(needService);
+                }
+
+                needService.Track(view);
+            }
+
             _inUse.Add(view);
             return view;
         }
@@ -84,6 +100,11 @@ namespace PensionRoyale.Dogs
             if (view == null || !_inUse.Remove(view))
             {
                 return;
+            }
+
+            if (needService != null)
+            {
+                needService.Untrack(view);
             }
 
             view.Unbind();

@@ -30,12 +30,23 @@ namespace PensionRoyale.Dogs
         /// </summary>
         [SerializeField] private float[] needs;
 
+        [SerializeField, Tooltip("Date UTC de la dernière évaluation des besoins, en ticks. " +
+                                 "C'est ce champ qui permet de traiter le temps passé en jeu " +
+                                 "et le temps passé application fermée par le même chemin de code.")]
+        private long lastEvaluatedUtcTicks;
+
         public string Id => id;
         public string BreedId => breedId;
         public string DisplayName => displayName;
         public int CoatIndex => coatIndex;
         public DogStatus Status => status;
         public float Affinity => affinity;
+
+        public DateTime LastEvaluatedUtc
+        {
+            get => new DateTime(lastEvaluatedUtcTicks, DateTimeKind.Utc);
+            set => lastEvaluatedUtcTicks = value.Ticks;
+        }
 
         /// <summary>Constructeur sans argument requis par la désérialisation JSON.</summary>
         public DogInstance()

@@ -65,6 +65,11 @@ namespace PensionRoyale.EditorTools
                 view = instance.AddComponent<DogView>();
             }
 
+            if (instance.GetComponent<DogNeedGauges>() == null)
+            {
+                instance.AddComponent<DogNeedGauges>();
+            }
+
             var so = new SerializedObject(view);
             so.FindProperty("animator").objectReferenceValue = animator;
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -80,12 +85,10 @@ namespace PensionRoyale.EditorTools
         [MenuItem("Pension Royale/Construire le banc d'essai chiens")]
         public static void BuildBench()
         {
-            var shell = AssetDatabase.LoadAssetAtPath<GameObject>(ShellPath);
-
-            if (shell == null)
-            {
-                shell = BuildShell();
-            }
+            // La coque est toujours reconstruite, jamais réutilisée telle quelle :
+            // sinon un composant ajouté à BuildShell n'arrive jamais sur un prefab déjà
+            // généré, et on cherche longtemps pourquoi rien ne s'affiche.
+            var shell = BuildShell();
 
             if (shell == null)
             {
@@ -133,11 +136,21 @@ namespace PensionRoyale.EditorTools
             camera.transform.rotation = Quaternion.Euler(22f, 0f, 0f);
             cameraObject.AddComponent<AudioListener>();
 
+            var settings = GetOrCreateNeedSettings();
+
+            var serviceObject = new GameObject("Service des besoins");
+            var service = serviceObject.AddComponent<NeedService>();
+            var serviceSo = new SerializedObject(service);
+            serviceSo.FindProperty("settings").objectReferenceValue = settings;
+            serviceSo.FindProperty("breeds").objectReferenceValue = database;
+            serviceSo.ApplyModifiedPropertiesWithoutUndo();
+
             var poolObject = new GameObject("Pool de chiens");
             var pool = poolObject.AddComponent<DogPool>();
             var poolSo = new SerializedObject(pool);
             poolSo.FindProperty("shellPrefab").objectReferenceValue = shell.GetComponent<DogView>();
             poolSo.FindProperty("prewarmCount").intValue = 8;
+            poolSo.FindProperty("needService").objectReferenceValue = service;
             poolSo.ApplyModifiedPropertiesWithoutUndo();
 
             var benchObject = new GameObject("Banc d'essai");
@@ -152,6 +165,27 @@ namespace PensionRoyale.EditorTools
 
             Debug.Log($"[DogSetup] Banc d'essai enregistré : {BenchScenePath}. " +
                       "Appuyer sur Play et regarder les Stats pour le critère de performance.");
+        }
+
+        /// <summary>
+        /// Charge les réglages des besoins, ou les crée à leurs valeurs par défaut.
+        /// Chargement par chemin, comme le catalogue, et après la création de la scène.
+        /// </summary>
+        private static NeedSettings GetOrCreateNeedSettings()
+        {
+            const string path = "Assets/_Project/ScriptableObjects/NeedSettings.asset";
+            var settings = AssetDatabase.LoadAssetAtPath<NeedSettings>(path);
+
+            if (settings != null)
+            {
+                return settings;
+            }
+
+            settings = ScriptableObject.CreateInstance<NeedSettings>();
+            AssetDatabase.CreateAsset(settings, path);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[DogSetup] Réglages des besoins créés : {path}");
+            return settings;
         }
 
         private static GameObject FindPrefab(string assetName)

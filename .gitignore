@@ -52,3 +52,6 @@ desktop.ini
 # Voir README pour les reimporter.
 /Assets/Synty/
 /Assets/Synty.meta
+
+# Rapport de tests genere
+TestResults.xml
