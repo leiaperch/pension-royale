@@ -48,6 +48,40 @@ Un pensionnaire particulièrement attaché à toi (affinité max) peut demander 
 il devient résident. C'est la passerelle entre les deux systèmes, et la meilleure
 récompense émotionnelle du jeu.
 
+### 2.1 Les résidents ne doivent jamais culpabiliser
+
+Un résident **ne rapporte pas d'argent**, et on s'en occupe **autant qu'on veut**.
+Précisé le 2026-08-06 parce que c'est le point où ce genre de jeu se casse le plus
+souvent.
+
+Le piège : si un résident a des jauges qui tombent et qu'on les traite comme celles d'un
+pensionnaire, chaque chien adopté devient une corvée récurrente qui ne paie rien. On
+finit par ne plus oser en garder, et la collection, qui devait être la récompense, devient
+la punition. C'est ce qui tue la moitié des jeux d'élevage.
+
+Trois garde-fous, à respecter à la lettre :
+
+1. **Aucune sanction.** Un résident n'a ni durée, ni note de satisfaction, ni pénalité.
+   Ses besoins descendent, et se posent bien plus haut que ceux d'un pensionnaire. Ne rien
+   faire pendant une semaine ne doit produire aucun reproche, aucune icône rouge, aucune
+   notification.
+2. **Uniquement du bonus.** S'occuper d'un résident donne de l'**affinité**, et l'affinité
+   est la monnaie de tout le volet long : elle conditionne l'accouplement (§4.6) et
+   l'aide au travail. On gagne à s'en occuper, on ne perd rien à ne pas le faire.
+3. **Une limite de place, pas un coût courant.** Le chenil a une capacité. Pas de frais
+   d'entretien quotidien : une dépense récurrente transformerait chaque adoption en dette,
+   ce qui revient à la culpabilité par un autre chemin.
+
+### 2.2 L'aide au travail
+
+C'est ce qui empêche le chenil d'être une vitrine. Un résident à forte affinité peut
+donner un coup de main avec les pensionnaires : tenir compagnie à un chien qui déteste la
+solitude, calmer un dominant dans la zone de jeu, servir de camarade de jeu.
+
+L'effort mis dans ses propres chiens revient donc dans la boucle qui paie, sans que les
+résidents rapportent une seule pièce directement. C'est plus élégant qu'un salaire, et ça
+donne une raison de choisir *quel* chien on garde.
+
 ---
 
 ## 3. Boucles de jeu

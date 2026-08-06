@@ -511,6 +511,17 @@ perd de la satisfaction.
 ### J3-01 — Résidents et chenil · M
 Statut Resident, chenil avec sa capacité, adoption d'un pensionnaire à affinité maximale.
 
+**Contrainte non négociable**, voir GDD §2.1 : un résident ne rapporte pas d'argent et ne
+doit **jamais** culpabiliser. Ni durée, ni satisfaction, ni pénalité, ni notification de
+reproche. Ses besoins descendent lentement et se posent haut. S'en occuper donne de
+l'affinité, ne pas s'en occuper ne coûte rien.
+
+Une limite de **place**, jamais de frais d'entretien : une dépense récurrente
+transformerait chaque adoption en dette, ce qui est la culpabilité par un autre chemin.
+
+Critère de recette : laisser un résident sans soin pendant une semaine simulée ne doit
+produire aucun message négatif ni aucune icône d'alerte.
+
 ### J3-02 — Génétique de robe · M
 Deux gènes par parent, dominant/récessif, résolution testée unitairement sur toute la
 table des combinaisons.
