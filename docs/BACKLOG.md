@@ -106,7 +106,10 @@ ces animations toutes faites.
 
 ---
 
-### J1-02 — Squelette du projet Unity · S
+### J1-02 — Squelette du projet Unity · S · **fait le 2026-08-06**
+Configuration entièrement portée par [`ProjectBootstrap.cs`](../Assets/_Project/Scripts/Editor/ProjectBootstrap.cs),
+rejouable, plutôt que réglée à la main dans l'éditeur.
+
 **Critères d'acceptation**
 - Unity 6 LTS, URP, template 3D Mobile, plateforme cible Android.
 - Arborescence `Assets/_Project/{Scripts,Prefabs,ScriptableObjects,Art,Scenes,UI}`,
