@@ -1,0 +1,248 @@
+using System;
+using System.Collections.Generic;
+using PensionRoyale.Core;
+using PensionRoyale.Dogs;
+using PensionRoyale.Menu;
+using PensionRoyale.Rooms;
+using PensionRoyale.Saves;
+using PensionRoyale.Shop;
+using PensionRoyale.Stays;
+using UnityEngine;
+
+namespace PensionRoyale
+{
+    /// <summary>
+    /// Fait vivre <see cref="PensionGame"/> dans une scène : charge la partie, la fait
+    /// avancer, maintient les chiens visibles en accord avec les données, et sauvegarde.
+    ///
+    /// C'est la seule classe qui connaît à la fois les règles et la scène. Tout le reste
+    /// est soit de la logique pure, soit de l'affichage.
+    /// </summary>
+    public class PensionRunner : MonoBehaviour
+    {
+        [Header("Catalogues")]
+        [SerializeField] private BreedDatabase breeds;
+        [SerializeField] private TraitTable traits;
+        [SerializeField] private NeedSettings needSettings;
+        [SerializeField] private RoomDefinition[] roomDefinitions;
+        [SerializeField] private DecorItem[] decorItems;
+
+        [Header("Scène")]
+        [SerializeField] private DogPool pool;
+        [SerializeField] private CameraRig cameraRig;
+
+        [SerializeField, Tooltip("Un point d'ancrage par chambre, dans le même ordre que " +
+                                 "les définitions. Le chien s'y tient.")]
+        private Transform[] roomAnchors;
+
+        [Header("Sauvegarde")]
+        [SerializeField, Tooltip("Vide = chemin par défaut. Utile pour tester sans écraser sa partie.")]
+        private string saveFileName = "";
+
+        public PensionGame Game { get; private set; }
+
+        /// <summary>Chien actuellement sélectionné, null si aucun.</summary>
+        public DogView Selected { get; private set; }
+
+        public event Action<DogView> SelectionChanged;
+        public event Action Changed;
+
+        private readonly Dictionary<string, DogView> _views = new Dictionary<string, DogView>();
+        private readonly IGameClock _clock = new SystemGameClock();
+        private string SavePath => string.IsNullOrEmpty(saveFileName)
+            ? SaveSystem.DefaultPath
+            : System.IO.Path.Combine(Application.persistentDataPath, saveFileName);
+
+        private void Awake()
+        {
+            var save = SaveSystem.Load(SavePath) ?? new SaveGame();
+            Game = new PensionGame(save, breeds, traits, needSettings, roomDefinitions, decorItems);
+
+            if (cameraRig != null)
+            {
+                cameraRig.Tapped += OnTapped;
+            }
+        }
+
+        private void Start()
+        {
+            Game.EnsureFirstArrival(_clock.UtcNow);
+            Game.Tick(_clock.UtcNow);
+            SyncViews();
+        }
+
+        private void OnDestroy()
+        {
+            if (cameraRig != null)
+            {
+                cameraRig.Tapped -= OnTapped;
+            }
+        }
+
+        private void Update()
+        {
+            Game.Tick(_clock.UtcNow);
+        }
+
+        /// <summary>
+        /// Sauvegarde à chaque mise en veille, pas seulement à la fermeture : sur
+        /// téléphone, une application n'est presque jamais « fermée » proprement.
+        /// </summary>
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused)
+            {
+                Save();
+            }
+        }
+
+        private void OnApplicationQuit() => Save();
+
+        public void Save() => SaveSystem.Save(Game.Save, SavePath, _clock.UtcNow);
+
+        // -------------------------------------------------------------- actions
+
+        public bool Accept(string candidateId)
+        {
+            var result = Game.Accept(candidateId, _clock.UtcNow, out _);
+
+            if (result != AcceptResult.Ok)
+            {
+                return false;
+            }
+
+            SyncViews();
+            Save();
+            Changed?.Invoke();
+            return true;
+        }
+
+        public void Refuse(string candidateId)
+        {
+            Game.Refuse(candidateId);
+            Changed?.Invoke();
+        }
+
+        /// <summary>Signale un soin sur le chien sélectionné.</summary>
+        public void Care(StayTaskType type)
+        {
+            if (Selected == null || !Selected.IsBound)
+            {
+                return;
+            }
+
+            Game.ReportCare(Selected.Instance.Id, type);
+            Save();
+            Changed?.Invoke();
+        }
+
+        public bool EndStay(string dogId)
+        {
+            if (!Game.EndStay(dogId, out _))
+            {
+                return false;
+            }
+
+            if (Selected != null && Selected.IsBound && Selected.Instance.Id == dogId)
+            {
+                Select(null);
+            }
+
+            SyncViews();
+            Save();
+            Changed?.Invoke();
+            return true;
+        }
+
+        // ----------------------------------------------------------- sélection
+
+        private void OnTapped(Collider collider)
+        {
+            Select(collider != null ? collider.GetComponentInParent<DogView>() : null);
+        }
+
+        public void Select(DogView view)
+        {
+            if (Selected == view)
+            {
+                return;
+            }
+
+            Selected = view;
+            SelectionChanged?.Invoke(view);
+        }
+
+        // ------------------------------------------------------------ affichage
+
+        /// <summary>
+        /// Aligne les chiens visibles sur les données : sort ceux qui viennent d'arriver,
+        /// range ceux qui sont partis. Idempotent, on peut l'appeler à volonté.
+        /// </summary>
+        public void SyncViews()
+        {
+            if (pool == null)
+            {
+                return;
+            }
+
+            var present = new HashSet<string>();
+
+            foreach (var dog in Game.Save.Dogs)
+            {
+                present.Add(dog.Id);
+
+                if (_views.ContainsKey(dog.Id) || !breeds.TryGet(dog.BreedId, out var breed))
+                {
+                    continue;
+                }
+
+                var anchor = GetAnchorFor(dog.Id);
+                var view = pool.Get(dog, breed,
+                    anchor != null ? anchor.position : Vector3.zero,
+                    anchor != null ? anchor.rotation : Quaternion.identity);
+
+                if (view != null)
+                {
+                    _views.Add(dog.Id, view);
+                }
+            }
+
+            // Ceux qui ne sont plus dans les données sont partis.
+            var gone = new List<string>();
+
+            foreach (var pair in _views)
+            {
+                if (!present.Contains(pair.Key))
+                {
+                    pool.Release(pair.Value);
+                    gone.Add(pair.Key);
+                }
+            }
+
+            foreach (var id in gone)
+            {
+                _views.Remove(id);
+            }
+        }
+
+        private Transform GetAnchorFor(string dogId)
+        {
+            var roomId = Game.Rooms.FindRoomOf(dogId);
+
+            if (roomId == null || roomAnchors == null)
+            {
+                return null;
+            }
+
+            for (var i = 0; i < roomDefinitions.Length && i < roomAnchors.Length; i++)
+            {
+                if (roomDefinitions[i] != null && roomDefinitions[i].RoomId == roomId)
+                {
+                    return roomAnchors[i];
+                }
+            }
+
+            return null;
+        }
+    }
+}

@@ -48,6 +48,7 @@ namespace PensionRoyale
         public SaveGame Save { get; }
         public PensionRooms Rooms { get; }
         public DecorShop Shop => _shop;
+        public BreedDatabase Breeds => _breeds;
         public Wallet Wallet => Save.Wallet;
         public ArrivalQueue Queue => Save.Queue;
 
@@ -63,6 +64,25 @@ namespace PensionRoyale
         /// Fait avancer la partie jusqu'à <paramref name="nowUtc"/> : arrivées, besoins,
         /// satisfaction accumulée. Idempotent, et sûr après plusieurs jours d'absence.
         /// </summary>
+        /// <summary>
+        /// Prépare une partie neuve : quelqu'un attend déjà à l'accueil.
+        ///
+        /// Sans ça, on ouvre le jeu pour la première fois et il ne se passe rien pendant
+        /// douze minutes. Une première session doit commencer par une décision, pas par
+        /// une salle d'attente vide.
+        /// </summary>
+        public void EnsureFirstArrival(DateTime nowUtc)
+        {
+            if (Save.Dogs.Count > 0 || Queue.Count > 0)
+            {
+                return;
+            }
+
+            // On antidate la file de deux délais : deux candidats se présentent au
+            // premier passage, donc il y a déjà un choix à faire.
+            Queue.LastRefillUtc = nowUtc.AddMinutes(-Queue.RefillMinutes * 2f);
+        }
+
         public void Tick(DateTime nowUtc)
         {
             var prestige = Prestige;

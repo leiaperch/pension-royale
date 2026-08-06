@@ -2675,6 +2675,7 @@ GameObject:
   - component: {fileID: 5442154710506468457}
   - component: {fileID: 3886232707606158283}
   - component: {fileID: 5968267207020728854}
+  - component: {fileID: 3793991707890585035}
   m_Layer: 0
   m_Name: Dog
   m_TagString: Untagged
@@ -2753,6 +2754,29 @@ MonoBehaviour:
   okColor: {r: 1, g: 0.79, b: 0.24, a: 1}
   alertColor: {r: 0.89, g: 0.38, b: 0.24, a: 1}
   trackColor: {r: 0.09, g: 0.33, b: 0.37, a: 0.85}
+--- !u!136 &3793991707890585035
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1261704950819547851}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.45
+  m_Height: 1.6
+  m_Direction: 2
+  m_Center: {x: 0, y: 0.5, z: -0.15}
 --- !u!1 &1520111141359116225
 GameObject:
   m_ObjectHideFlags: 0

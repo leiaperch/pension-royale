@@ -70,6 +70,20 @@ namespace PensionRoyale.EditorTools
                 instance.AddComponent<DogNeedGauges>();
             }
 
+            // Volume de sélection au doigt. Volontairement plus généreux que le chien :
+            // sur téléphone, viser un shiba au pixel près est impossible.
+            var collider = instance.GetComponent<CapsuleCollider>();
+
+            if (collider == null)
+            {
+                collider = instance.AddComponent<CapsuleCollider>();
+            }
+
+            collider.direction = 2;
+            collider.height = 1.6f;
+            collider.radius = 0.45f;
+            collider.center = new Vector3(0f, 0.5f, -0.15f);
+
             var so = new SerializedObject(view);
             so.FindProperty("animator").objectReferenceValue = animator;
             so.ApplyModifiedPropertiesWithoutUndo();
