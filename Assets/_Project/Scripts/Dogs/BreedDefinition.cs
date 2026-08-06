@@ -58,6 +58,12 @@ namespace PensionRoyale.Dogs
         [Header("Comportement")]
         [SerializeField] private Temperament temperament = new Temperament(0.5f, 0.5f, 0.5f);
 
+        [SerializeField, Tooltip("Nourriture préférée : bonus d'affinité quand on la sert. Vide = aucune.")]
+        private string preferredFoodId = "";
+
+        [SerializeField, Tooltip("Nourriture qui ne lui réussit pas : pénalité de satisfaction. Vide = aucune.")]
+        private string forbiddenFoodId = "";
+
         [SerializeField, Tooltip("Besoins qui se vident plus ou moins vite que la normale pour cette race.")]
         private NeedModifier[] needModifiers = Array.Empty<NeedModifier>();
 
@@ -79,6 +85,8 @@ namespace PensionRoyale.Dogs
         public string MeshObjectName => meshObjectName;
         public IReadOnlyList<Material> CoatVariants => coatVariants;
         public Temperament Temperament => temperament;
+        public string PreferredFoodId => preferredFoodId;
+        public string ForbiddenFoodId => forbiddenFoodId;
         public int BaseDailyFee => baseDailyFee;
         public int PrestigeRequired => prestigeRequired;
         public string DexEntry => dexEntry;
