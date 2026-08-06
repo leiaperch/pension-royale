@@ -54,6 +54,8 @@ namespace PensionRoyale.EditorTools
             // immédiatement. « Mendier » ne veut rien dire quand on caresse un chien.
             var idle = BuildLoopingController("_POLYGON_Dog_Action_Standing_TailWag", "Dog_Idle");
             var reaction = BuildLoopingController("_POLYGON_Dog_Action_Sitting_TailWag", "Dog_Caresse");
+            var walk = BuildLoopingController("_POLYGON_Dog_Locomotion_Walking", "Dog_Marche");
+            var eat = BuildLoopingController("_POLYGON_Dog_Action_Standing_Eat", "Dog_Mange");
 
             if (idle != null)
             {
@@ -77,6 +79,11 @@ namespace PensionRoyale.EditorTools
                 Object.DestroyImmediate(oldGauges);
             }
 
+            if (instance.GetComponent<PensionRoyale.Interactions.DogAgent>() == null)
+            {
+                instance.AddComponent<PensionRoyale.Interactions.DogAgent>();
+            }
+
             // Volume de sélection au doigt. Volontairement plus généreux que le chien :
             // sur téléphone, viser un shiba au pixel près est impossible.
             var collider = instance.GetComponent<CapsuleCollider>();
@@ -95,6 +102,8 @@ namespace PensionRoyale.EditorTools
             so.FindProperty("animator").objectReferenceValue = animator;
             so.FindProperty("idleController").objectReferenceValue = idle;
             so.FindProperty("reactionController").objectReferenceValue = reaction;
+            so.FindProperty("walkController").objectReferenceValue = walk;
+            so.FindProperty("eatController").objectReferenceValue = eat;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             var saved = PrefabUtility.SaveAsPrefabAsset(instance, ShellPath);

@@ -4,6 +4,7 @@ using PensionRoyale;
 using PensionRoyale.Dogs;
 using PensionRoyale.Menu;
 using PensionRoyale.Rooms;
+using PensionRoyale.Interactions;
 using PensionRoyale.Shop;
 using PensionRoyale.UI;
 using UnityEditor;
@@ -117,8 +118,11 @@ namespace PensionRoyale.EditorTools
                 // Chaque chambre est meublée différemment : quatre pièces identiques
                 // se voient tout de suite et donnent l'impression d'un décor bâclé.
                 Place("SM_Prop_Bed_01", centre + new Vector3(1.3f, 0f, 1.5f), 200f + i * 12f, room.transform);
-                Place("SM_Prop_Bowl_Food_01", centre + new Vector3(-1.5f, 0f, -0.6f), 0f, room.transform);
-                Place("SM_Prop_Bowl_Water_01", centre + new Vector3(-0.8f, 0f, -1f), 0f, room.transform);
+                MakeFixture(Place("SM_Prop_Bowl_Food_01", centre + new Vector3(-1.5f, 0f, -0.6f), 0f, room.transform),
+                    FixtureKind.Gamelle, rooms[i].RoomId, new Color(0.60f, 0.37f, 0.16f));
+
+                MakeFixture(Place("SM_Prop_Bowl_Water_01", centre + new Vector3(-0.8f, 0f, -1f), 0f, room.transform),
+                    FixtureKind.Ecuelle, rooms[i].RoomId, new Color(0.35f, 0.68f, 0.86f));
                 Place("SM_Prop_Basket_01", centre + new Vector3(-1.7f, 0f, 1.6f), 30f, room.transform);
                 Place("SM_Prop_BathroomRug_01", centre + new Vector3(0.1f, 0.01f, 0.2f), i * 25f, room.transform);
 
@@ -292,6 +296,16 @@ namespace PensionRoyale.EditorTools
             WriteArray(so.FindProperty("roomAnchors"), anchors.ToArray());
             so.ApplyModifiedPropertiesWithoutUndo();
 
+            var trayObject = new GameObject("Plateau d'outils");
+            trayObject.transform.SetParent(canvasObject.transform, false);
+            var tray = trayObject.AddComponent<ToolTrayUI>();
+            var traySo = new SerializedObject(tray);
+            traySo.FindProperty("runner").objectReferenceValue = runner;
+            traySo.ApplyModifiedPropertiesWithoutUndo();
+
+            so.FindProperty("toolTray").objectReferenceValue = tray;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
             var receptionObject = new GameObject("Accueil");
             receptionObject.transform.SetParent(canvasObject.transform, false);
             var reception = receptionObject.AddComponent<ReceptionUI>();
@@ -377,7 +391,7 @@ namespace PensionRoyale.EditorTools
                 new Vector3(centreX, 0f, centreZ) + offset, rotationY, parent);
         }
 
-        private static void Place(string prefabName, Vector3 position, float rotationY, Transform parent)
+        private static GameObject Place(string prefabName, Vector3 position, float rotationY, Transform parent)
         {
             foreach (var guid in AssetDatabase.FindAssets($"{prefabName} t:Prefab"))
             {
@@ -394,12 +408,56 @@ namespace PensionRoyale.EditorTools
                 instance.transform.SetParent(parent, false);
                 instance.transform.position = position;
                 instance.transform.rotation = Quaternion.Euler(0f, rotationY, 0f);
-                return;
+                return instance;
             }
 
             // Un prefab manquant doit se voir : sinon l'accueil est vide et on cherche
             // longtemps pourquoi, alors qu'il suffisait de lire un nom mal orthographié.
             Debug.LogWarning($"[Pension] Prefab introuvable : {prefabName}");
+            return null;
+        }
+
+        /// <summary>
+        /// Rend un objet de chambre touchable et interactif : collier de sélection,
+        /// composant RoomFixture, et le petit tas de nourriture qui apparaît une fois
+        /// la gamelle remplie.
+        /// </summary>
+        private static void MakeFixture(GameObject instance, FixtureKind kind, string roomId,
+            Color fillColor)
+        {
+            if (instance == null)
+            {
+                return;
+            }
+
+            var box = instance.GetComponent<BoxCollider>();
+
+            if (box == null)
+            {
+                box = instance.AddComponent<BoxCollider>();
+            }
+
+            // Volume généreux : viser une gamelle au doigt sur un téléphone est
+            // impossible si le collider colle au maillage.
+            box.size = new Vector3(0.7f, 0.5f, 0.7f);
+            box.center = new Vector3(0f, 0.2f, 0f);
+
+            var filled = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            filled.name = "Contenu";
+            Object.DestroyImmediate(filled.GetComponent<Collider>());
+            filled.transform.SetParent(instance.transform, false);
+            filled.transform.localPosition = new Vector3(0f, 0.09f, 0f);
+            filled.transform.localScale = new Vector3(0.34f, 0.1f, 0.34f);
+
+            var material = new Material(Shader.Find("Universal Render Pipeline/Lit"))
+            {
+                name = kind == FixtureKind.Gamelle ? "M_Croquettes" : "M_Eau"
+            };
+            material.SetColor("_BaseColor", fillColor);
+            filled.GetComponent<Renderer>().sharedMaterial = material;
+
+            var fixture = instance.AddComponent<RoomFixture>();
+            fixture.Configure(kind, roomId, filled);
         }
     }
 }

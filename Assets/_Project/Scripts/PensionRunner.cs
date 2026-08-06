@@ -30,6 +30,7 @@ namespace PensionRoyale
         [Header("Scène")]
         [SerializeField] private DogPool pool;
         [SerializeField] private CameraRig cameraRig;
+        [SerializeField] private UI.ToolTrayUI toolTray;
 
         [SerializeField, Tooltip("Un point d'ancrage par chambre, dans le même ordre que " +
                                  "les définitions. Le chien s'y tient.")]
@@ -158,17 +159,106 @@ namespace PensionRoyale
 
         private void OnTapped(Collider collider)
         {
+            var tool = toolTray != null ? toolTray.Current : UI.CareTool.Aucun;
             var view = collider != null ? collider.GetComponentInParent<DogView>() : null;
+            var fixture = collider != null ? collider.GetComponentInParent<Interactions.RoomFixture>() : null;
 
-            // Toucher un chien, c'est le caresser : à chaque fois, même s'il est déjà
-            // sélectionné. C'est le geste le plus fréquent du jeu, il doit toujours
-            // répondre quelque chose.
+            // Un objet en main change le sens du geste : on ne caresse plus, on s'en sert.
+            if (tool != UI.CareTool.Aucun)
+            {
+                if (fixture != null)
+                {
+                    UseOnFixture(tool, fixture);
+                    return;
+                }
+
+                if (view != null && view.IsBound)
+                {
+                    UseOnDog(tool, view);
+                    Select(view);
+                    return;
+                }
+            }
+
+            // Mains vides : toucher un chien, c'est le caresser. À chaque fois, même s'il
+            // est déjà sélectionné : c'est le geste le plus fréquent du jeu.
             if (view != null && view.IsBound)
             {
                 Pet(view);
             }
 
             Select(view);
+        }
+
+        /// <summary>
+        /// Remplir une gamelle, puis appeler le chien de la chambre. C'est le déroulé
+        /// complet : sortir les croquettes, les verser, appeler.
+        /// </summary>
+        private void UseOnFixture(UI.CareTool tool, Interactions.RoomFixture fixture)
+        {
+            var expected = tool == UI.CareTool.Croquettes ? Interactions.FixtureKind.Gamelle
+                         : tool == UI.CareTool.Eau ? Interactions.FixtureKind.Ecuelle
+                         : Interactions.FixtureKind.Panier;
+
+            if (fixture.Kind != expected)
+            {
+                return;
+            }
+
+            fixture.SetFilled(true);
+            CallDogTo(fixture);
+        }
+
+        private void CallDogTo(Interactions.RoomFixture fixture)
+        {
+            foreach (var pair in _views)
+            {
+                if (Game.Rooms.FindRoomOf(pair.Key) != fixture.RoomId)
+                {
+                    continue;
+                }
+
+                var view = pair.Value;
+                var agent = view.GetComponent<Interactions.DogAgent>();
+
+                if (agent == null)
+                {
+                    continue;
+                }
+
+                Select(view);
+
+                agent.GoTo(fixture.UsePosition, () =>
+                {
+                    view.PlayEat(2.4f, () =>
+                    {
+                        fixture.SetFilled(false);
+                        Care(fixture.Kind == Interactions.FixtureKind.Gamelle
+                            ? StayTaskType.Feed
+                            : StayTaskType.Feed);
+                    });
+                });
+
+                return;
+            }
+        }
+
+        private void UseOnDog(UI.CareTool tool, DogView view)
+        {
+            switch (tool)
+            {
+                case UI.CareTool.Brosse:
+                    view.PlayReaction();
+                    Select(view);
+                    Care(StayTaskType.Groom);
+                    break;
+
+                case UI.CareTool.Balle:
+                    view.PlayReaction();
+                    Select(view);
+                    Care(StayTaskType.Play);
+                    break;
+            }
         }
 
         /// <summary>Caresse : un cœur, une réaction du chien, un peu d'affinité.</summary>

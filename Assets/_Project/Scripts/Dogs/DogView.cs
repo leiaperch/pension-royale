@@ -23,6 +23,9 @@ namespace PensionRoyale.Dogs
         [SerializeField, Tooltip("Animation jouée quand on caresse le chien.")]
         private RuntimeAnimatorController reactionController;
 
+        [SerializeField] private RuntimeAnimatorController walkController;
+        [SerializeField] private RuntimeAnimatorController eatController;
+
         private readonly Dictionary<string, SkinnedMeshRenderer> _parts =
             new Dictionary<string, SkinnedMeshRenderer>();
 
@@ -145,6 +148,47 @@ namespace PensionRoyale.Dogs
             {
                 animator.runtimeAnimatorController = idleController;
             }
+        }
+
+        public void PlayIdle() => Swap(idleController);
+        public void PlayWalk() => Swap(walkController);
+
+        /// <summary>Le chien mange, puis revient à son repos tout seul.</summary>
+        public void PlayEat(float duration, System.Action onDone = null)
+        {
+            if (animator == null || eatController == null)
+            {
+                onDone?.Invoke();
+                return;
+            }
+
+            StopAllCoroutines();
+            StartCoroutine(TimedRoutine(eatController, duration, onDone));
+        }
+
+        private void Swap(RuntimeAnimatorController controller)
+        {
+            if (animator == null || controller == null)
+            {
+                return;
+            }
+
+            StopAllCoroutines();
+            animator.runtimeAnimatorController = controller;
+        }
+
+        private System.Collections.IEnumerator TimedRoutine(
+            RuntimeAnimatorController controller, float duration, System.Action onDone)
+        {
+            animator.runtimeAnimatorController = controller;
+            yield return new WaitForSeconds(duration);
+
+            if (idleController != null)
+            {
+                animator.runtimeAnimatorController = idleController;
+            }
+
+            onDone?.Invoke();
         }
 
         public void PlayAnimation(int stateHash)

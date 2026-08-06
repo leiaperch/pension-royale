@@ -2674,6 +2674,7 @@ GameObject:
   - component: {fileID: 1312623924806807535}
   - component: {fileID: 5442154710506468457}
   - component: {fileID: 3886232707606158283}
+  - component: {fileID: 6285417559930683824}
   - component: {fileID: 3793991707890585035}
   m_Layer: 0
   m_Name: Dog
@@ -2736,6 +2737,23 @@ MonoBehaviour:
   animator: {fileID: 5442154710506468457}
   idleController: {fileID: 9100000, guid: 3bc48d1574320f74093298514a60bfc2, type: 2}
   reactionController: {fileID: 9100000, guid: 838a0aba250eb3243af21e4c95673c9c, type: 2}
+  walkController: {fileID: 9100000, guid: db4f38cfea6ba504eae15eaf2bf8fcae, type: 2}
+  eatController: {fileID: 9100000, guid: 4c1bba6682db166499b4b904d9eb9172, type: 2}
+--- !u!114 &6285417559930683824
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1261704950819547851}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c6e5d1e050ad2514eb80fe4212d6e171, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  walkSpeed: 1.4
+  turnSpeed: 540
+  arriveDistance: 0.45
 --- !u!136 &3793991707890585035
 CapsuleCollider:
   m_ObjectHideFlags: 0
