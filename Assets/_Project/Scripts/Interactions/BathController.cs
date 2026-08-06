@@ -36,6 +36,11 @@ namespace PensionRoyale.Interactions
         [SerializeField] private AudioClip shakeClip;
         [SerializeField] private RuntimeAnimatorController shakeController;
 
+        [SerializeField, Tooltip("Brosse tenue par la joueuse. Suit le doigt et se pose " +
+                                 "sur le chien : sans objet visible, frotter revient à " +
+                                 "passer un curseur invisible sur un modèle.")]
+        private Transform brush;
+
         [Header("Réglages")]
         [SerializeField, Tooltip("Nombre de taches sur un chien totalement sale. " +
                                  "Un chien à moitié propre en reçoit deux fois moins.")]
@@ -118,7 +123,15 @@ namespace PensionRoyale.Interactions
 
             var pointer = Pointer.current;
 
-            if (pointer == null || !pointer.press.isPressed)
+            if (pointer == null)
+            {
+                return;
+            }
+
+            var pressed = pointer.press.isPressed;
+            MoveBrush(pointer.position.ReadValue(), pressed);
+
+            if (!pressed)
             {
                 return;
             }
@@ -129,6 +142,39 @@ namespace PensionRoyale.Interactions
             {
                 StartCoroutine(RinseThenShake());
             }
+        }
+
+        /// <summary>
+        /// Pose la brosse sous le doigt, sur le plan du chien face à la caméra. Un léger
+        /// balancement quand on frotte, et elle se relève quand on lâche : c'est ce qui
+        /// donne l'impression de tenir un objet plutôt que de pointer un curseur.
+        /// </summary>
+        private void MoveBrush(Vector2 screenPosition, bool pressed)
+        {
+            if (brush == null || bathCamera == null)
+            {
+                return;
+            }
+
+            var ray = bathCamera.ScreenPointToRay(screenPosition);
+            var centre = dog.transform.position + Vector3.up * 0.45f;
+            var plane = new Plane(-bathCamera.transform.forward, centre);
+
+            if (!plane.Raycast(ray, out var distance))
+            {
+                return;
+            }
+
+            var target = ray.GetPoint(distance) - bathCamera.transform.forward * 0.12f;
+            brush.position = Vector3.Lerp(brush.position, target, 1f - Mathf.Exp(-25f * Time.deltaTime));
+
+            var tilt = pressed ? Mathf.Sin(Time.time * 22f) * 9f : 0f;
+            var lift = pressed ? 0f : 22f;
+
+            var wanted = Quaternion.LookRotation(-bathCamera.transform.forward, Vector3.up)
+                         * Quaternion.Euler(70f + lift, 0f, tilt);
+
+            brush.rotation = Quaternion.Slerp(brush.rotation, wanted, 1f - Mathf.Exp(-18f * Time.deltaTime));
         }
 
         private void Scrub(Vector2 screenPosition)

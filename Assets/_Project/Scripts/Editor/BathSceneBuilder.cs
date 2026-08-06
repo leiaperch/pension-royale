@@ -53,6 +53,21 @@ namespace PensionRoyale.EditorTools
             Place("SM_Prop_BathroomRug_01", new Vector3(0f, 0.01f, -1.6f), 0f);
             Place("SM_Prop_BathroomSink_01", new Vector3(2.8f, 0f, 1.5f), -90f);
 
+            // Habillage : le coin toilettage se lit avant même qu'on ait frotté.
+            Place("SM_Prop_TowelRack_01", new Vector3(-1.9f, 0f, 0.9f), 90f);
+            Place("SM_Prop_Bucket_01", new Vector3(1.35f, 0f, -1.1f), 25f);
+            Place("SM_Item_Soap_01", new Vector3(-0.72f, 0.62f, -0.55f), 15f);
+
+            // La brosse tenue par la joueuse. Détachée de son prefab d'origine pour que
+            // le contrôleur puisse la piloter librement.
+            var brush = Place("SM_Item_Brush_01", new Vector3(0f, 1.2f, -0.6f), 0f);
+
+            if (brush != null)
+            {
+                brush.name = "Brosse";
+                brush.transform.localScale = Vector3.one * 1.4f;
+            }
+
             var cameraObject = new GameObject("Camera bain");
             cameraObject.tag = "MainCamera";
             var camera = cameraObject.AddComponent<Camera>();
@@ -93,6 +108,7 @@ namespace PensionRoyale.EditorTools
             so.FindProperty("waterBurst").objectReferenceValue = water;
             so.FindProperty("audioSource").objectReferenceValue = audio;
             so.FindProperty("shakeController").objectReferenceValue = shakeController;
+            so.FindProperty("brush").objectReferenceValue = brush != null ? brush.transform : null;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             var starterObject = new GameObject("Démarreur de bain");
@@ -320,7 +336,7 @@ namespace PensionRoyale.EditorTools
             RenderSettings.ambientGroundColor = new Color(0.18f, 0.16f, 0.14f);
         }
 
-        private static void Place(string prefabName, Vector3 position, float rotationY)
+        private static GameObject Place(string prefabName, Vector3 position, float rotationY)
         {
             foreach (var guid in AssetDatabase.FindAssets($"{prefabName} t:Prefab"))
             {
@@ -336,10 +352,11 @@ namespace PensionRoyale.EditorTools
                 var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
                 instance.transform.position = position;
                 instance.transform.rotation = Quaternion.Euler(0f, rotationY, 0f);
-                return;
+                return instance;
             }
 
             Debug.LogWarning($"[Bain] Prefab introuvable : {prefabName}");
+            return null;
         }
     }
 }
