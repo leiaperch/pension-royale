@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9ec7cddcd2b78644fb51c6b544581481, type: 3}
+  m_Name: Decor_fontaine_a_eau
+  m_EditorClassIdentifier: 
+  itemId: fontaine_a_eau
+  displayName: "Fontaine \xE0 eau"
+  category: 6
+  source: 0
+  prefab: {fileID: 1286095621202315074, guid: e14bfaddfcc49464c95710183fc42b81, type: 3}
+  price: 70
+  prestigeRequired: 0
+  prestigeValue: 1
+  comfort:
+  - need: 1
+    decayMultiplier: 0.85
+  rarity: 0

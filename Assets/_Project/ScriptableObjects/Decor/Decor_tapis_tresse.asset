@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9ec7cddcd2b78644fb51c6b544581481, type: 3}
+  m_Name: Decor_tapis_tresse
+  m_EditorClassIdentifier: 
+  itemId: tapis_tresse
+  displayName: "Tapis tress\xE9"
+  category: 2
+  source: 0
+  prefab: {fileID: 1514872856459784, guid: 069265700d81b0a468d77fa1f88f5cb7, type: 3}
+  price: 85
+  prestigeRequired: 0
+  prestigeValue: 2
+  comfort:
+  - need: 3
+    decayMultiplier: 0.95
+  rarity: 0

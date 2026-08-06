@@ -1,0 +1,210 @@
+using System.Collections.Generic;
+using System.IO;
+using PensionRoyale.Dogs;
+using PensionRoyale.Rooms;
+using PensionRoyale.Shop;
+using UnityEditor;
+using UnityEngine;
+
+namespace PensionRoyale.EditorTools
+{
+    /// <summary>
+    /// Génère les chambres (J1-14) et le catalogue de décoration (J1-17).
+    /// Rejouable : un asset existant est mis à jour, pas dupliqué.
+    /// </summary>
+    public static class ContentSeeder
+    {
+        private const string RoomDir = "Assets/_Project/ScriptableObjects/Rooms";
+        private const string DecorDir = "Assets/_Project/ScriptableObjects/Decor";
+        private const string DogProps = "Assets/Synty/PolygonDog/Prefabs/Props";
+
+        private struct RoomSeed
+        {
+            public string id, name;
+            public DogSize maxSize;
+            public int capacity, slots, price, prestige;
+            public float calm;
+        }
+
+        private struct DecorSeed
+        {
+            public string id, name, prefab;
+            public DecorCategory category;
+            public DecorSource source;
+            public int price, prestigeRequired, prestigeValue;
+            public NeedType comfortNeed;
+            public float comfortMultiplier;
+        }
+
+        private static readonly RoomSeed[] Rooms =
+        {
+            new RoomSeed { id = "chambre_petite",  name = "Petite chambre",  maxSize = DogSize.Small,  capacity = 1, slots = 3, calm = 0.7f, price = 0,   prestige = 0 },
+            new RoomSeed { id = "chambre_moyenne", name = "Chambre moyenne", maxSize = DogSize.Medium, capacity = 1, slots = 4, calm = 0.6f, price = 0,   prestige = 0 },
+            new RoomSeed { id = "chambre_grande",  name = "Grande chambre",  maxSize = DogSize.Large,  capacity = 2, slots = 5, calm = 0.5f, price = 250, prestige = 0 },
+            new RoomSeed { id = "suite_royale",    name = "Suite royale",    maxSize = DogSize.Large,  capacity = 2, slots = 8, calm = 0.95f, price = 900, prestige = 5 }
+        };
+
+        private static readonly DecorSeed[] Decor =
+        {
+            new DecorSeed { id = "panier_moelleux", name = "Panier moelleux", prefab = "SM_Prop_Bed_01",
+                category = DecorCategory.Couchage, source = DecorSource.Boutique, price = 120, prestigeValue = 2,
+                comfortNeed = NeedType.Play, comfortMultiplier = 0.9f },
+
+            new DecorSeed { id = "gamelle_bleue", name = "Gamelle bleue", prefab = "SM_Prop_Bowl_Blue_01",
+                category = DecorCategory.Divers, source = DecorSource.Boutique, price = 45, prestigeValue = 1,
+                comfortNeed = NeedType.Hunger, comfortMultiplier = 0.92f },
+
+            new DecorSeed { id = "fontaine_a_eau", name = "Fontaine à eau", prefab = "SM_Prop_Bowl_Water_01",
+                category = DecorCategory.Divers, source = DecorSource.Boutique, price = 70, prestigeValue = 1,
+                comfortNeed = NeedType.Hunger, comfortMultiplier = 0.85f },
+
+            new DecorSeed { id = "os_caoutchouc", name = "Os en caoutchouc", prefab = "SM_Prop_Toy_RubberBone_01",
+                category = DecorCategory.Divers, source = DecorSource.Boutique, price = 55, prestigeValue = 1,
+                comfortNeed = NeedType.Play, comfortMultiplier = 0.85f },
+
+            new DecorSeed { id = "canard_couineur", name = "Canard couineur", prefab = "SM_Prop_Toy_Duck_01",
+                category = DecorCategory.Divers, source = DecorSource.Boutique, price = 65, prestigeValue = 1,
+                comfortNeed = NeedType.Play, comfortMultiplier = 0.85f },
+
+            new DecorSeed { id = "panier_a_jouets", name = "Panier à jouets", prefab = "SM_Prop_Basket_01",
+                category = DecorCategory.Mobilier, source = DecorSource.Boutique, price = 90, prestigeValue = 2,
+                comfortNeed = NeedType.Play, comfortMultiplier = 0.8f },
+
+            new DecorSeed { id = "niche_en_bois", name = "Niche en bois", prefab = "SM_Prop_House_01",
+                category = DecorCategory.Couchage, source = DecorSource.Boutique, price = 260, prestigeRequired = 2, prestigeValue = 4,
+                comfortNeed = NeedType.Cleanliness, comfortMultiplier = 0.88f },
+
+            new DecorSeed { id = "tapis_tresse", name = "Tapis tressé", prefab = "SM_Prop_BathroomRug_01",
+                category = DecorCategory.Sol, source = DecorSource.Boutique, price = 85, prestigeValue = 2,
+                comfortNeed = NeedType.Grooming, comfortMultiplier = 0.95f },
+
+            // Récompenses : elles ne s'achètent pas, elles se méritent (GDD §4.5).
+            new DecorSeed { id = "medaille_coeur", name = "Médaille en cœur", prefab = "SM_Prop_Tag_Heart_01",
+                category = DecorCategory.Divers, source = DecorSource.RecompenseSejourParfait, prestigeValue = 5,
+                comfortNeed = NeedType.Play, comfortMultiplier = 1f },
+
+            new DecorSeed { id = "poulet_trophee", name = "Poulet trophée", prefab = "SM_Prop_Toy_Chicken_01",
+                category = DecorCategory.Divers, source = DecorSource.RecompenseConcours, prestigeValue = 6,
+                comfortNeed = NeedType.Play, comfortMultiplier = 1f }
+        };
+
+        [MenuItem("Pension Royale/Générer chambres et décoration")]
+        public static void Run()
+        {
+            Directory.CreateDirectory(RoomDir);
+            Directory.CreateDirectory(DecorDir);
+            AssetDatabase.Refresh();
+
+            foreach (var seed in Rooms)
+            {
+                WriteRoom(seed);
+            }
+
+            var missing = 0;
+
+            foreach (var seed in Decor)
+            {
+                if (!WriteDecor(seed))
+                {
+                    missing++;
+                }
+            }
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            Debug.Log($"[ContentSeeder] {Rooms.Length} chambres et {Decor.Length} décorations générées" +
+                      (missing > 0 ? $", dont {missing} sans prefab." : "."));
+        }
+
+        private static void WriteRoom(RoomSeed seed)
+        {
+            var path = $"{RoomDir}/Room_{seed.id}.asset";
+            var asset = AssetDatabase.LoadAssetAtPath<RoomDefinition>(path);
+
+            if (asset == null)
+            {
+                asset = ScriptableObject.CreateInstance<RoomDefinition>();
+                AssetDatabase.CreateAsset(asset, path);
+            }
+
+            var so = new SerializedObject(asset);
+            so.FindProperty("roomId").stringValue = seed.id;
+            so.FindProperty("displayName").stringValue = seed.name;
+            so.FindProperty("maxSize").enumValueIndex = (int)seed.maxSize;
+            so.FindProperty("capacity").intValue = seed.capacity;
+            so.FindProperty("calm").floatValue = seed.calm;
+            so.FindProperty("decorSlots").intValue = seed.slots;
+            so.FindProperty("unlockPrice").intValue = seed.price;
+            so.FindProperty("prestigeRequired").intValue = seed.prestige;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            EditorUtility.SetDirty(asset);
+        }
+
+        private static bool WriteDecor(DecorSeed seed)
+        {
+            var path = $"{DecorDir}/Decor_{seed.id}.asset";
+            var asset = AssetDatabase.LoadAssetAtPath<DecorItem>(path);
+
+            if (asset == null)
+            {
+                asset = ScriptableObject.CreateInstance<DecorItem>();
+                AssetDatabase.CreateAsset(asset, path);
+            }
+
+            var prefab = FindPrefab(seed.prefab);
+
+            if (prefab == null)
+            {
+                Debug.LogWarning($"[ContentSeeder] Prefab introuvable pour « {seed.id} » : {seed.prefab}");
+            }
+
+            var so = new SerializedObject(asset);
+            so.FindProperty("itemId").stringValue = seed.id;
+            so.FindProperty("displayName").stringValue = seed.name;
+            so.FindProperty("category").enumValueIndex = (int)seed.category;
+            so.FindProperty("source").enumValueIndex = (int)seed.source;
+            so.FindProperty("prefab").objectReferenceValue = prefab;
+            so.FindProperty("price").intValue = seed.price;
+            so.FindProperty("prestigeRequired").intValue = seed.prestigeRequired;
+            so.FindProperty("prestigeValue").intValue = seed.prestigeValue;
+
+            var comfort = so.FindProperty("comfort");
+
+            // Un multiplicateur de 1 n'apporte rien : on ne l'écrit pas, ça garde les
+            // assets lisibles dans l'inspecteur.
+            if (Mathf.Approximately(seed.comfortMultiplier, 1f))
+            {
+                comfort.arraySize = 0;
+            }
+            else
+            {
+                comfort.arraySize = 1;
+                var element = comfort.GetArrayElementAtIndex(0);
+                element.FindPropertyRelative("need").enumValueIndex = (int)seed.comfortNeed;
+                element.FindPropertyRelative("decayMultiplier").floatValue = seed.comfortMultiplier;
+            }
+
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(asset);
+            return prefab != null;
+        }
+
+        private static GameObject FindPrefab(string assetName)
+        {
+            foreach (var guid in AssetDatabase.FindAssets($"{assetName} t:Prefab"))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+
+                if (Path.GetFileNameWithoutExtension(path) == assetName &&
+                    path.EndsWith(".prefab", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    return AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                }
+            }
+
+            return null;
+        }
+    }
+}

@@ -294,7 +294,13 @@ projet pour l'instant) et un réglage fin de la taille des taches.
 
 ---
 
-### J1-13 — Arrivée et accueil des pensionnaires · M
+### J1-13 — Arrivée et accueil des pensionnaires · M · **fait le 2026-08-06 (logique)**
+`ArrivalCandidate`, `ArrivalQueue`, `CandidateFactory`. La file est plafonnée à 3 y
+compris après une semaine d'absence, et le crédit de temps non consommé n'est pas perdu :
+accepter un chien ne remet pas le compteur à zéro. Les noms sont tous des noms de
+nourriture, parce que Lou a appelé son premier chien Ravioli.
+Reste à faire : l'écran d'accueil.
+
 **Critères d'acceptation**
 - Une file d'attente contient jusqu'à 3 candidats, avec race, nom, background et durée de
   séjour demandée.
@@ -309,7 +315,14 @@ projet pour l'instant) et un réglage fin de la taille des taches.
 
 ---
 
-### J1-14 — Chambres et placement · M
+### J1-14 — Chambres et placement · M · **fait le 2026-08-06 (logique)**
+`RoomDefinition`, `RoomState`, `PensionRooms`, plus 4 chambres générées.
+Une chambre accepte son gabarit **et tous ceux en dessous**, la recherche automatique
+prend la plus juste pour ne pas gaspiller une grande chambre sur un shiba, et un refus
+renvoie sa raison exacte pour que le bouton puisse l'afficher. Une chambre ajoutée au
+catalogue apparaît verrouillée dans une partie existante au lieu de la casser.
+Reste à faire : le glisser-déposer.
+
 **Critères d'acceptation**
 - `RoomDefinition` : taille acceptée, capacité, niveau de calme, nombre de slots de déco.
 - 3 chambres en jeu, une débloquée au départ, deux achetables.
@@ -347,7 +360,14 @@ mouvement réel.
 
 ---
 
-### J1-17 — Boutique de décoration · M
+### J1-17 — Boutique de décoration · M · **fait le 2026-08-06 (logique)**
+`DecorItem`, `DecorInventory`, `DecorShop`, plus **10 objets** générés à partir des props
+du pack Dog. On ne peut jamais payer sans recevoir : le débit et la livraison sont dans
+la même opération, et un échec de débit annule l'achat.
+Deux objets ne s'achètent pas, ils se méritent (séjour parfait, concours), sinon il
+suffirait d'attendre d'avoir assez de pièces pour tout posséder.
+Reste à faire : l'écran de boutique.
+
 **Critères d'acceptation**
 - `DecorItem` : id, catégorie, prefab, prix, prestige, bonus de confort, rareté.
 - 8 objets en catalogue, achetables, ajoutés à l'inventaire.
