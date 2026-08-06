@@ -1,0 +1,105 @@
+using System;
+using System.Collections.Generic;
+using PensionRoyale.Dogs;
+using PensionRoyale.Economy;
+using PensionRoyale.Stays;
+using UnityEngine;
+
+namespace PensionRoyale.Saves
+{
+    /// <summary>
+    /// Contenu complet d'une partie. Ticket J1-19.
+    ///
+    /// Uniquement des données : aucune référence de scène, aucun ScriptableObject. Les
+    /// chiens sont décrits par leur identifiant de race, pas par un lien vers l'asset,
+    /// ce qui permet de renommer ou déplacer les races sans casser les sauvegardes.
+    /// </summary>
+    [Serializable]
+    public class SaveGame
+    {
+        /// <summary>
+        /// Version du format. À incrémenter dès qu'un champ change de sens, et à traiter
+        /// dans <see cref="SaveMigrator"/>. Une sauvegarde sans version vaut 0.
+        /// </summary>
+        public const int CurrentVersion = 1;
+
+        [SerializeField] private int version = CurrentVersion;
+        [SerializeField] private long savedAtUtcTicks;
+        [SerializeField] private int prestige;
+        [SerializeField] private Wallet wallet = new Wallet(200);
+        [SerializeField] private List<DogInstance> dogs = new List<DogInstance>();
+        [SerializeField] private List<StayRecord> stays = new List<StayRecord>();
+
+        public int Version
+        {
+            get => version;
+            set => version = value;
+        }
+
+        public DateTime SavedAtUtc
+        {
+            get => new DateTime(savedAtUtcTicks, DateTimeKind.Utc);
+            set => savedAtUtcTicks = value.Ticks;
+        }
+
+        public int Prestige
+        {
+            get => prestige;
+            set => prestige = Mathf.Max(0, value);
+        }
+
+        public Wallet Wallet => wallet;
+        public List<DogInstance> Dogs => dogs;
+        public List<StayRecord> Stays => stays;
+
+        public StayRecord FindStay(string dogId)
+        {
+            for (var i = 0; i < stays.Count; i++)
+            {
+                if (stays[i] != null && stays[i].DogId == dogId)
+                {
+                    return stays[i];
+                }
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Mise à niveau des sauvegardes anciennes. Ticket J1-19.
+    ///
+    /// Chaque montée de version est une étape indépendante, appliquée dans l'ordre : on
+    /// peut ainsi charger une partie de n'importe quelle version passée sans écrire un
+    /// convertisseur par couple de versions.
+    /// </summary>
+    public static class SaveMigrator
+    {
+        public static bool Migrate(SaveGame save)
+        {
+            if (save == null)
+            {
+                return false;
+            }
+
+            var migrated = false;
+
+            if (save.Version < 1)
+            {
+                // v0 → v1 : les sauvegardes d'avant l'ajout du champ de version n'avaient
+                // ni prestige ni séjours. Les valeurs par défaut conviennent, il suffit
+                // de marquer la version.
+                save.Version = 1;
+                migrated = true;
+            }
+
+            if (save.Version > SaveGame.CurrentVersion)
+            {
+                Debug.LogWarning($"[Save] Sauvegarde en version {save.Version}, plus récente " +
+                                 $"que le jeu ({SaveGame.CurrentVersion}). Chargement tenté quand même.");
+            }
+
+            return migrated;
+        }
+    }
+}

@@ -214,7 +214,13 @@ Lancer avec `-runTests -testPlatform EditMode`.
 
 ---
 
-### J1-08 — Génération du background et des besoins · M
+### J1-08 — Génération du background et des besoins · M · **fait le 2026-08-06 (logique)**
+`TraitData` / `DogTrait` / `TraitTable` / `BackgroundComposer`, plus `TraitSeeder` qui
+génère **15 traits**. Tirage pondéré déterministe à partir d'une graine : un chien garde
+son passé d'une session à l'autre sans qu'on sérialise son texte. Les traits qui se
+rejettent ne cohabitent jamais, vérifié sur cent tirages.
+Reste à câbler : l'affichage dans la fiche (J1-07) et la collerette du trait convalescent.
+
 **Intention** : c'est le ticket qui rend chaque chien différent. Le texte doit
 **décider** des règles, pas les illustrer.
 **Critères d'acceptation**
@@ -312,7 +318,12 @@ projet pour l'instant) et un réglage fin de la taille des taches.
 
 ---
 
-### J1-15 — Fin de séjour · M
+### J1-15 — Fin de séjour · M · **fait le 2026-08-06 (calcul)**
+`StayRecord` accumule la moyenne des besoins pondérée par le temps, donc remplir les
+jauges à la dernière minute ne sauve pas un séjour négligé. `StayPaymentCalculator`
+conserve chaque terme séparément pour que l'écran puisse montrer la formule.
+Reste à faire : l'écran de départ lui-même.
+
 **Critères d'acceptation**
 - Quand la durée du séjour est écoulée, un écran de départ affiche la satisfaction
   (moyenne pondérée des besoins sur toute la durée, pas l'état à l'instant du départ).
@@ -323,7 +334,11 @@ projet pour l'instant) et un réglage fin de la taille des taches.
 
 ---
 
-### J1-16 — Portefeuille et économie · S
+### J1-16 — Portefeuille et économie · S · **fait le 2026-08-06**
+`Wallet` : point de sortie unique de l'argent, refus propre si les fonds manquent, solde
+qui ne peut pas devenir négatif, prix négatif rejeté, et notification seulement sur
+mouvement réel.
+
 **Critères d'acceptation**
 - Compteur de pièces persistant, animé lors des gains.
 - Toutes les dépenses passent par un unique service `Economy.TrySpend()` qui refuse
@@ -350,7 +365,12 @@ projet pour l'instant) et un réglage fin de la taille des taches.
 
 ---
 
-### J1-19 — Sauvegarde · M
+### J1-19 — Sauvegarde · M · **fait le 2026-08-06**
+`SaveGame` / `SaveMigrator` / `SaveSystem`. **Écriture atomique** par fichier temporaire
+puis `File.Replace`, avec copie de secours automatique. Une application tuée en pleine
+écriture ne peut pas laisser un JSON tronqué.
+Reste à câbler : les points d'appel (achat, départ, placement, `OnApplicationPause`).
+
 **Critères d'acceptation**
 - JSON local, avec numéro de version et chemin de migration prévu.
 - Sauvegarde déclenchée à chaque événement significatif (achat, départ, placement) et sur
