@@ -18,5 +18,5 @@ MonoBehaviour:
   capacity: 1
   calm: 0.6
   decorSlots: 4
-  unlockPrice: 0
-  prestigeRequired: 0
+  unlockPrice: 280
+  prestigeRequired: 1

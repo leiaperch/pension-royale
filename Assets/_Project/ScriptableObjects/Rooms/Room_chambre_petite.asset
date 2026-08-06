@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Petite chambre
   maxSize: 0
   capacity: 1
-  calm: 0.7
+  calm: 0.75
   decorSlots: 3
-  unlockPrice: 0
+  unlockPrice: 150
   prestigeRequired: 0

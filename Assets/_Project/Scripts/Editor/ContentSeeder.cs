@@ -38,10 +38,14 @@ namespace PensionRoyale.EditorTools
 
         private static readonly RoomSeed[] Rooms =
         {
-            new RoomSeed { id = "chambre_petite",  name = "Petite chambre",  maxSize = DogSize.Small,  capacity = 1, slots = 3, calm = 0.7f, price = 0,   prestige = 0 },
-            new RoomSeed { id = "chambre_moyenne", name = "Chambre moyenne", maxSize = DogSize.Medium, capacity = 1, slots = 4, calm = 0.6f, price = 0,   prestige = 0 },
-            new RoomSeed { id = "chambre_grande",  name = "Grande chambre",  maxSize = DogSize.Large,  capacity = 2, slots = 5, calm = 0.5f, price = 250, prestige = 0 },
-            new RoomSeed { id = "suite_royale",    name = "Suite royale",    maxSize = DogSize.Large,  capacity = 2, slots = 8, calm = 0.95f, price = 900, prestige = 5 }
+            // La chambre de départ accepte **toutes** les tailles. Sans ça, la seule race
+            // disponible au prestige 0 est un grand chien et aucune chambre gratuite ne
+            // peut l'accueillir : la partie est bloquée dès la première seconde. Un test
+            // garde cet invariant, voir RoomAvailabilityTests.
+            new RoomSeed { id = "chambre_accueil", name = "Chambre d'accueil", maxSize = DogSize.Large,  capacity = 1, slots = 4, calm = 0.6f,  price = 0,   prestige = 0 },
+            new RoomSeed { id = "chambre_petite",  name = "Petite chambre",   maxSize = DogSize.Small,  capacity = 1, slots = 3, calm = 0.75f, price = 150, prestige = 0 },
+            new RoomSeed { id = "chambre_moyenne", name = "Chambre moyenne",  maxSize = DogSize.Medium, capacity = 1, slots = 4, calm = 0.6f,  price = 280, prestige = 1 },
+            new RoomSeed { id = "suite_royale",    name = "Suite royale",     maxSize = DogSize.Large,  capacity = 2, slots = 8, calm = 0.95f, price = 900, prestige = 5 }
         };
 
         private static readonly DecorSeed[] Decor =

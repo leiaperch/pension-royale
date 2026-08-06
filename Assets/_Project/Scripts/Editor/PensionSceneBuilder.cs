@@ -58,33 +58,78 @@ namespace PensionRoyale.EditorTools
 
             BuildLighting();
 
+            // ----------------------------------------------------------------
+            // Un vrai intérieur : un couloir, quatre chambres cloisonnées, des
+            // murs. Vu du dessus sans toit, comme une maison de poupée : c'est ce
+            // qui permet de voir dedans tout en restant dans un bâtiment.
+            // ----------------------------------------------------------------
+            // Mesuré, pas supposé : un panneau Synty fait 2,50 m de large, 2,90 m de
+            // haut, et son **pivot est sur le bord droit**. On place donc par le centre
+            // et on compense, sinon tout est décalé d'un demi-panneau.
+            const float panel = 2.5f;
+            const int panelsPerRoom = 2;          // chambres de 5 m
+            const float roomSize = panel * panelsPerRoom;
+            var roomCount = rooms.Count;
+
+            var totalWidth = roomCount * roomSize;
+            var left = -totalWidth * 0.5f;
+
+            var building = new GameObject("Bâtiment").transform;
+
+            // Sol, chambres plus couloir devant.
             var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
             floor.name = "Sol";
-            floor.transform.localScale = new Vector3(4f, 1f, 4f);
+            floor.transform.SetParent(building, false);
+            floor.transform.localScale = new Vector3(totalWidth / 10f, 1f, (roomSize + 4f) / 10f);
+            floor.transform.position = new Vector3(0f, 0f, roomSize * 0.5f - 2f);
 
-            // Une chambre visible par définition, avec son ancrage pour le chien.
+            var floorMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "M_SolPension" };
+            floorMaterial.SetColor("_BaseColor", new Color(0.80f, 0.69f, 0.53f));
+            floor.GetComponent<Renderer>().sharedMaterial = floorMaterial;
+
+            // Mur du fond, continu sur toute la largeur.
+            for (var i = 0; i < roomCount * panelsPerRoom; i++)
+            {
+                PlaceWall(building, left + panel * (i + 0.5f), roomSize, 0f);
+            }
+
+            // Cloisons entre chambres, et les deux murs de bout. Pas de façade avant :
+            // la pension se regarde comme une maison de poupée, sinon on ne voit rien
+            // de ce qu'on fait à l'intérieur.
+            for (var i = 0; i <= roomCount; i++)
+            {
+                for (var d = 0; d < panelsPerRoom; d++)
+                {
+                    PlaceWall(building, left + roomSize * i, panel * (d + 0.5f), 90f);
+                }
+            }
+
+            // Aménagement et point d'ancrage du chien, chambre par chambre.
             var anchors = new List<Transform>();
 
-            for (var i = 0; i < rooms.Count; i++)
+            for (var i = 0; i < roomCount; i++)
             {
-                var position = i < RoomPositions.Length
-                    ? RoomPositions[i]
-                    : new Vector3(-9f + i * 6f, 0f, 0f);
+                var centre = new Vector3(left + roomSize * (i + 0.5f), 0f, roomSize * 0.5f);
 
                 var room = new GameObject($"Chambre {rooms[i].DisplayName}");
-                room.transform.position = position;
+                room.transform.SetParent(building, false);
 
-                Place("SM_Prop_Bed_01", position + new Vector3(0f, 0f, 1.4f), 180f, room.transform);
-                Place("SM_Prop_Bowl_Food_01", position + new Vector3(-1.1f, 0f, -0.6f), 0f, room.transform);
-                Place("SM_Prop_Bowl_Water_01", position + new Vector3(-0.4f, 0f, -0.9f), 0f, room.transform);
-                Place("SM_Env_Fence_White_Straight_01", position + new Vector3(0f, 0f, -2.4f), 0f, room.transform);
+                Place("SM_Prop_Bed_01", centre + new Vector3(1.3f, 0f, 1.5f), 200f, room.transform);
+                Place("SM_Prop_Bowl_Food_01", centre + new Vector3(-1.5f, 0f, -0.6f), 0f, room.transform);
+                Place("SM_Prop_Bowl_Water_01", centre + new Vector3(-0.8f, 0f, -1f), 0f, room.transform);
+                Place("SM_Prop_Basket_01", centre + new Vector3(-1.6f, 0f, 1.6f), 30f, room.transform);
 
                 var anchor = new GameObject("Ancrage").transform;
                 anchor.SetParent(room.transform, false);
-                anchor.position = position + new Vector3(0.4f, 0f, 0.2f);
-                anchor.rotation = Quaternion.Euler(0f, 200f, 0f);
+                anchor.position = centre + new Vector3(0.1f, 0f, -0.4f);
+                anchor.rotation = Quaternion.Euler(0f, 180f, 0f);
                 anchors.Add(anchor);
             }
+
+            // Le couloir devant les chambres, là où circule la joueuse.
+            Place("SM_Prop_ParkBench_01", new Vector3(left + 1.6f, 0f, -3f), 0f, building);
+            Place("SM_Env_FlowerPatch_01", new Vector3(left + totalWidth - 1.4f, 0f, -3.2f), 0f, building);
+            Place("SM_Prop_TowelRack_01", new Vector3(0f, 0f, -3.4f), 0f, building);
 
             // Caméra tactile.
             var cameraObject = new GameObject("Camera pension");
@@ -93,8 +138,8 @@ namespace PensionRoyale.EditorTools
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.42f, 0.73f, 0.87f);
             camera.fieldOfView = 45f;
-            camera.transform.position = new Vector3(0f, 8f, -9f);
-            camera.transform.rotation = Quaternion.Euler(35f, 0f, 0f);
+            camera.transform.position = new Vector3(0f, 12.5f, -11f);
+            camera.transform.LookAt(new Vector3(0f, 0f, 2.5f));
             cameraObject.AddComponent<AudioListener>();
             var rig = cameraObject.AddComponent<CameraRig>();
 
@@ -195,17 +240,36 @@ namespace PensionRoyale.EditorTools
 
         private static void BuildLighting()
         {
+            // Une maison de poupée sans toit s'éclaire **par l'avant et par le haut**.
+            // Un soleil rasant venu de l'arrière projette le mur du fond sur toute la
+            // pièce et plonge l'intérieur dans le noir.
             var sunObject = new GameObject("Soleil");
             var sun = sunObject.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.intensity = 1f;
+            sun.color = new Color(1f, 0.97f, 0.9f);
+            sun.intensity = 1.15f;
             sun.shadows = LightShadows.Soft;
-            sunObject.transform.rotation = Quaternion.Euler(42f, 140f, 0f);
+            sun.shadowStrength = 0.45f;
+            sunObject.transform.rotation = Quaternion.Euler(62f, -20f, 0f);
 
+            // Ambiant plus généreux que dehors : sans lui, tout ce qui n'est pas frappé
+            // directement par le soleil devient illisible entre les cloisons.
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.32f, 0.39f, 0.45f);
-            RenderSettings.ambientEquatorColor = new Color(0.27f, 0.28f, 0.26f);
-            RenderSettings.ambientGroundColor = new Color(0.18f, 0.16f, 0.13f);
+            RenderSettings.ambientSkyColor = new Color(0.55f, 0.60f, 0.66f);
+            RenderSettings.ambientEquatorColor = new Color(0.48f, 0.47f, 0.44f);
+            RenderSettings.ambientGroundColor = new Color(0.33f, 0.30f, 0.26f);
+        }
+
+        /// <summary>
+        /// Pose un panneau de mur **par son centre**. Le pivot Synty étant sur le bord
+        /// droit, on décale d'un demi-panneau dans la direction locale +X.
+        /// </summary>
+        private static void PlaceWall(Transform parent, float centreX, float centreZ, float rotationY)
+        {
+            var rotation = Quaternion.Euler(0f, rotationY, 0f);
+            var offset = rotation * new Vector3(1.25f, 0f, 0f);
+            Place("SM_Bld_House_InteriorWall_01",
+                new Vector3(centreX, 0f, centreZ) + offset, rotationY, parent);
         }
 
         private static void Place(string prefabName, Vector3 position, float rotationY, Transform parent)

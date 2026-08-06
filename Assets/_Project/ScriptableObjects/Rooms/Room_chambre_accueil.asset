@@ -10,13 +10,13 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 0c0037b4d2a5ba2489133f7c5f39ab76, type: 3}
-  m_Name: Room_chambre_grande
+  m_Name: Room_chambre_accueil
   m_EditorClassIdentifier: 
-  roomId: chambre_grande
-  displayName: Grande chambre
+  roomId: chambre_accueil
+  displayName: Chambre d'accueil
   maxSize: 2
-  capacity: 2
-  calm: 0.5
-  decorSlots: 5
-  unlockPrice: 250
+  capacity: 1
+  calm: 0.6
+  decorSlots: 4
+  unlockPrice: 0
   prestigeRequired: 0
