@@ -8,33 +8,23 @@ namespace PensionRoyale.UI
     /// <summary>
     /// L'accueil : qui attend à la porte, et peut-on le prendre. Ticket J1-13.
     ///
+    /// Une notification, pas un panneau permanent : quand personne n'attend, l'accueil
+    /// disparaît complètement au lieu d'occuper un coin de l'écran pour dire qu'il n'a
+    /// rien à dire.
+    ///
     /// Le bouton « Accepter » n'est jamais simplement grisé : quand il est indisponible,
-    /// il **dit pourquoi**. C'est un critère explicite du ticket, et c'est la différence
-    /// entre une interface qui refuse et une interface qui explique.
+    /// il **dit pourquoi**.
     /// </summary>
     public class ReceptionUI : MonoBehaviour
     {
         [SerializeField] private PensionRunner runner;
-        [SerializeField] private Font font;
-
-        [SerializeField] private Color card = new Color(0.96f, 0.94f, 0.89f);
-        [SerializeField] private Color ink = new Color(0.09f, 0.13f, 0.11f);
-        [SerializeField] private Color muted = new Color(0.43f, 0.41f, 0.35f);
-        [SerializeField] private Color gold = new Color(1f, 0.79f, 0.24f);
-        [SerializeField] private Color teal = new Color(0.18f, 0.71f, 0.77f);
 
         private RectTransform _panel;
+        private RectTransform _list;
         private readonly List<GameObject> _rows = new List<GameObject>();
+        private float _nextPoll;
 
-        private void Awake()
-        {
-            if (font == null)
-            {
-                font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            }
-
-            Build();
-        }
+        private void Awake() => Build();
 
         private void OnEnable()
         {
@@ -54,12 +44,9 @@ namespace PensionRoyale.UI
             }
         }
 
-        private float _nextPoll;
-
         private void Update()
         {
-            // La file se remplit toute seule avec le temps : on rafraîchit régulièrement
-            // plutôt que d'attendre une action de la joueuse.
+            // La file se remplit toute seule avec le temps.
             if (Time.time >= _nextPoll)
             {
                 _nextPoll = Time.time + 1f;
@@ -82,16 +69,14 @@ namespace PensionRoyale.UI
             _rows.Clear();
 
             var candidates = runner.Game.Queue.Candidates;
-
-            // Notification, pas panneau permanent : quand personne n'attend, l'accueil
-            // disparaît complètement au lieu d'occuper un quart de l'écran pour dire
-            // qu'il n'a rien à dire.
             _panel.gameObject.SetActive(candidates.Count > 0);
 
             if (candidates.Count == 0)
             {
                 return;
             }
+
+            _panel.sizeDelta = new Vector2(440f, 108f + candidates.Count * 150f);
 
             for (var i = 0; i < candidates.Count; i++)
             {
@@ -101,45 +86,57 @@ namespace PensionRoyale.UI
 
         private void BuildRow(ArrivalCandidate candidate)
         {
-            var row = new GameObject($"Candidat {candidate.DogName}", typeof(RectTransform));
-            row.transform.SetParent(_panel, false);
-            row.GetComponent<RectTransform>().sizeDelta = new Vector2(340f, 132f);
+            var content = UIKit.Surface(_list, $"Candidat {candidate.DogName}",
+                new Vector2(360f, 138f), UIKit.Cream, new Color(0.72f, 0.66f, 0.55f), 4f, false);
 
-            var layout = row.AddComponent<VerticalLayoutGroup>();
-            layout.spacing = 2f;
-            layout.childForceExpandHeight = false;
-            layout.childControlHeight = false;
-
+            var row = content.parent.gameObject;
             runner.Game.Breeds.TryGet(candidate.BreedId, out var breed);
 
-            MakeLabel(row.transform, candidate.DogName, 30, ink, 330f, 38f);
-            MakeLabel(row.transform,
-                $"{(breed != null ? breed.DisplayName : candidate.BreedId)} · {candidate.RequestedDays:0.#} j",
-                18, muted, 330f, 24f);
+            var name = UIKit.Label(content, candidate.DogName, 30, UIKit.Ink);
+            name.rectTransform.anchorMin = new Vector2(0f, 1f);
+            name.rectTransform.anchorMax = new Vector2(1f, 1f);
+            name.rectTransform.pivot = new Vector2(0.5f, 1f);
+            name.rectTransform.sizeDelta = new Vector2(0f, 36f);
+            name.rectTransform.anchoredPosition = Vector2.zero;
 
-            var buttons = new GameObject("Boutons", typeof(RectTransform));
-            buttons.transform.SetParent(row.transform, false);
-            buttons.GetComponent<RectTransform>().sizeDelta = new Vector2(330f, 52f);
+            var breedLabel = UIKit.Label(content,
+                $"{(breed != null ? breed.DisplayName : candidate.BreedId)} · {candidate.RequestedDays:0.#} jours",
+                17, new Color(0.45f, 0.42f, 0.36f), TextAnchor.MiddleLeft, FontStyle.Normal);
+            breedLabel.rectTransform.anchorMin = new Vector2(0f, 1f);
+            breedLabel.rectTransform.anchorMax = new Vector2(1f, 1f);
+            breedLabel.rectTransform.pivot = new Vector2(0.5f, 1f);
+            breedLabel.rectTransform.sizeDelta = new Vector2(0f, 24f);
+            breedLabel.rectTransform.anchoredPosition = new Vector2(0f, -38f);
 
-            var horizontal = buttons.AddComponent<HorizontalLayoutGroup>();
-            horizontal.spacing = 8f;
-            horizontal.childForceExpandWidth = false;
-            horizontal.childControlWidth = false;
+            var buttons = UIKit.Rect(content, "Boutons", new Vector2(0f, 54f));
+            buttons.anchorMin = new Vector2(0f, 0f);
+            buttons.anchorMax = new Vector2(1f, 0f);
+            buttons.pivot = new Vector2(0.5f, 0f);
+            buttons.anchoredPosition = Vector2.zero;
+
+            var layout = buttons.gameObject.AddComponent<HorizontalLayoutGroup>();
+            layout.spacing = 10f;
+            layout.childForceExpandWidth = false;
+            layout.childControlWidth = false;
+            layout.childAlignment = TextAnchor.MiddleLeft;
 
             var check = runner.Game.CanAccept(candidate.CandidateId);
             var id = candidate.CandidateId;
 
             if (check == AcceptResult.Ok)
             {
-                MakeButton(buttons.transform, "Accepter", gold, ink, 190f, () => runner.Accept(id));
+                UIKit.PillButton(buttons, "Accepter", new Vector2(190f, 54f),
+                    UIKit.Gold, UIKit.GoldDark, UIKit.Ink, () => runner.Accept(id));
             }
             else
             {
-                // On n'affiche pas un bouton mort : on affiche la raison.
-                MakeLabel(buttons.transform, Explain(check), 17, new Color(0.89f, 0.38f, 0.24f), 190f, 46f);
+                var reason = UIKit.Label(buttons, Explain(check), 16, UIKit.Coral,
+                    TextAnchor.MiddleLeft, FontStyle.Bold);
+                reason.rectTransform.sizeDelta = new Vector2(190f, 54f);
             }
 
-            MakeButton(buttons.transform, "Refuser", teal, Color.white, 124f, () => runner.Refuse(id));
+            UIKit.PillButton(buttons, "Plus tard", new Vector2(148f, 54f),
+                UIKit.Teal, UIKit.TealDark, Color.white, () => runner.Refuse(id));
 
             _rows.Add(row);
         }
@@ -148,77 +145,46 @@ namespace PensionRoyale.UI
         {
             switch (result)
             {
-                case AcceptResult.NoCompatibleRoom: return "Aucune chambre à sa taille";
+                case AcceptResult.NoCompatibleRoom: return "Pas de chambre\nà sa taille";
                 case AcceptResult.UnknownBreed:     return "Race inconnue";
-                default:                            return "Impossible pour l'instant";
+                default:                            return "Impossible\npour l'instant";
             }
         }
-
-        // ------------------------------------------------------------- construction
 
         private void Build()
         {
             var canvas = GetComponentInParent<Canvas>();
+            var parent = canvas != null ? canvas.transform : transform;
 
-            var panelObject = new GameObject("Accueil", typeof(RectTransform));
-            _panel = panelObject.GetComponent<RectTransform>();
-            _panel.SetParent(canvas != null ? canvas.transform : transform, false);
+            var content = UIKit.Surface(parent, "Accueil", new Vector2(440f, 400f),
+                UIKit.Teal, UIKit.TealDark);
 
+            _panel = content.parent.GetComponent<RectTransform>();
             _panel.anchorMin = new Vector2(0f, 1f);
             _panel.anchorMax = new Vector2(0f, 1f);
             _panel.pivot = new Vector2(0f, 1f);
-            _panel.anchoredPosition = new Vector2(40f, -40f);
-            _panel.sizeDelta = new Vector2(400f, 520f);
+            _panel.anchoredPosition = new Vector2(32f, -32f);
 
-            panelObject.AddComponent<Image>().color = card;
+            var title = UIKit.Label(content, "À L'ACCUEIL", 20, Color.white, TextAnchor.MiddleCenter);
+            title.rectTransform.anchorMin = new Vector2(0f, 1f);
+            title.rectTransform.anchorMax = new Vector2(1f, 1f);
+            title.rectTransform.pivot = new Vector2(0.5f, 1f);
+            title.rectTransform.sizeDelta = new Vector2(0f, 34f);
+            title.rectTransform.anchoredPosition = Vector2.zero;
 
-            var layout = panelObject.AddComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(28, 28, 22, 22);
+            _list = UIKit.Rect(content, "Liste", Vector2.zero);
+            _list.anchorMin = Vector2.zero;
+            _list.anchorMax = new Vector2(1f, 1f);
+            _list.offsetMin = Vector2.zero;
+            _list.offsetMax = new Vector2(0f, -44f);
+
+            var layout = _list.gameObject.AddComponent<VerticalLayoutGroup>();
             layout.spacing = 12f;
             layout.childForceExpandHeight = false;
             layout.childControlHeight = false;
-
-            MakeLabel(_panel, "À L'ACCUEIL", 18, muted, 340f, 26f);
-        }
-
-        private Text MakeLabel(Transform parent, string content, int size, Color color,
-            float width, float height)
-        {
-            var go = new GameObject("Texte", typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            go.GetComponent<RectTransform>().sizeDelta = new Vector2(width, height);
-
-            var text = go.AddComponent<Text>();
-            text.text = content;
-            text.font = font;
-            text.fontSize = size;
-            text.color = color;
-            text.alignment = TextAnchor.MiddleLeft;
-            text.horizontalOverflow = HorizontalWrapMode.Wrap;
-            return text;
-        }
-
-        private void MakeButton(Transform parent, string label, Color fill, Color textColor,
-            float width, UnityEngine.Events.UnityAction action)
-        {
-            var go = new GameObject($"Bouton {label}", typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            go.GetComponent<RectTransform>().sizeDelta = new Vector2(width, 48f);
-
-            var image = go.AddComponent<Image>();
-            image.color = fill;
-
-            var button = go.AddComponent<Button>();
-            button.targetGraphic = image;
-            button.onClick.AddListener(action);
-
-            var text = MakeLabel(go.transform, label, 20, textColor, width, 48f);
-            text.alignment = TextAnchor.MiddleCenter;
-            var rect = text.GetComponent<RectTransform>();
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
+            layout.childForceExpandWidth = false;
+            layout.childControlWidth = false;
+            layout.childAlignment = TextAnchor.UpperCenter;
         }
     }
 }

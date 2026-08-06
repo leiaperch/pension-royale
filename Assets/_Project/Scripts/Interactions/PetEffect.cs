@@ -16,7 +16,7 @@ namespace PensionRoyale.Interactions
     {
         [SerializeField] private float rise = 1.1f;
         [SerializeField] private float duration = 1.1f;
-        [SerializeField] private float scale = 0.42f;
+        [SerializeField] private float scale = 0.75f;
         [SerializeField] private float drift = 0.25f;
 
         private static Mesh _heart;
@@ -102,11 +102,13 @@ namespace PensionRoyale.Interactions
             var pop = t < 0.18f ? Mathf.Lerp(0.4f, 1.12f, t / 0.18f) : Mathf.Lerp(1.12f, 1f, (t - 0.18f) / 0.3f);
             transform.localScale = Vector3.one * Mathf.Min(pop, 1.12f);
 
-            if (t > 0.65f)
+            // Pas de fondu : la transparence URP se configure par mots-clés et se casse
+            // en silence. Le cœur disparaît en rétrécissant sur la fin, ce qui se lit
+            // tout aussi bien.
+            if (t > 0.7f)
             {
-                var fade = 1f - (t - 0.65f) / 0.35f;
-                SetAlpha(_fill, fade);
-                SetAlpha(_outline, fade);
+                var shrink = 1f - (t - 0.7f) / 0.3f;
+                transform.localScale = Vector3.one * shrink;
             }
         }
 

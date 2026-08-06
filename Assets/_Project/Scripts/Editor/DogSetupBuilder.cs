@@ -50,8 +50,10 @@ namespace PensionRoyale.EditorTools
             // Deux contrôleurs à état unique : le repos que le chien joue en boucle, et
             // la réaction à une caresse. Le contrôleur Synty d'origine est un graphe
             // complet dont on ne connaît pas les noms d'états, inutilisable tel quel.
+            // Repos debout, réaction assise : le changement de posture se voit
+            // immédiatement. « Mendier » ne veut rien dire quand on caresse un chien.
             var idle = BuildLoopingController("_POLYGON_Dog_Action_Standing_TailWag", "Dog_Idle");
-            var reaction = BuildLoopingController("_POLYGON_Dog_Action_Standing_Beg", "Dog_Caresse");
+            var reaction = BuildLoopingController("_POLYGON_Dog_Action_Sitting_TailWag", "Dog_Caresse");
 
             if (idle != null)
             {

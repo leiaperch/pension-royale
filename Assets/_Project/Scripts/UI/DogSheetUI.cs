@@ -38,11 +38,7 @@ namespace PensionRoyale.UI
 
         private void Awake()
         {
-            if (font == null)
-            {
-                font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            }
-
+            font = UIKit.Font;
             Build();
             Hide();
         }
@@ -169,20 +165,25 @@ namespace PensionRoyale.UI
         {
             var canvas = GetComponentInParent<Canvas>();
 
-            var panelObject = new GameObject("Fiche", typeof(RectTransform));
-            _panel = panelObject.GetComponent<RectTransform>();
-            _panel.SetParent(canvas != null ? canvas.transform : transform, false);
+            var outer = UIKit.Surface(canvas != null ? canvas.transform : transform,
+                "Fiche", new Vector2(660f, 780f), UIKit.Teal, UIKit.TealDark);
+
+            var panelObject = UIKit.Surface(outer, "Carton", new Vector2(600f, 700f),
+                UIKit.Cream, new Color(0.72f, 0.66f, 0.55f), 4f, false).gameObject;
+
+            _panel = outer.parent.GetComponent<RectTransform>();
+            var inner = panelObject.GetComponent<RectTransform>();
+            inner.anchorMin = Vector2.zero;
+            inner.anchorMax = Vector2.one;
+            inner.offsetMin = Vector2.zero;
+            inner.offsetMax = Vector2.zero;
 
             // Ancrée à droite : la moitié gauche reste libre pour voir le chien dont on
             // lit la fiche.
             _panel.anchorMin = new Vector2(1f, 0.5f);
             _panel.anchorMax = new Vector2(1f, 0.5f);
             _panel.pivot = new Vector2(1f, 0.5f);
-            _panel.anchoredPosition = new Vector2(-40f, 0f);
-            _panel.sizeDelta = new Vector2(640f, 760f);
-
-            var background = panelObject.AddComponent<Image>();
-            background.color = card;
+            _panel.anchoredPosition = new Vector2(-32f, 0f);
 
             var layout = panelObject.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(32, 32, 28, 28);
@@ -191,34 +192,34 @@ namespace PensionRoyale.UI
             layout.childControlHeight = false;
             layout.childAlignment = TextAnchor.UpperLeft;
 
-            MakeText(_panel, "PENSIONNAIRE", 18, muted).GetComponent<RectTransform>()
+            MakeText(panelObject.transform, "PENSIONNAIRE", 18, muted).GetComponent<RectTransform>()
                 .sizeDelta = new Vector2(560f, 24f);
 
-            _name = MakeText(_panel, "—", 52, ink);
+            _name = MakeText(panelObject.transform, "—", 52, ink);
             _name.GetComponent<RectTransform>().sizeDelta = new Vector2(560f, 62f);
 
-            _breed = MakeText(_panel, "—", 22, muted);
+            _breed = MakeText(panelObject.transform, "—", 22, muted);
             _breed.GetComponent<RectTransform>().sizeDelta = new Vector2(560f, 30f);
 
-            MakeRule(_panel);
+            MakeRule(panelObject.transform);
 
             // Le tempérament en mots : « Pile électrique » se lit d'un coup d'œil,
             // « énergie 0,92 » demande une conversion mentale.
-            _temperament = MakeText(_panel, "", 21, teal);
+            _temperament = MakeText(panelObject.transform, "", 21, teal);
             _temperament.GetComponent<RectTransform>().sizeDelta = new Vector2(560f, 84f);
 
-            MakeRule(_panel);
+            MakeRule(panelObject.transform);
 
-            _story = MakeText(_panel, "", 22, ink);
+            _story = MakeText(panelObject.transform, "", 22, ink);
             _story.fontStyle = FontStyle.Italic;
             _story.GetComponent<RectTransform>().sizeDelta = new Vector2(560f, 150f);
 
-            MakeText(_panel, "À FAIRE PENDANT LE SÉJOUR", 18, muted).GetComponent<RectTransform>()
+            MakeText(panelObject.transform, "À FAIRE PENDANT LE SÉJOUR", 18, muted).GetComponent<RectTransform>()
                 .sizeDelta = new Vector2(560f, 30f);
 
             var listObject = new GameObject("Tâches", typeof(RectTransform));
             _taskList = listObject.GetComponent<RectTransform>();
-            _taskList.SetParent(_panel, false);
+            _taskList.SetParent(panelObject.transform, false);
             _taskList.sizeDelta = new Vector2(560f, 320f);
 
             var listLayout = listObject.AddComponent<VerticalLayoutGroup>();
@@ -237,6 +238,7 @@ namespace PensionRoyale.UI
             text.text = content;
             text.font = font;
             text.fontSize = size;
+            text.fontStyle = FontStyle.Bold;
             text.color = color;
             text.alignment = TextAnchor.UpperLeft;
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
