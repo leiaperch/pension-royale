@@ -67,9 +67,14 @@ namespace PensionRoyale.EditorTools
                 view = instance.AddComponent<DogView>();
             }
 
-            if (instance.GetComponent<DogNeedGauges>() == null)
+            // Plus de jauges flottantes au-dessus des chiens : quatre barres jaunes
+            // par chien encombrent la scène et se lisent mal de loin. Les besoins sont
+            // dans la fiche, où ils ont la place d'être présentés correctement.
+            var oldGauges = instance.GetComponent<DogNeedGauges>();
+
+            if (oldGauges != null)
             {
-                instance.AddComponent<DogNeedGauges>();
+                Object.DestroyImmediate(oldGauges);
             }
 
             // Volume de sélection au doigt. Volontairement plus généreux que le chien :

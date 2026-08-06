@@ -34,6 +34,8 @@ namespace PensionRoyale.UI
         private Text _story;
         private Text _temperament;
         private RectTransform _taskList;
+        private RectTransform _needList;
+        private readonly List<Image> _needBars = new List<Image>();
         private readonly List<GameObject> _taskRows = new List<GameObject>();
 
         private void Awake()
@@ -106,12 +108,27 @@ namespace PensionRoyale.UI
                 _temperament.text = string.Empty;
             }
 
+            RefreshNeeds(dog);
+
             var background = runner.Game.GetBackground(dog.Id);
             _story.text = background != null && !string.IsNullOrEmpty(background.Text)
                 ? $"« {background.Text} »"
                 : string.Empty;
 
             RebuildTasks(stay);
+        }
+
+        private void RefreshNeeds(DogInstance dog)
+        {
+            for (var i = 0; i < _needBars.Count; i++)
+            {
+                var value = dog.GetNeed((NeedType)i);
+                _needBars[i].fillAmount = value;
+
+                // Corail sous 30 % : c'est le seul moment où cette couleur apparaît,
+                // donc elle veut dire quelque chose.
+                _needBars[i].color = value <= 0.3f ? UIKit.Coral : UIKit.Gold;
+            }
         }
 
         private void RebuildTasks(StayRecord stay)
@@ -143,17 +160,28 @@ namespace PensionRoyale.UI
                 layout.childForceExpandWidth = false;
                 layout.childControlWidth = false;
 
-                // La case cochée est le seul endroit où le vert apparaît : ça rend la
-                // progression lisible sans lire le texte.
+                rect.sizeDelta = new Vector2(0f, 58f);
+
+                // La case cochée est le seul endroit où le vert apparaît.
                 var tick = MakeText(row.transform, task.IsDone ? "✓" : "○", 30,
                     task.IsDone ? done : muted);
-                tick.GetComponent<RectTransform>().sizeDelta = new Vector2(34f, 40f);
+                tick.GetComponent<RectTransform>().sizeDelta = new Vector2(32f, 46f);
                 tick.alignment = TextAnchor.MiddleCenter;
 
                 var label = MakeText(row.transform,
-                    task.TargetCount > 1 ? $"{task.Label}   ({task.DoneCount}/{task.TargetCount})" : task.Label,
-                    24, task.IsDone ? muted : ink);
-                label.GetComponent<RectTransform>().sizeDelta = new Vector2(520f, 40f);
+                    task.TargetCount > 1 ? $"{task.Label}  ({task.DoneCount}/{task.TargetCount})" : task.Label,
+                    21, task.IsDone ? muted : ink);
+                label.GetComponent<RectTransform>().sizeDelta = new Vector2(330f, 46f);
+
+                // Le bouton de soin, sur la ligne de la tâche : on lit ce qu'il faut
+                // faire et on le fait au même endroit, sans chercher ailleurs.
+                if (!task.IsDone)
+                {
+                    var type = task.Type;
+                    UIKit.PillButton(row.transform, PensionGame.CareLabel(type),
+                        new Vector2(150f, 46f), UIKit.Gold, UIKit.GoldDark, UIKit.Ink,
+                        () => runner.Care(type));
+                }
 
                 _taskRows.Add(row);
             }
@@ -166,9 +194,9 @@ namespace PensionRoyale.UI
             var canvas = GetComponentInParent<Canvas>();
 
             var outer = UIKit.Surface(canvas != null ? canvas.transform : transform,
-                "Fiche", new Vector2(660f, 780f), UIKit.Teal, UIKit.TealDark);
+                "Fiche", new Vector2(680f, 900f), UIKit.Teal, UIKit.TealDark);
 
-            var panelObject = UIKit.Surface(outer, "Carton", new Vector2(600f, 700f),
+            var panelObject = UIKit.Surface(outer, "Carton", new Vector2(620f, 820f),
                 UIKit.Cream, new Color(0.72f, 0.66f, 0.55f), 4f, false).gameObject;
 
             _panel = outer.parent.GetComponent<RectTransform>();
@@ -196,7 +224,7 @@ namespace PensionRoyale.UI
                 .sizeDelta = new Vector2(560f, 24f);
 
             _name = MakeText(panelObject.transform, "—", 52, ink);
-            _name.GetComponent<RectTransform>().sizeDelta = new Vector2(560f, 62f);
+            _name.GetComponent<RectTransform>().sizeDelta = new Vector2(540f, 58f);
 
             _breed = MakeText(panelObject.transform, "—", 22, muted);
             _breed.GetComponent<RectTransform>().sizeDelta = new Vector2(560f, 30f);
@@ -206,13 +234,43 @@ namespace PensionRoyale.UI
             // Le tempérament en mots : « Pile électrique » se lit d'un coup d'œil,
             // « énergie 0,92 » demande une conversion mentale.
             _temperament = MakeText(panelObject.transform, "", 21, teal);
-            _temperament.GetComponent<RectTransform>().sizeDelta = new Vector2(560f, 84f);
+            _temperament.GetComponent<RectTransform>().sizeDelta = new Vector2(540f, 60f);
+
+            MakeRule(panelObject.transform);
+
+            MakeText(panelObject.transform, "SES BESOINS", 17, muted).GetComponent<RectTransform>()
+                .sizeDelta = new Vector2(540f, 22f);
+
+            _needList = UIKit.Rect(panelObject.transform, "Besoins", new Vector2(540f, 86f));
+            var needLayout = _needList.gameObject.AddComponent<VerticalLayoutGroup>();
+            needLayout.spacing = 5f;
+            needLayout.childForceExpandHeight = false;
+            needLayout.childControlHeight = false;
+            needLayout.childForceExpandWidth = false;
+            needLayout.childControlWidth = false;
+
+            var needNames = new[] { "Propreté", "Faim", "Jeu", "Toilettage" };
+
+            for (var i = 0; i < needNames.Length; i++)
+            {
+                var line = UIKit.Rect(_needList, needNames[i], new Vector2(540f, 18f));
+                var lineLayout = line.gameObject.AddComponent<HorizontalLayoutGroup>();
+                lineLayout.spacing = 8f;
+                lineLayout.childForceExpandWidth = false;
+                lineLayout.childControlWidth = false;
+                lineLayout.childAlignment = TextAnchor.MiddleLeft;
+
+                var caption = MakeText(line, needNames[i], 15, muted);
+                caption.GetComponent<RectTransform>().sizeDelta = new Vector2(96f, 18f);
+
+                _needBars.Add(UIKit.Gauge(line, new Vector2(420f, 18f), UIKit.Gold));
+            }
 
             MakeRule(panelObject.transform);
 
             _story = MakeText(panelObject.transform, "", 22, ink);
             _story.fontStyle = FontStyle.Italic;
-            _story.GetComponent<RectTransform>().sizeDelta = new Vector2(560f, 150f);
+            _story.GetComponent<RectTransform>().sizeDelta = new Vector2(540f, 110f);
 
             MakeText(panelObject.transform, "À FAIRE PENDANT LE SÉJOUR", 18, muted).GetComponent<RectTransform>()
                 .sizeDelta = new Vector2(560f, 30f);
@@ -220,7 +278,7 @@ namespace PensionRoyale.UI
             var listObject = new GameObject("Tâches", typeof(RectTransform));
             _taskList = listObject.GetComponent<RectTransform>();
             _taskList.SetParent(panelObject.transform, false);
-            _taskList.sizeDelta = new Vector2(560f, 320f);
+            _taskList.sizeDelta = new Vector2(540f, 300f);
 
             var listLayout = listObject.AddComponent<VerticalLayoutGroup>();
             listLayout.spacing = 4f;

@@ -2674,7 +2674,6 @@ GameObject:
   - component: {fileID: 1312623924806807535}
   - component: {fileID: 5442154710506468457}
   - component: {fileID: 3886232707606158283}
-  - component: {fileID: 5968267207020728854}
   - component: {fileID: 3793991707890585035}
   m_Layer: 0
   m_Name: Dog
@@ -2737,25 +2736,6 @@ MonoBehaviour:
   animator: {fileID: 5442154710506468457}
   idleController: {fileID: 9100000, guid: 3bc48d1574320f74093298514a60bfc2, type: 2}
   reactionController: {fileID: 9100000, guid: 838a0aba250eb3243af21e4c95673c9c, type: 2}
---- !u!114 &5968267207020728854
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1261704950819547851}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 63d9ff47867f6cf4d8c2a850270e662c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  heightAboveDog: 0.95
-  width: 0.7
-  barHeight: 0.075
-  spacing: 0.028
-  okColor: {r: 1, g: 0.79, b: 0.24, a: 1}
-  alertColor: {r: 0.89, g: 0.38, b: 0.24, a: 1}
-  trackColor: {r: 0.09, g: 0.33, b: 0.37, a: 0.85}
 --- !u!136 &3793991707890585035
 CapsuleCollider:
   m_ObjectHideFlags: 0

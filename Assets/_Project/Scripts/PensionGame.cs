@@ -182,7 +182,42 @@ namespace PensionRoyale
         public bool ReportCare(string dogId, StayTaskType type)
         {
             var stay = Save.FindStay(dogId);
-            return stay != null && StayTaskGenerator.Report(stay.Tasks, type);
+            var dog = FindDog(dogId);
+
+            if (stay == null || dog == null)
+            {
+                return false;
+            }
+
+            // Le soin remplit le besoin correspondant. C'est une règle du jeu, pas de
+            // l'affichage : l'interface ne doit jamais toucher aux jauges elle-même.
+            switch (type)
+            {
+                case StayTaskType.Bath:   dog.SetNeed(NeedType.Cleanliness, 1f); break;
+                case StayTaskType.Groom:  dog.SetNeed(NeedType.Grooming, 1f); break;
+                case StayTaskType.Feed:   dog.AddNeed(NeedType.Hunger, 0.5f); break;
+                case StayTaskType.Play:   dog.AddNeed(NeedType.Play, 0.6f); break;
+                case StayTaskType.Social: dog.AddNeed(NeedType.Play, 0.4f); break;
+                case StayTaskType.Walk:   dog.AddNeed(NeedType.Play, 0.5f); break;
+            }
+
+            dog.AddAffinity(0.02f);
+            return StayTaskGenerator.Report(stay.Tasks, type);
+        }
+
+        /// <summary>Libellé court d'un soin, pour les boutons.</summary>
+        public static string CareLabel(StayTaskType type)
+        {
+            switch (type)
+            {
+                case StayTaskType.Bath:   return "Laver";
+                case StayTaskType.Feed:   return "Nourrir";
+                case StayTaskType.Play:   return "Jouer";
+                case StayTaskType.Groom:  return "Brosser";
+                case StayTaskType.Social: return "Copain";
+                case StayTaskType.Walk:   return "Sortir";
+                default:                  return type.ToString();
+            }
         }
 
         public DogBackground GetBackground(string dogId)

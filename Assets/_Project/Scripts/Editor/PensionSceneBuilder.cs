@@ -80,7 +80,7 @@ namespace PensionRoyale.EditorTools
             var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
             floor.name = "Sol";
             floor.transform.SetParent(building, false);
-            floor.transform.localScale = new Vector3(totalWidth / 10f, 1f, (roomSize + 5f) / 10f);
+            floor.transform.localScale = new Vector3((totalWidth + roomSize * 2f) / 10f, 1f, (roomSize + 5f) / 10f);
             floor.transform.position = new Vector3(0f, 0f, roomSize * 0.5f - 2.5f);
 
             var floorMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "M_SolPension" };
@@ -143,15 +143,98 @@ namespace PensionRoyale.EditorTools
             }
 
             // Le couloir devant les chambres, là où circule la joueuse.
-            // Couloir de service, uniquement du matériel de toilettage : pas de
-            // lampadaire, pas de massif de fleurs, pas de parcours d'agility. Ce sont
-            // des objets d'extérieur, ils iront dans le jardin quand il existera.
-            Place("SM_Prop_TowelRack_01", new Vector3(left + 2.4f, 0f, -3.4f), 0f, building);
-            Place("SM_Prop_Bucket_01", new Vector3(left + 4.2f, 0f, -3.1f), 25f, building);
-            Place("SM_Prop_FoodBag_01", new Vector3(left + 5.6f, 0f, -3.3f), -15f, building);
-            Place("SM_Prop_Carrier_01", new Vector3(left + 7.4f, 0f, -3f), 40f, building);
-            Place("SM_Prop_Brush_Round_01", new Vector3(left + 8.8f, 0f, -3.2f), 0f, building);
-            Place("SM_Prop_Shelf_01_Combined", new Vector3(left + 10.6f, 0f, -3.5f), 0f, building);
+            // ----------------------------------------------------------------
+            // La maison complète. Trois zones lisibles depuis la vue d'ensemble :
+            // l'accueil à gauche où les gens arrivent, les chambres au centre, la
+            // salle de bain à droite. Le jardin est **dehors**, devant la façade.
+            // ----------------------------------------------------------------
+            var corridorZ = -3.2f;
+
+            // Couloir de service : uniquement du matériel de toilettage.
+            Place("SM_Prop_TowelRack_01", new Vector3(left + 3f, 0f, corridorZ), 0f, building);
+            Place("SM_Prop_FoodBag_01", new Vector3(left + 5.2f, 0f, corridorZ + 0.2f), -15f, building);
+            Place("SM_Prop_Carrier_01", new Vector3(left + 7.4f, 0f, corridorZ), 40f, building);
+            Place("SM_Prop_Shelf_01_Combined", new Vector3(left + 9.6f, 0f, corridorZ - 0.3f), 0f, building);
+
+            // --- L'accueil, à gauche : c'est par là qu'on entre. ---
+            var lobby = new GameObject("Accueil").transform;
+            lobby.SetParent(building, false);
+            var lobbyX = left - roomSize * 0.5f;
+
+            for (var d = 0; d < panelsPerRoom; d++)
+            {
+                PlaceWall(lobby, left - roomSize, panel * (d + 0.5f), 90f);
+            }
+
+            for (var i = 0; i < panelsPerRoom; i++)
+            {
+                PlaceWall(lobby, left - roomSize + panel * (i + 0.5f), roomSize, 0f);
+            }
+
+            Place("SM_Prop_Desk_01", new Vector3(lobbyX, 0f, roomSize * 0.6f), 180f, lobby);
+            Place("SM_Prop_DeskChair_01", new Vector3(lobbyX, 0f, roomSize * 0.6f - 1.1f), 0f, lobby);
+            Place("SM_Prop_Chair_01", new Vector3(lobbyX - 1.6f, 0f, 0.8f), 20f, lobby);
+            Place("SM_Prop_Chair_01", new Vector3(lobbyX + 1.2f, 0f, 0.4f), -25f, lobby);
+            Place("SM_Prop_Plant_01", new Vector3(lobbyX + 1.9f, 0f, roomSize - 1f), 0f, lobby);
+
+            var visitorAnchor = new GameObject("Point d'arrivée").transform;
+            visitorAnchor.SetParent(lobby, false);
+            visitorAnchor.position = new Vector3(lobbyX, 0f, corridorZ + 0.6f);
+
+            // --- La salle de bain, à droite. ---
+            var bathroom = new GameObject("Salle de bain").transform;
+            bathroom.SetParent(building, false);
+            var bathX = left + totalWidth + roomSize * 0.5f;
+
+            for (var d = 0; d < panelsPerRoom; d++)
+            {
+                PlaceWall(bathroom, left + totalWidth + roomSize, panel * (d + 0.5f), 90f);
+            }
+
+            for (var i = 0; i < panelsPerRoom; i++)
+            {
+                PlaceWall(bathroom, left + totalWidth + panel * (i + 0.5f), roomSize, 0f);
+            }
+
+            Place("SM_Prop_Bath_01", new Vector3(bathX, 0f, roomSize * 0.55f), 0f, bathroom);
+            Place("SM_Prop_BathroomSink_01", new Vector3(bathX + 1.8f, 0f, roomSize - 1f), -90f, bathroom);
+            Place("SM_Prop_BathroomRug_01", new Vector3(bathX, 0.01f, 0.8f), 0f, bathroom);
+            Place("SM_Prop_Bucket_01", new Vector3(bathX - 1.9f, 0f, 1.2f), 25f, bathroom);
+            Place("SM_Prop_Brush_Round_01", new Vector3(bathX - 1.6f, 0f, 2.2f), 0f, bathroom);
+
+            // --- Le jardin, DEVANT la maison et à ciel ouvert. ---
+            var garden = new GameObject("Jardin").transform;
+            garden.SetParent(building, false);
+            var gardenZ = -11f;
+
+            var lawn = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            lawn.name = "Pelouse";
+            lawn.transform.SetParent(garden, false);
+            lawn.transform.localScale = new Vector3((totalWidth + roomSize * 2f) / 10f, 1f, 1.1f);
+            lawn.transform.position = new Vector3(0f, -0.02f, gardenZ + 1f);
+
+            var lawnMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "M_Pelouse" };
+            lawnMaterial.SetColor("_BaseColor", new Color(0.42f, 0.62f, 0.33f));
+            lawn.GetComponent<Renderer>().sharedMaterial = lawnMaterial;
+
+            // Le parcours d'agility a enfin sa place : dehors, sur l'herbe.
+            Place("SM_Prop_Obstacle_Jump_01", new Vector3(-5f, 0f, gardenZ), 0f, garden);
+            Place("SM_Prop_Obstacle_Poles_01", new Vector3(-1f, 0f, gardenZ - 0.4f), 0f, garden);
+            Place("SM_Prop_Obstacle_TubeJump_01", new Vector3(3.4f, 0f, gardenZ), 0f, garden);
+            Place("SM_Prop_Obstacle_Ramp_01", new Vector3(7f, 0f, gardenZ - 0.3f), 0f, garden);
+            Place("SM_Prop_Ball_Thrower_01", new Vector3(-8f, 0f, gardenZ + 1.6f), 20f, garden);
+
+            // Clôture du jardin, pour que les chiens ne sortent pas.
+            for (var x = -12f; x <= 12f; x += 2f)
+            {
+                Place("SM_Env_Fence_White_Straight_01", new Vector3(x, 0f, gardenZ - 3f), 0f, garden);
+            }
+
+            Place("SM_Env_Tree_01", new Vector3(-12.5f, 0f, gardenZ - 1f), 0f, garden);
+            Place("SM_Env_Tree_02", new Vector3(12.5f, 0f, gardenZ - 1.5f), 90f, garden);
+            Place("SM_Env_FlowerPatch_01", new Vector3(-9.5f, 0f, gardenZ - 2.4f), 0f, garden);
+            Place("SM_Env_Bush_03", new Vector3(9.5f, 0f, gardenZ - 2.2f), 0f, garden);
+            Place("SM_Prop_Streetlamp_01", new Vector3(0f, 0f, gardenZ - 2.8f), 0f, garden);
 
             // Caméra tactile.
             var cameraObject = new GameObject("Camera pension");
@@ -160,8 +243,8 @@ namespace PensionRoyale.EditorTools
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.42f, 0.73f, 0.87f);
             camera.fieldOfView = 45f;
-            camera.transform.position = new Vector3(0f, 12.5f, -11f);
-            camera.transform.LookAt(new Vector3(0f, 0f, 2.5f));
+            camera.transform.position = new Vector3(0f, 17f, -18f);
+            camera.transform.LookAt(new Vector3(0f, 0f, -1f));
             cameraObject.AddComponent<AudioListener>();
             var rig = cameraObject.AddComponent<CameraRig>();
 
@@ -313,6 +396,10 @@ namespace PensionRoyale.EditorTools
                 instance.transform.rotation = Quaternion.Euler(0f, rotationY, 0f);
                 return;
             }
+
+            // Un prefab manquant doit se voir : sinon l'accueil est vide et on cherche
+            // longtemps pourquoi, alors qu'il suffisait de lire un nom mal orthographié.
+            Debug.LogWarning($"[Pension] Prefab introuvable : {prefabName}");
         }
     }
 }
