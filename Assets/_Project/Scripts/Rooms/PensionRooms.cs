@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using PensionRoyale.Dogs;
+using PensionRoyale.Shop;
 using UnityEngine;
 
 namespace PensionRoyale.Rooms
@@ -249,6 +250,73 @@ namespace PensionRoyale.Rooms
         }
 
         public bool HasRoomFor(DogSize size) => FindFreeRoomFor(size) != null;
+
+        /// <summary>
+        /// Vérifie qu'un objet peut être posé dans une chambre : il faut le posséder, et
+        /// il faut une place libre. Ticket J1-18.
+        /// </summary>
+        public DecorPlacementResult CanPlaceDecor(string roomId, string itemId,
+            DecorInventory inventory, DecorShop shop)
+        {
+            var definition = GetDefinition(roomId);
+            var state = FindState(roomId);
+
+            if (definition == null || state == null)
+            {
+                return DecorPlacementResult.UnknownRoom;
+            }
+
+            if (shop == null || shop.Get(itemId) == null)
+            {
+                return DecorPlacementResult.UnknownItem;
+            }
+
+            if (inventory == null || !inventory.Owns(itemId))
+            {
+                return DecorPlacementResult.NotOwned;
+            }
+
+            if (state.DecorItemIds.Contains(itemId))
+            {
+                return DecorPlacementResult.AlreadyInRoom;
+            }
+
+            if (state.DecorItemIds.Count >= definition.DecorSlots)
+            {
+                return DecorPlacementResult.NoFreeSlot;
+            }
+
+            return DecorPlacementResult.Ok;
+        }
+
+        public DecorPlacementResult PlaceDecor(string roomId, string itemId,
+            DecorInventory inventory, DecorShop shop)
+        {
+            var result = CanPlaceDecor(roomId, itemId, inventory, shop);
+
+            if (result != DecorPlacementResult.Ok)
+            {
+                return result;
+            }
+
+            // Un objet possédé est unique : le poser ici le retire d'où il était.
+            RemoveDecor(itemId);
+            FindState(roomId).DecorItemIds.Add(itemId);
+            return DecorPlacementResult.Ok;
+        }
+
+        public bool RemoveDecor(string itemId)
+        {
+            for (var i = 0; i < _states.Count; i++)
+            {
+                if (_states[i].DecorItemIds.Remove(itemId))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         /// <summary>Débloque une chambre payée. L'appelant a déjà débité la bourse.</summary>
         public bool Unlock(string roomId)

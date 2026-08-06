@@ -375,7 +375,15 @@ Reste à faire : l'écran de boutique.
 
 ---
 
-### J1-18 — Placement de la décoration · M
+### J1-18 — Placement de la décoration · M · **logique faite le 2026-08-06**
+`RoomComfort` et les méthodes de pose de `PensionRooms`. Poser exige de posséder l'objet
+et une place libre dans la chambre ; un objet est unique, le déplacer le retire de son
+ancienne chambre.
+
+Les conforts se multiplient, avec un **plancher à 0,45** : sans lui, empiler assez
+d'objets figerait complètement les besoins et il n'y aurait plus rien à faire.
+Reste à faire : le mode édition et le glisser-déposer.
+
 **Critères d'acceptation**
 - Mode édition : prendre un objet de l'inventaire, le poser dans une chambre, le tourner,
   le reprendre.
