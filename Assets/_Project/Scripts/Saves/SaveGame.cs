@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using PensionRoyale.Arrivals;
 using PensionRoyale.Dogs;
 using PensionRoyale.Economy;
+using PensionRoyale.Rooms;
+using PensionRoyale.Shop;
 using PensionRoyale.Stays;
 using UnityEngine;
 
@@ -29,6 +32,9 @@ namespace PensionRoyale.Saves
         [SerializeField] private Wallet wallet = new Wallet(200);
         [SerializeField] private List<DogInstance> dogs = new List<DogInstance>();
         [SerializeField] private List<StayRecord> stays = new List<StayRecord>();
+        [SerializeField] private List<RoomState> rooms = new List<RoomState>();
+        [SerializeField] private DecorInventory inventory = new DecorInventory();
+        [SerializeField] private ArrivalQueue queue = new ArrivalQueue();
 
         public int Version
         {
@@ -51,6 +57,9 @@ namespace PensionRoyale.Saves
         public Wallet Wallet => wallet;
         public List<DogInstance> Dogs => dogs;
         public List<StayRecord> Stays => stays;
+        public List<RoomState> Rooms => rooms;
+        public DecorInventory Inventory => inventory;
+        public ArrivalQueue Queue => queue;
 
         public StayRecord FindStay(string dogId)
         {

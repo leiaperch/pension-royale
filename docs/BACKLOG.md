@@ -10,6 +10,16 @@ ticket marqué **bloquant** arrête tout ce qui suit tant qu'il n'est pas résol
 
 ## Jalon 1 — Slice verticale
 
+> **L'ossature de règles est faite et prouvée** (2026-08-06). `PensionGame` assemble la
+> bourse, les chambres, la boutique, l'accueil, les besoins et les séjours en une seule
+> façade sans MonoBehaviour. Un test d'intégration déroule une partie entière : un chien
+> se présente, on l'accepte, il obtient une chambre et une liste de tâches, on s'en
+> occupe, il repart et la pension est payée. **87 tests, tous verts.**
+>
+> Ce qui reste au jalon 1 est presque entièrement visuel : les écrans n'auront qu'à
+> appeler ces méthodes et afficher ce qu'elles renvoient.
+
+
 Objectif du jalon : un chien arrive, tu t'en occupes, il repart et te paie, tu achètes
 une déco, tu fermes l'app et tu retrouves tout au relancement. Sur téléphone. Rien de
 plus.

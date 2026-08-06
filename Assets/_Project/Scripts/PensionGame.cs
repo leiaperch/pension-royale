@@ -1,0 +1,260 @@
+using System;
+using System.Collections.Generic;
+using PensionRoyale.Arrivals;
+using PensionRoyale.Dogs;
+using PensionRoyale.Economy;
+using PensionRoyale.Rooms;
+using PensionRoyale.Saves;
+using PensionRoyale.Shop;
+using PensionRoyale.Stays;
+using UnityEngine;
+
+namespace PensionRoyale
+{
+    public enum AcceptResult
+    {
+        Ok,
+        UnknownCandidate,
+        UnknownBreed,
+        NoCompatibleRoom
+    }
+
+    /// <summary>
+    /// La partie en cours. Assemble la bourse, les chambres, la boutique, l'accueil, les
+    /// besoins et les séjours en une seule façade que l'interface pilote.
+    ///
+    /// Sans MonoBehaviour, et sans rien de visuel : c'est ce qui permet de dérouler une
+    /// partie entière dans un test, du chien qui se présente au chien qui repart payé.
+    /// Les écrans n'auront qu'à appeler ces méthodes et à afficher ce qu'elles renvoient.
+    /// </summary>
+    public class PensionGame
+    {
+        private readonly BreedDatabase _breeds;
+        private readonly TraitTable _traits;
+        private readonly NeedSettings _needs;
+        private readonly DecorShop _shop;
+
+        public PensionGame(SaveGame save, BreedDatabase breeds, TraitTable traits,
+            NeedSettings needs, IEnumerable<RoomDefinition> roomDefinitions, IEnumerable<DecorItem> decor)
+        {
+            Save = save ?? new SaveGame();
+            _breeds = breeds;
+            _traits = traits;
+            _needs = needs;
+            _shop = new DecorShop(decor);
+            Rooms = new PensionRooms(roomDefinitions, Save.Rooms);
+        }
+
+        public SaveGame Save { get; }
+        public PensionRooms Rooms { get; }
+        public DecorShop Shop => _shop;
+        public Wallet Wallet => Save.Wallet;
+        public ArrivalQueue Queue => Save.Queue;
+
+        /// <summary>Prestige recalculé à partir des décorations posées.</summary>
+        public int Prestige => RoomComfort.GetTotalPrestige(Rooms.States, _shop);
+
+        /// <summary>Levé quand un séjour peut se conclure, pour que l'interface le signale.</summary>
+        public event Action<DogInstance> StayReady;
+
+        // ------------------------------------------------------------------ boucle
+
+        /// <summary>
+        /// Fait avancer la partie jusqu'à <paramref name="nowUtc"/> : arrivées, besoins,
+        /// satisfaction accumulée. Idempotent, et sûr après plusieurs jours d'absence.
+        /// </summary>
+        public void Tick(DateTime nowUtc)
+        {
+            var prestige = Prestige;
+
+            Queue.Refill(nowUtc, index => CandidateFactory.Create(
+                _breeds != null ? _breeds.GetAvailableAt(prestige) : null,
+                unchecked(nowUtc.GetHashCode() + index * 7919),
+                nowUtc));
+
+            for (var i = 0; i < Save.Dogs.Count; i++)
+            {
+                var dog = Save.Dogs[i];
+                var stay = Save.FindStay(dog.Id);
+
+                if (stay == null || _breeds == null || !_breeds.TryGet(dog.BreedId, out var breed))
+                {
+                    continue;
+                }
+
+                var background = GetBackground(dog, stay);
+                var roomId = Rooms.FindRoomOf(dog.Id);
+                var room = roomId != null ? Rooms.FindState(roomId) : null;
+
+                // Le chien se dégrade selon sa race, son caractère et sa chambre.
+                var hours = NeedDecay.Evaluate(dog, breed, _needs, nowUtc,
+                    need => background.GetDecayMultiplier(need) *
+                            RoomComfort.GetMultiplier(room, _shop, need));
+
+                stay.Accumulate(dog.GetAverageNeed(), hours);
+
+                if (stay.CanConclude(nowUtc))
+                {
+                    StayReady?.Invoke(dog);
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------- accueil
+
+        public AcceptResult CanAccept(string candidateId)
+        {
+            var candidate = Queue.Find(candidateId);
+
+            if (candidate == null)
+            {
+                return AcceptResult.UnknownCandidate;
+            }
+
+            if (_breeds == null || !_breeds.TryGet(candidate.BreedId, out var breed))
+            {
+                return AcceptResult.UnknownBreed;
+            }
+
+            return Rooms.HasRoomFor(breed.Size) ? AcceptResult.Ok : AcceptResult.NoCompatibleRoom;
+        }
+
+        /// <summary>
+        /// Accepte un candidat : il devient pensionnaire, reçoit sa liste de tâches et
+        /// une chambre. Renvoie le chien créé, ou null avec la raison du refus.
+        /// </summary>
+        public AcceptResult Accept(string candidateId, DateTime nowUtc, out DogInstance dog)
+        {
+            dog = null;
+            var check = CanAccept(candidateId);
+
+            if (check != AcceptResult.Ok)
+            {
+                return check;
+            }
+
+            var candidate = Queue.Find(candidateId);
+            _breeds.TryGet(candidate.BreedId, out var breed);
+
+            dog = CandidateFactory.Accept(candidate, breed);
+            dog.LastEvaluatedUtc = nowUtc;
+
+            var stay = new StayRecord(dog.Id, nowUtc, candidate.RequestedDays, candidate.BackgroundSeed);
+            var background = GetBackground(dog, stay);
+            stay.Tasks.AddRange(StayTaskGenerator.Generate(breed, background, candidate.RequestedDays));
+
+            Save.Dogs.Add(dog);
+            Save.Stays.Add(stay);
+            Rooms.Place(Rooms.FindFreeRoomFor(breed.Size).RoomId, dog.Id, breed.Size);
+            Queue.Remove(candidateId);
+
+            return AcceptResult.Ok;
+        }
+
+        public bool Refuse(string candidateId) => Queue.Remove(candidateId);
+
+        // ------------------------------------------------------------------ soins
+
+        /// <summary>
+        /// Signale un soin donné. Renvoie true si une tâche vient de se terminer, ce que
+        /// l'interface traduit par une pastille sur l'icône de fiche.
+        /// </summary>
+        public bool ReportCare(string dogId, StayTaskType type)
+        {
+            var stay = Save.FindStay(dogId);
+            return stay != null && StayTaskGenerator.Report(stay.Tasks, type);
+        }
+
+        public DogBackground GetBackground(string dogId)
+        {
+            var dog = FindDog(dogId);
+            var stay = Save.FindStay(dogId);
+            return dog == null || stay == null ? null : GetBackground(dog, stay);
+        }
+
+        // ------------------------------------------------------------------ départ
+
+        /// <summary>
+        /// Conclut un séjour : le chien repart, la pension est payée, la chambre se
+        /// libère. Renvoie le détail du calcul pour que l'écran montre la formule.
+        /// </summary>
+        public bool EndStay(string dogId, out StayPayment payment)
+        {
+            payment = default;
+
+            var dog = FindDog(dogId);
+            var stay = Save.FindStay(dogId);
+
+            if (dog == null || stay == null || _breeds == null || !_breeds.TryGet(dog.BreedId, out var breed))
+            {
+                return false;
+            }
+
+            payment = StayPaymentCalculator.Compute(breed, stay, Prestige);
+            Wallet.AddCoins(payment.total);
+
+            if (stay.IsPerfect)
+            {
+                var reward = _shop.RollReward(DecorSource.RecompenseSejourParfait,
+                    Save.Inventory, dog.Id.GetHashCode());
+
+                if (reward != null)
+                {
+                    _shop.Grant(reward.ItemId, Save.Inventory);
+                }
+            }
+
+            Rooms.Remove(dogId);
+            Save.Dogs.Remove(dog);
+            Save.Stays.Remove(stay);
+            return true;
+        }
+
+        // ------------------------------------------------------------- dépenses
+
+        public PurchaseResult BuyDecor(string itemId) =>
+            _shop.Buy(itemId, Wallet, Save.Inventory, Prestige);
+
+        public DecorPlacementResult PlaceDecor(string roomId, string itemId) =>
+            Rooms.PlaceDecor(roomId, itemId, Save.Inventory, _shop);
+
+        /// <summary>Achète le déblocage d'une chambre. L'argent n'est pris qu'en cas de succès.</summary>
+        public bool UnlockRoom(string roomId)
+        {
+            var definition = Rooms.GetDefinition(roomId);
+            var state = Rooms.FindState(roomId);
+
+            if (definition == null || state == null || state.Unlocked ||
+                definition.PrestigeRequired > Prestige || !Wallet.TrySpend(definition.UnlockPrice))
+            {
+                return false;
+            }
+
+            return Rooms.Unlock(roomId);
+        }
+
+        // ----------------------------------------------------------------- outils
+
+        public DogInstance FindDog(string dogId)
+        {
+            for (var i = 0; i < Save.Dogs.Count; i++)
+            {
+                if (Save.Dogs[i].Id == dogId)
+                {
+                    return Save.Dogs[i];
+                }
+            }
+
+            return null;
+        }
+
+        private DogBackground GetBackground(DogInstance dog, StayRecord stay)
+        {
+            var pool = _traits != null ? _traits.Data : null;
+
+            return pool == null
+                ? new DogBackground(new List<TraitData>(), string.Empty)
+                : BackgroundComposer.Compose(pool, stay.BackgroundSeed, dog.DisplayName);
+        }
+    }
+}

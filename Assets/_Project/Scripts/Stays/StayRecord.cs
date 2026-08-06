@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace PensionRoyale.Stays
@@ -23,14 +24,32 @@ namespace PensionRoyale.Stays
         [SerializeField] private double weightedSum;
         [SerializeField] private double accumulatedHours;
 
+        [SerializeField, Tooltip("Graine du background. Le texte n'est pas sauvegardé : " +
+                                 "il se recompose à l'identique à partir d'elle.")]
+        private int backgroundSeed;
+
+        [SerializeField] private List<StayTask> tasks = new List<StayTask>();
+
         public StayRecord() { }
 
-        public StayRecord(string dogId, DateTime startUtc, float requestedDays)
+        public StayRecord(string dogId, DateTime startUtc, float requestedDays, int backgroundSeed = 0)
         {
             this.dogId = dogId;
             startUtcTicks = startUtc.Ticks;
             this.requestedDays = Mathf.Max(0.5f, requestedDays);
+            this.backgroundSeed = backgroundSeed;
         }
+
+        public int BackgroundSeed => backgroundSeed;
+        public List<StayTask> Tasks => tasks;
+
+        /// <summary>
+        /// Le séjour peut se conclure : soit la durée est écoulée, soit toutes les tâches
+        /// sont faites. C'est la formulation de Lou, « quand tu finis les trucs à faire
+        /// ils partent », et elle prime sur le calendrier.
+        /// </summary>
+        public bool CanConclude(DateTime nowUtc) =>
+            StayTaskGenerator.AllDone(tasks) || IsOver(nowUtc);
 
         public string DogId => dogId;
         public float RequestedDays => requestedDays;

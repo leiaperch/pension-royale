@@ -20,7 +20,12 @@ namespace PensionRoyale.Dogs
         /// Met les besoins à jour jusqu'à <paramref name="now"/>. Renvoie le nombre
         /// d'heures effectivement appliquées, utile pour l'écran de retour (J4-05).
         /// </summary>
-        public static double Evaluate(DogInstance dog, BreedDefinition breed, NeedSettings settings, DateTime now)
+        /// <param name="extraMultiplier">
+        /// Facteur supplémentaire par besoin, par-dessus celui de la race : traits du
+        /// background et confort de la chambre. Null = aucun.
+        /// </param>
+        public static double Evaluate(DogInstance dog, BreedDefinition breed, NeedSettings settings,
+            DateTime now, Func<NeedType, float> extraMultiplier = null)
         {
             if (dog == null || breed == null || settings == null)
             {
@@ -53,6 +58,12 @@ namespace PensionRoyale.Dogs
             {
                 var need = (NeedType)i;
                 var rate = settings.GetBaseRate(need) * breed.GetDecayMultiplier(need);
+
+                if (extraMultiplier != null)
+                {
+                    rate *= Mathf.Max(0f, extraMultiplier(need));
+                }
+
                 var value = dog.GetNeed(need) - (float)(rate * applied);
 
                 dog.SetNeed(need, Mathf.Max(value, settings.Floor));
