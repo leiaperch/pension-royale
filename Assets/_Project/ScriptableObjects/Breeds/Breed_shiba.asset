@@ -17,6 +17,7 @@ MonoBehaviour:
   size: 0
   rarity: 1
   modelPrefab: {fileID: 5420975913559832123, guid: cabc3d27a967fc242a9c470077bb48b9, type: 3}
+  meshObjectName: SK_Animal_Dog_Shiba_01
   coatVariants:
   - {fileID: 2100000, guid: 51b1e7890e5bd7a4fa93bc888e084b37, type: 2}
   - {fileID: 2100000, guid: 2b76c61460338cb41bfcb3730fdaf59a, type: 2}

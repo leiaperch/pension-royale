@@ -1,0 +1,140 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace PensionRoyale.Dogs
+{
+    /// <summary>
+    /// Représentation visuelle d'un chien. Ticket J1-04.
+    ///
+    /// Posée sur la coque SK_Dog_ALL_01, qui contient les 18 maillages de race et tous
+    /// les accessoires sous un squelette unique. Changer de race revient donc à activer
+    /// le bon maillage : aucun Instantiate, aucun chargement, et le même objet du pool
+    /// peut devenir n'importe quelle race.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public class DogView : MonoBehaviour
+    {
+        [SerializeField] private Animator animator;
+
+        private readonly Dictionary<string, SkinnedMeshRenderer> _parts =
+            new Dictionary<string, SkinnedMeshRenderer>();
+
+        private SkinnedMeshRenderer _activeBody;
+        private MaterialPropertyBlock _block;
+
+        public DogInstance Instance { get; private set; }
+        public BreedDefinition Breed { get; private set; }
+        public bool IsBound => Instance != null;
+
+        private void Awake()
+        {
+            if (animator == null)
+            {
+                animator = GetComponent<Animator>();
+            }
+
+            _block = new MaterialPropertyBlock();
+            IndexParts();
+        }
+
+        /// <summary>
+        /// Habille la coque pour un chien donné. Sûr à appeler en boucle sur le même
+        /// objet : l'ancien maillage est éteint avant d'allumer le nouveau.
+        /// </summary>
+        public void Bind(DogInstance instance, BreedDefinition breed)
+        {
+            if (instance == null || breed == null)
+            {
+                Debug.LogError($"[{name}] Bind appelé avec une instance ou une race nulle.", this);
+                return;
+            }
+
+            Instance = instance;
+            Breed = breed;
+
+            if (_activeBody != null)
+            {
+                _activeBody.gameObject.SetActive(false);
+                _activeBody = null;
+            }
+
+            if (!_parts.TryGetValue(breed.MeshObjectName, out var body))
+            {
+                Debug.LogError($"[{name}] Maillage « {breed.MeshObjectName} » absent de la coque. " +
+                               $"Vérifier le champ meshObjectName de la race {breed.BreedId}.", this);
+                return;
+            }
+
+            body.gameObject.SetActive(true);
+            _activeBody = body;
+
+            var coat = breed.GetCoat(instance.CoatIndex);
+
+            if (coat != null)
+            {
+                body.sharedMaterial = coat;
+            }
+
+            // Tous les chiens Synty partagent le même squelette : c'est l'échelle qui
+            // distingue un shiba d'un husky à l'écran.
+            transform.localScale = Vector3.one * breed.GetScale();
+            name = $"Chien {instance.DisplayName} ({breed.BreedId})";
+        }
+
+        /// <summary>Éteint le chien avant son retour au pool.</summary>
+        public void Unbind()
+        {
+            if (_activeBody != null)
+            {
+                _activeBody.gameObject.SetActive(false);
+                _activeBody = null;
+            }
+
+            Instance = null;
+            Breed = null;
+            name = "Chien (libre)";
+        }
+
+        /// <summary>
+        /// Active ou désactive un accessoire de la coque : collier, muselière, ou la
+        /// collerette de vétérinaire. Les noms sont ceux des enfants du prefab Synty.
+        /// </summary>
+        public void SetAttachment(string attachmentName, bool visible)
+        {
+            if (_parts.TryGetValue(attachmentName, out var part))
+            {
+                part.gameObject.SetActive(visible);
+            }
+        }
+
+        public void PlayAnimation(int stateHash)
+        {
+            if (animator != null && animator.runtimeAnimatorController != null)
+            {
+                animator.Play(stateHash, 0, 0f);
+            }
+        }
+
+        /// <summary>
+        /// Indexe tous les maillages une fois pour toutes et les éteint. La coque en
+        /// contient une centaine entre les races et les accessoires ; les renderers
+        /// désactivés ne coûtent rien, ils ne sont pas skinnés.
+        /// </summary>
+        private void IndexParts()
+        {
+            _parts.Clear();
+
+            foreach (var part in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var key = part.gameObject.name;
+
+                if (!_parts.ContainsKey(key))
+                {
+                    _parts.Add(key, part);
+                }
+
+                part.gameObject.SetActive(false);
+            }
+        }
+    }
+}

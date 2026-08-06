@@ -957,7 +957,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 0
     m_MinSize: 10
-    m_MaxSize: 40
+    m_MaxSize: 64
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -1109,7 +1109,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5420975913559468571, guid: cabc3d27a967fc242a9c470077bb48b9, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: 0.13
       objectReference: {fileID: 0}
     - target: {fileID: 5420975913559468571, guid: cabc3d27a967fc242a9c470077bb48b9, type: 3}
       propertyPath: m_LocalPosition.z
@@ -2855,7 +2855,7 @@ Transform:
   m_GameObject: {fileID: 1286159309}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.34202015, z: 0, w: 0.9396927}
-  m_LocalPosition: {x: 1.9, y: 0, z: 3.2}
+  m_LocalPosition: {x: 1.9, y: 1.26, z: 3.2}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -3217,7 +3217,7 @@ Transform:
   m_GameObject: {fileID: 1562180719}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.99904823, z: 0, w: 0.043619454}
-  m_LocalPosition: {x: -4.8, y: 0, z: 4.6}
+  m_LocalPosition: {x: -4.8, y: 1.26, z: 4.6}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -3368,7 +3368,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7800647068544412955, guid: 526da79ffbad1c145ba055316ab9ae2d, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: -1.13
       objectReference: {fileID: 0}
     - target: {fileID: 7800647068544412955, guid: 526da79ffbad1c145ba055316ab9ae2d, type: 3}
       propertyPath: m_LocalPosition.y
@@ -3376,7 +3376,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7800647068544412955, guid: 526da79ffbad1c145ba055316ab9ae2d, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0
+      value: -1.54
       objectReference: {fileID: 0}
     - target: {fileID: 7800647068544412955, guid: 526da79ffbad1c145ba055316ab9ae2d, type: 3}
       propertyPath: m_LocalRotation.w
@@ -3925,7 +3925,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 0
     m_MinSize: 10
-    m_MaxSize: 40
+    m_MaxSize: 110
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -4072,7 +4072,7 @@ Transform:
   m_GameObject: {fileID: 2081300897}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.9396926, z: 0, w: 0.34202015}
-  m_LocalPosition: {x: -2.6, y: 0, z: 1.8}
+  m_LocalPosition: {x: -2.6, y: 1.26, z: 1.8}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:

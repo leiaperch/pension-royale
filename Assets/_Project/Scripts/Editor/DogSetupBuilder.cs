@@ -1,0 +1,188 @@
+using System.IO;
+using PensionRoyale.Dogs;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace PensionRoyale.EditorTools
+{
+    /// <summary>
+    /// Construit la coque de chien et le banc d'essai du ticket J1-04.
+    /// Rejouable : le prefab et la scène sont recréés à chaque exécution.
+    /// </summary>
+    public static class DogSetupBuilder
+    {
+        private const string PrefabDir = "Assets/_Project/Prefabs";
+        private const string ShellPath = PrefabDir + "/Dog.prefab";
+        private const string BenchScenePath = "Assets/_Project/Scenes/BancChiens.unity";
+        private const string DatabasePath = "Assets/_Project/ScriptableObjects/BreedDatabase.asset";
+        private const string ShellSource = "SK_Dog_ALL_01";
+
+        [MenuItem("Pension Royale/Construire la coque de chien")]
+        public static GameObject BuildShell()
+        {
+            Directory.CreateDirectory(PrefabDir);
+            AssetDatabase.Refresh();
+
+            var source = FindPrefab(ShellSource);
+
+            if (source == null)
+            {
+                Debug.LogError($"[DogSetup] Prefab {ShellSource} introuvable.");
+                return null;
+            }
+
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(source);
+            PrefabUtility.UnpackPrefabInstance(instance, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            instance.name = "Dog";
+
+            var animator = instance.GetComponent<Animator>();
+
+            if (animator == null)
+            {
+                animator = instance.AddComponent<Animator>();
+            }
+
+            animator.applyRootMotion = false;
+
+            var controller = FindAsset<AnimatorController>("Animation_Dog");
+
+            if (controller != null)
+            {
+                animator.runtimeAnimatorController = controller;
+            }
+            else
+            {
+                Debug.LogWarning("[DogSetup] Contrôleur Animation_Dog introuvable.");
+            }
+
+            var view = instance.GetComponent<DogView>();
+
+            if (view == null)
+            {
+                view = instance.AddComponent<DogView>();
+            }
+
+            var so = new SerializedObject(view);
+            so.FindProperty("animator").objectReferenceValue = animator;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            var saved = PrefabUtility.SaveAsPrefabAsset(instance, ShellPath);
+            Object.DestroyImmediate(instance);
+
+            var meshCount = saved.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length;
+            Debug.Log($"[DogSetup] Coque enregistrée : {ShellPath} ({meshCount} maillages indexables).");
+            return saved;
+        }
+
+        [MenuItem("Pension Royale/Construire le banc d'essai chiens")]
+        public static void BuildBench()
+        {
+            var shell = AssetDatabase.LoadAssetAtPath<GameObject>(ShellPath);
+
+            if (shell == null)
+            {
+                shell = BuildShell();
+            }
+
+            if (shell == null)
+            {
+                return;
+            }
+
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            // Le catalogue est chargé APRÈS la création de la scène, et par chemin.
+            // Chargé avant, la référence survit au contrôle de nullité mais est invalidée
+            // par NewScene : l'affectation écrit alors un null silencieux, et le banc
+            // d'essai démarre sans catalogue sans qu'aucune erreur ne le signale.
+            var database = AssetDatabase.LoadAssetAtPath<BreedDatabase>(DatabasePath);
+
+            if (database == null || database.Count == 0)
+            {
+                Debug.LogError($"[DogSetup] Catalogue introuvable ou vide à {DatabasePath}. " +
+                               "Lancer d'abord « Générer les races du jalon 1 ».");
+                return;
+            }
+
+            var sunObject = new GameObject("Soleil");
+            var sun = sunObject.AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1f;
+            sun.shadows = LightShadows.Soft;
+            sunObject.transform.rotation = Quaternion.Euler(45f, 140f, 0f);
+
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.32f, 0.38f, 0.44f);
+            RenderSettings.ambientEquatorColor = new Color(0.27f, 0.28f, 0.25f);
+            RenderSettings.ambientGroundColor = new Color(0.18f, 0.16f, 0.13f);
+
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            floor.name = "Sol";
+            floor.transform.localScale = new Vector3(4f, 1f, 4f);
+            floor.transform.position = new Vector3(0f, 0f, 4f);
+
+            var cameraObject = new GameObject("Camera");
+            cameraObject.tag = "MainCamera";
+            var camera = cameraObject.AddComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.42f, 0.73f, 0.87f);
+            camera.transform.position = new Vector3(0f, 4.5f, -6.5f);
+            camera.transform.rotation = Quaternion.Euler(22f, 0f, 0f);
+            cameraObject.AddComponent<AudioListener>();
+
+            var poolObject = new GameObject("Pool de chiens");
+            var pool = poolObject.AddComponent<DogPool>();
+            var poolSo = new SerializedObject(pool);
+            poolSo.FindProperty("shellPrefab").objectReferenceValue = shell.GetComponent<DogView>();
+            poolSo.FindProperty("prewarmCount").intValue = 8;
+            poolSo.ApplyModifiedPropertiesWithoutUndo();
+
+            var benchObject = new GameObject("Banc d'essai");
+            var bench = benchObject.AddComponent<DogBenchSpawner>();
+            var benchSo = new SerializedObject(bench);
+            benchSo.FindProperty("pool").objectReferenceValue = pool;
+            benchSo.FindProperty("breeds").objectReferenceValue = database;
+            benchSo.ApplyModifiedPropertiesWithoutUndo();
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene, BenchScenePath);
+
+            Debug.Log($"[DogSetup] Banc d'essai enregistré : {BenchScenePath}. " +
+                      "Appuyer sur Play et regarder les Stats pour le critère de performance.");
+        }
+
+        private static GameObject FindPrefab(string assetName)
+        {
+            foreach (var guid in AssetDatabase.FindAssets($"{assetName} t:Prefab"))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+
+                if (Path.GetFileNameWithoutExtension(path) == assetName &&
+                    path.EndsWith(".prefab", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    return AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                }
+            }
+
+            return null;
+        }
+
+        private static T FindAsset<T>(string assetName) where T : Object
+        {
+            foreach (var guid in AssetDatabase.FindAssets($"{assetName} t:{typeof(T).Name}"))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+
+                if (Path.GetFileNameWithoutExtension(path) == assetName)
+                {
+                    return AssetDatabase.LoadAssetAtPath<T>(path);
+                }
+            }
+
+            return null;
+        }
+    }
+}

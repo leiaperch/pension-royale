@@ -28,6 +28,7 @@ namespace PensionRoyale.EditorTools
             public DogSize size;
             public DogRarity rarity;
             public string prefabName;
+            public string meshObjectName;
             public string materialPrefix;
             public Temperament temperament;
             public NeedModifier[] needs;
@@ -45,6 +46,7 @@ namespace PensionRoyale.EditorTools
                 size = DogSize.Large,
                 rarity = DogRarity.Common,
                 prefabName = "SK_Dog_GoldenRetrieve_01",
+                meshObjectName = "SK_Animal_Dog_GoldenRetriever_01",
                 materialPrefix = "PolygonDog_GoldenRetriever",
                 temperament = new Temperament(0.55f, 0.95f, 0.20f),
                 needs = new[]
@@ -64,6 +66,7 @@ namespace PensionRoyale.EditorTools
                 size = DogSize.Large,
                 rarity = DogRarity.Common,
                 prefabName = "SK_Dog_Husky_01",
+                meshObjectName = "SK_Animal_Dog_Husky_01",
                 materialPrefix = "PolygonDog_Husky",
                 temperament = new Temperament(0.95f, 0.70f, 0.60f),
                 needs = new[]
@@ -83,6 +86,7 @@ namespace PensionRoyale.EditorTools
                 size = DogSize.Small,
                 rarity = DogRarity.Uncommon,
                 prefabName = "SK_Dog_Shiba_01",
+                meshObjectName = "SK_Animal_Dog_Shiba_01",
                 materialPrefix = "PolygonDog_Shiba",
                 temperament = new Temperament(0.50f, 0.25f, 0.85f),
                 needs = new[]
@@ -102,6 +106,7 @@ namespace PensionRoyale.EditorTools
                 size = DogSize.Medium,
                 rarity = DogRarity.Uncommon,
                 prefabName = "SK_Dog_Dalmatian_01",
+                meshObjectName = "SK_Animal_Dog_Dalmatian_01",
                 materialPrefix = "PolygonDog_Dalmatian",
                 temperament = new Temperament(0.85f, 0.60f, 0.50f),
                 needs = new[]
@@ -173,6 +178,7 @@ namespace PensionRoyale.EditorTools
             so.FindProperty("baseDailyFee").intValue = seed.fee;
             so.FindProperty("prestigeRequired").intValue = seed.prestige;
             so.FindProperty("dexEntry").stringValue = seed.dex;
+            so.FindProperty("meshObjectName").stringValue = seed.meshObjectName;
 
             var temp = so.FindProperty("temperament");
             temp.FindPropertyRelative("energy").floatValue = seed.temperament.energy;

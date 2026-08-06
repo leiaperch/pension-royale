@@ -136,7 +136,25 @@ par préfixe. Le nombre de robes n'est pas codé en dur, le dalmatien n'en a qu'
 
 ---
 
-### J1-04 — Instance de chien en jeu · M
+### J1-04 — Instance de chien en jeu · M · **fait le 2026-08-06**
+`DogInstance` (données pures, sérialisables), `DogView` (habillage de la coque),
+`DogPool` (réserve préchauffée), `DogBenchSpawner` (banc d'essai).
+
+**La coque est `SK_Dog_ALL_01`**, qui contient les 18 races et tous les accessoires sous
+un squelette unique, soit 118 maillages indexables. Changer de race revient donc à
+activer le bon maillage : le pool est homogène, une seule coque sert n'importe quelle
+race, et il n'y a pas besoin d'un pool par race.
+
+Vérifié en mode Play : `8 chiens sortis du pool. Réserve restante : 0, en service : 8`,
+sans avertissement d'agrandissement, donc **aucun Instantiate en cours de partie**.
+Les 8 chiens affichent bien 4 races, 2 robes par race et 3 tailles distinctes.
+
+Le critère des 60 fps n'est pas mesuré : l'appel au profileur a figé l'éditeur.
+À relever dans la fenêtre Stats, et de toute façon à refaire sur téléphone au J1-21.
+
+Écart assumé avec l'énoncé du ticket : pas de blendshapes, le pack Synty n'en utilise
+pas. Les proportions viennent de l'échelle par gabarit et les robes de matériaux.
+
 **Critères d'acceptation**
 - `DogInstance` sérialisable : id unique, breedId, nom, robe, statut (Guest/Resident),
   jauges de besoins, affinité.

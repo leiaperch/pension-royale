@@ -44,8 +44,13 @@ namespace PensionRoyale.Dogs
         [SerializeField] private DogRarity rarity = DogRarity.Common;
 
         [Header("Apparence")]
-        [SerializeField, Tooltip("Prefab Synty de la race, par exemple SK_Dog_Husky_01.")]
+        [SerializeField, Tooltip("Prefab Synty autonome de la race, par exemple SK_Dog_Husky_01. " +
+                                 "Sert au décor et aux scènes de menu, pas au jeu.")]
         private GameObject modelPrefab;
+
+        [SerializeField, Tooltip("Nom du maillage correspondant à l'intérieur de la coque SK_Dog_ALL_01, " +
+                                 "par exemple SK_Animal_Dog_Husky_01. C'est celui-là que le pool active.")]
+        private string meshObjectName = "SK_Animal_Dog_Husky_01";
 
         [SerializeField, Tooltip("Robes disponibles. La première sert de robe par défaut.")]
         private Material[] coatVariants = Array.Empty<Material>();
@@ -71,6 +76,7 @@ namespace PensionRoyale.Dogs
         public DogSize Size => size;
         public DogRarity Rarity => rarity;
         public GameObject ModelPrefab => modelPrefab;
+        public string MeshObjectName => meshObjectName;
         public IReadOnlyList<Material> CoatVariants => coatVariants;
         public Temperament Temperament => temperament;
         public int BaseDailyFee => baseDailyFee;

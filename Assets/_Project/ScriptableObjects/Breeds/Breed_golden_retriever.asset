@@ -17,6 +17,7 @@ MonoBehaviour:
   size: 2
   rarity: 0
   modelPrefab: {fileID: 7800647068544905531, guid: 526da79ffbad1c145ba055316ab9ae2d, type: 3}
+  meshObjectName: SK_Animal_Dog_GoldenRetriever_01
   coatVariants:
   - {fileID: 2100000, guid: 68077ee6026d15d4e9dab69e712706f2, type: 2}
   - {fileID: 2100000, guid: 38615aa6c9eb9fa4a875ada55b4b9c46, type: 2}

@@ -17,6 +17,7 @@ MonoBehaviour:
   size: 1
   rarity: 1
   modelPrefab: {fileID: 3437980958126504480, guid: d2141503781e43a40816b3bd9ec9cbb6, type: 3}
+  meshObjectName: SK_Animal_Dog_Dalmatian_01
   coatVariants:
   - {fileID: 2100000, guid: be5979f5f98904940948460b95d70996, type: 2}
   temperament:

@@ -24,6 +24,17 @@ namespace PensionRoyale.Dogs
     }
 
     /// <summary>
+    /// Les deux catégories de chiens du GDD §2. Un pensionnaire est transitoire et
+    /// rapporte des pièces ; un résident est permanent et sert la collection et
+    /// l'élevage. Un pensionnaire très attaché peut devenir résident.
+    /// </summary>
+    public enum DogStatus
+    {
+        Guest,
+        Resident
+    }
+
+    /// <summary>
     /// Besoins gérés au jalon 1. Sortie et Social arrivent au jalon 2, voir GDD §4.1.
     /// L'ordre de cette énumération est aussi l'ordre d'affichage des jauges : il ne
     /// doit jamais changer, sinon la joueuse perd son repère visuel.
