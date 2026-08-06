@@ -118,11 +118,11 @@ namespace PensionRoyale.EditorTools
                 // Chaque chambre est meublée différemment : quatre pièces identiques
                 // se voient tout de suite et donnent l'impression d'un décor bâclé.
                 Place("SM_Prop_Bed_01", centre + new Vector3(1.3f, 0f, 1.5f), 200f + i * 12f, room.transform);
-                MakeFixture(Place("SM_Prop_Bowl_Food_01", centre + new Vector3(-1.5f, 0f, -0.6f), 0f, room.transform),
-                    FixtureKind.Gamelle, rooms[i].RoomId, new Color(0.60f, 0.37f, 0.16f));
+                MakeBowl("SM_Prop_Bowl_Blue_01", "SM_Prop_Bowl_Food_01", FixtureKind.Gamelle,
+                    rooms[i].RoomId, centre + new Vector3(-1.5f, 0f, -0.6f), room.transform);
 
-                MakeFixture(Place("SM_Prop_Bowl_Water_01", centre + new Vector3(-0.8f, 0f, -1f), 0f, room.transform),
-                    FixtureKind.Ecuelle, rooms[i].RoomId, new Color(0.35f, 0.68f, 0.86f));
+                MakeBowl("SM_Prop_Bowl_Green_01", "SM_Prop_Bowl_Water_01", FixtureKind.Ecuelle,
+                    rooms[i].RoomId, centre + new Vector3(-0.8f, 0f, -1f), room.transform);
                 Place("SM_Prop_Basket_01", centre + new Vector3(-1.7f, 0f, 1.6f), 30f, room.transform);
                 Place("SM_Prop_BathroomRug_01", centre + new Vector3(0.1f, 0.01f, 0.2f), i * 25f, room.transform);
 
@@ -296,15 +296,7 @@ namespace PensionRoyale.EditorTools
             WriteArray(so.FindProperty("roomAnchors"), anchors.ToArray());
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            var trayObject = new GameObject("Plateau d'outils");
-            trayObject.transform.SetParent(canvasObject.transform, false);
-            var tray = trayObject.AddComponent<ToolTrayUI>();
-            var traySo = new SerializedObject(tray);
-            traySo.FindProperty("runner").objectReferenceValue = runner;
-            traySo.ApplyModifiedPropertiesWithoutUndo();
-
-            so.FindProperty("toolTray").objectReferenceValue = tray;
-            so.ApplyModifiedPropertiesWithoutUndo();
+            BuildToolShelf(camera, rig, runner);
 
             var receptionObject = new GameObject("Accueil");
             receptionObject.transform.SetParent(canvasObject.transform, false);
@@ -418,13 +410,20 @@ namespace PensionRoyale.EditorTools
         }
 
         /// <summary>
-        /// Rend un objet de chambre touchable et interactif : collier de sélection,
-        /// composant RoomFixture, et le petit tas de nourriture qui apparaît une fois
-        /// la gamelle remplie.
+        /// Pose une gamelle utilisable : le récipient, plus son contenu, qui n'apparaît
+        /// qu'une fois remplie.
+        ///
+        /// Le pack sépare les deux, et c'est une bonne nouvelle : « SM_Prop_Bowl_Food_01 »
+        /// n'est pas une gamelle mais **le tas de croquettes**, large de vingt centimètres
+        /// et haut de deux. Posé seul, il est invisible à la distance de la caméra, ce qui
+        /// donnait des chambres sans gamelle. Le récipient, c'est « Bowl_Blue » ou
+        /// « Bowl_Green ».
         /// </summary>
-        private static void MakeFixture(GameObject instance, FixtureKind kind, string roomId,
-            Color fillColor)
+        private static void MakeBowl(string bowlPrefab, string contentPrefab, FixtureKind kind,
+            string roomId, Vector3 position, Transform parent)
         {
+            var instance = Place(bowlPrefab, position, 0f, parent);
+
             if (instance == null)
             {
                 return;
@@ -442,22 +441,84 @@ namespace PensionRoyale.EditorTools
             box.size = new Vector3(0.7f, 0.5f, 0.7f);
             box.center = new Vector3(0f, 0.2f, 0f);
 
-            var filled = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            filled.name = "Contenu";
-            Object.DestroyImmediate(filled.GetComponent<Collider>());
-            filled.transform.SetParent(instance.transform, false);
-            filled.transform.localPosition = new Vector3(0f, 0.09f, 0f);
-            filled.transform.localScale = new Vector3(0.34f, 0.1f, 0.34f);
+            var content = Place(contentPrefab, position, 0f, instance.transform);
 
-            var material = new Material(Shader.Find("Universal Render Pipeline/Lit"))
+            if (content != null)
             {
-                name = kind == FixtureKind.Gamelle ? "M_Croquettes" : "M_Eau"
-            };
-            material.SetColor("_BaseColor", fillColor);
-            filled.GetComponent<Renderer>().sharedMaterial = material;
+                content.name = "Contenu";
+                content.transform.localPosition = new Vector3(0f, 0.04f, 0f);
+            }
 
             var fixture = instance.AddComponent<RoomFixture>();
-            fixture.Configure(kind, roomId, filled);
+            fixture.Configure(kind, roomId, content);
+        }
+
+        /// <summary>
+        /// L'étagère d'outils : de vrais objets 3D accrochés devant la caméra, qu'on
+        /// détache pour s'en servir. Elle ne se montre qu'une fois dans un box.
+        /// </summary>
+        private static void BuildToolShelf(Camera camera, CameraRig rig, PensionRunner runner)
+        {
+            var shelf = new GameObject("Étagère d'outils");
+            shelf.transform.SetParent(camera.transform, false);
+
+            // Devant la caméra et en bas de l'écran, assez près pour être gros au doigt.
+            shelf.transform.localPosition = new Vector3(0f, -1.35f, 3.4f);
+            shelf.transform.localRotation = Quaternion.Euler(-15f, 0f, 0f);
+
+            var tools = new[]
+            {
+                (kind: ToolKind.Croquettes, prefab: "SM_Prop_FoodBag_01", scale: 1.6f),
+                (kind: ToolKind.Eau,        prefab: "SM_Prop_Can_01",     scale: 1.8f),
+                (kind: ToolKind.Brosse,     prefab: "SM_Prop_Brush_Round_01", scale: 2.4f),
+                (kind: ToolKind.Balle,      prefab: "SM_Prop_Ball_01",    scale: 2.4f)
+            };
+
+            var slots = new List<WorldToolTray.ToolSlot>();
+            var x = -(tools.Length - 1) * 0.5f * 0.62f;
+
+            foreach (var tool in tools)
+            {
+                var holder = new GameObject(tool.kind.ToString());
+                holder.transform.SetParent(shelf.transform, false);
+                holder.transform.localPosition = new Vector3(x, 0f, 0f);
+                holder.transform.localScale = Vector3.one * tool.scale;
+                x += 0.62f;
+
+                var prop = Place(tool.prefab, Vector3.zero, 0f, holder.transform);
+
+                if (prop != null)
+                {
+                    prop.transform.localPosition = Vector3.zero;
+                }
+
+                // Le volume de préhension est porté par le support, pas par le maillage :
+                // les objets du pack n'ont pas tous un collider, et un sac de croquettes
+                // sans collider ne se prend pas.
+                var box = holder.AddComponent<BoxCollider>();
+                box.size = Vector3.one * 0.34f;
+                box.center = new Vector3(0f, 0.12f, 0f);
+
+                slots.Add(new WorldToolTray.ToolSlot { kind = tool.kind, prop = holder.transform });
+            }
+
+            var tray = shelf.AddComponent<WorldToolTray>();
+            var so = new SerializedObject(tray);
+            so.FindProperty("runner").objectReferenceValue = runner;
+            so.FindProperty("cameraRig").objectReferenceValue = rig;
+            so.FindProperty("worldCamera").objectReferenceValue = camera;
+
+            var array = so.FindProperty("slots");
+            array.arraySize = slots.Count;
+
+            for (var i = 0; i < slots.Count; i++)
+            {
+                var element = array.GetArrayElementAtIndex(i);
+                element.FindPropertyRelative("kind").enumValueIndex = (int)slots[i].kind;
+                element.FindPropertyRelative("prop").objectReferenceValue = slots[i].prop;
+            }
+
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
     }
 }

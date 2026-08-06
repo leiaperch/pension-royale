@@ -30,7 +30,6 @@ namespace PensionRoyale
         [Header("Scène")]
         [SerializeField] private DogPool pool;
         [SerializeField] private CameraRig cameraRig;
-        [SerializeField] private UI.ToolTrayUI toolTray;
 
         [SerializeField, Tooltip("Un point d'ancrage par chambre, dans le même ordre que " +
                                  "les définitions. Le chien s'y tient.")]
@@ -159,29 +158,10 @@ namespace PensionRoyale
 
         private void OnTapped(Collider collider)
         {
-            var tool = toolTray != null ? toolTray.Current : UI.CareTool.Aucun;
             var view = collider != null ? collider.GetComponentInParent<DogView>() : null;
-            var fixture = collider != null ? collider.GetComponentInParent<Interactions.RoomFixture>() : null;
 
-            // Un objet en main change le sens du geste : on ne caresse plus, on s'en sert.
-            if (tool != UI.CareTool.Aucun)
-            {
-                if (fixture != null)
-                {
-                    UseOnFixture(tool, fixture);
-                    return;
-                }
-
-                if (view != null && view.IsBound)
-                {
-                    UseOnDog(tool, view);
-                    Select(view);
-                    return;
-                }
-            }
-
-            // Mains vides : toucher un chien, c'est le caresser. À chaque fois, même s'il
-            // est déjà sélectionné : c'est le geste le plus fréquent du jeu.
+            // Toucher un chien, c'est le caresser. À chaque fois, même s'il est déjà
+            // sélectionné : c'est le geste le plus fréquent du jeu.
             if (view != null && view.IsBound)
             {
                 Pet(view);
@@ -191,25 +171,33 @@ namespace PensionRoyale
         }
 
         /// <summary>
-        /// Remplir une gamelle, puis appeler le chien de la chambre. C'est le déroulé
-        /// complet : sortir les croquettes, les verser, appeler.
+        /// Un objet lâché sur une gamelle. Le déroulé complet : verser, puis appeler le
+        /// chien, qui vient manger. Renvoie faux si l'objet n'a rien à faire là, ce qui le
+        /// fait revenir à l'étagère.
         /// </summary>
-        private void UseOnFixture(UI.CareTool tool, Interactions.RoomFixture fixture)
+        public bool DropOnFixture(Interactions.ToolKind tool, Interactions.RoomFixture fixture)
         {
-            var expected = tool == UI.CareTool.Croquettes ? Interactions.FixtureKind.Gamelle
-                         : tool == UI.CareTool.Eau ? Interactions.FixtureKind.Ecuelle
-                         : Interactions.FixtureKind.Panier;
+            if (fixture == null || fixture.IsFilled)
+            {
+                return false;
+            }
+
+            var expected = tool == Interactions.ToolKind.Croquettes
+                ? Interactions.FixtureKind.Gamelle
+                : Interactions.ToolKind.Eau == tool
+                    ? Interactions.FixtureKind.Ecuelle
+                    : Interactions.FixtureKind.Panier;
 
             if (fixture.Kind != expected)
             {
-                return;
+                return false;
             }
 
             fixture.SetFilled(true);
-            CallDogTo(fixture);
+            return CallDogTo(fixture);
         }
 
-        private void CallDogTo(Interactions.RoomFixture fixture)
+        private bool CallDogTo(Interactions.RoomFixture fixture)
         {
             foreach (var pair in _views)
             {
@@ -233,31 +221,43 @@ namespace PensionRoyale
                     view.PlayEat(2.4f, () =>
                     {
                         fixture.SetFilled(false);
-                        Care(fixture.Kind == Interactions.FixtureKind.Gamelle
-                            ? StayTaskType.Feed
-                            : StayTaskType.Feed);
+                        Game.ReportCare(view.Instance.Id, StayTaskType.Feed);
+                        Save();
+                        Changed?.Invoke();
                     });
                 });
 
-                return;
+                return true;
             }
+
+            // Personne dans la chambre : la gamelle reste pleine, il mangera en rentrant.
+            return true;
         }
 
-        private void UseOnDog(UI.CareTool tool, DogView view)
+        /// <summary>Un objet lâché sur un chien : la brosse, la balle.</summary>
+        public bool DropOnDog(Interactions.ToolKind tool, DogView view)
         {
+            if (view == null || !view.IsBound)
+            {
+                return false;
+            }
+
             switch (tool)
             {
-                case UI.CareTool.Brosse:
+                case Interactions.ToolKind.Brosse:
                     view.PlayReaction();
                     Select(view);
                     Care(StayTaskType.Groom);
-                    break;
+                    return true;
 
-                case UI.CareTool.Balle:
+                case Interactions.ToolKind.Balle:
                     view.PlayReaction();
                     Select(view);
                     Care(StayTaskType.Play);
-                    break;
+                    return true;
+
+                default:
+                    return false;
             }
         }
 

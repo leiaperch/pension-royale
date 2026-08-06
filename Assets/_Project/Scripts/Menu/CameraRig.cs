@@ -60,6 +60,13 @@ namespace PensionRoyale.Menu
         /// <summary>Vrai tant que la caméra est posée sur une chambre.</summary>
         public bool IsFocused => _focused;
 
+        /// <summary>
+        /// Coupe la lecture du doigt sans figer la caméra. Posé pendant qu'on traîne un
+        /// objet : sans ça le même geste déplace l'outil **et** fait glisser la vue, et
+        /// le relâchement compte en plus comme un tapotement sur ce qui est dessous.
+        /// </summary>
+        public bool InputLocked { get; set; }
+
         private void Awake()
         {
             _camera = GetComponent<Camera>();
@@ -104,6 +111,11 @@ namespace PensionRoyale.Menu
 
         private void Update()
         {
+            if (InputLocked)
+            {
+                return;
+            }
+
             var touches = Touchscreen.current;
 
             if (touches != null && touches.touches.Count > 1 &&
