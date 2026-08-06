@@ -444,7 +444,16 @@ Reste à câbler : les points d'appel (achat, départ, placement, `OnApplication
 
 ## Jalon 2 — Vie sociale
 
-### J2-01 — Tempéraments et compatibilité · M
+### J2-01 — Tempéraments et compatibilité · M · **fait le 2026-08-06**
+`DogCompatibility` : trois axes, verdict symétrique, explication fournie avec chaque
+résultat pour alimenter l'indicateur prévisionnel de J2-04. Un groupe est jugé sur sa
+**pire paire** : un seul fauteur de troubles gâche la récréation.
+
+Notion d'**incompatibilité rédhibitoire** ajoutée après un test rouge : deux meneurs
+sociables et de même énergie ressortaient « indifférents », les bonus annulant la
+pénalité. Deux chiens qui vont se battre ne deviennent pas fréquentables parce qu'ils
+courent à la même vitesse.
+
 Axes énergie/sociabilité/dominance, table d'affinités et d'aversions issue des traits,
 fonction de compatibilité entre deux chiens, testée unitairement.
 
@@ -535,7 +544,12 @@ complétion.
 Les 3 premières minutes guidées, sans mur de texte. Critère : un joueur qui n'a jamais vu
 le jeu accueille et soigne son premier chien sans aide extérieure.
 
-### J4-02 — Passe d'équilibrage · L
+### J4-02 — Passe d'équilibrage · L · **outillage prêt le 2026-08-06**
+`EconomySimulator` déroule une partie sans écran et sort la courbe heure par heure, pour
+trois profils de joueuse. Deux problèmes déjà mesurés et consignés en
+[D-009](DECISIONS.md) : le catalogue se vide en 18 heures, et surtout **la durée du
+séjour est payée sans être servie**, ce qui rend les longs séjours abusivement rentables.
+
 Courbes de prix, revenus, dégradation. Simulation sur tableur d'une progression de 20
 heures avant de toucher aux valeurs en jeu.
 

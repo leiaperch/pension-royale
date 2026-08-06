@@ -517,6 +517,65 @@ pèse 2,6 Go et ne contient que des paquets UPM retéléchargeables.
 
 ---
 
+## D-009 — Ce que la simulation d'économie révèle
+
+**Date** : 2026-08-06 · Entrée du ticket J4-02.
+Mesuré par `EconomySimulator`, 20 heures de jeu, joueuse attentive.
+
+```
+heure ; pièces ; prestige ; chiens servis ; gagné ; dépensé ; chambres ; décos
+0     ; 35     ; 3        ; 0             ; 0     ; 165     ; 2        ; 3
+4     ; 11     ; 6        ; 1             ; 131   ; 320     ; 2        ; 5
+10    ; 126    ; 10       ; 4             ; 706   ; 780     ; 3        ; 7
+18    ; 60     ; 14       ; 5             ; 900   ; 1040    ; 3        ; 8
+20    ; 557    ; 14       ; 6             ; 1397  ; 1040    ; 3        ; 8
+```
+
+### Problème 1 : le catalogue est vidé en 18 heures
+
+Les 8 décorations sont toutes achetées avant la fin de la première journée. Il ne reste
+plus rien à viser, et le prestige plafonne du même coup.
+
+Ce n'est pas grave en soi, c'est le catalogue du jalon 1 qui est court. Mais ça dit que
+**les prix sont calibrés trop bas par rapport aux revenus**, et il ne faudra pas se
+contenter d'ajouter des objets : la courbe de prix doit monter plus vite.
+
+### Problème 2, plus sérieux : la durée du séjour est payée mais pas servie
+
+Le paiement vaut `tarif de base × jours demandés × satisfaction`. Or un chien repart dès
+que **ses tâches sont finies**, ce qui prend quelques heures, pas trois jours.
+
+Conséquence : accepter un chien qui demande cinq jours rapporte cinq fois plus qu'un
+chien qui en demande deux, **pour exactement le même travail**. La stratégie optimale
+devient « refuser tous les séjours courts », ce qui est à la fois ennuyeux et contraire à
+l'esprit du jeu.
+
+Trois sorties possibles, à trancher au J4-02 :
+
+1. **Payer au travail fourni** : le tarif suit le nombre de tâches, pas les jours. Simple,
+   mais la durée demandée ne veut plus rien dire.
+2. **Faire dépendre le nombre de tâches de la durée**, ce qui est déjà partiellement le
+   cas pour les repas et les jeux. Le plus naturel : cinq jours = plus de repas, plus de
+   sorties, donc plus de travail pour plus d'argent.
+3. **Empêcher le départ anticipé** : le chien ne part qu'à la date prévue. Ça contredit
+   la formulation de Lou, « quand tu finis les trucs à faire ils partent ».
+
+Ma préférence va à la **2** : elle conserve la phrase de Lou, elle rend la durée lisible,
+et elle ne demande qu'un réglage du générateur de tâches.
+
+### Ce que la simulation a corrigé au passage
+
+Deux vrais défauts trouvés en écrivant les tests, pas en jouant :
+
+- **Deux meneurs sociables et de même énergie ressortaient « indifférents »** : les bonus
+  de sociabilité et d'énergie annulaient exactement la pénalité de dominance. Il y a
+  désormais une notion d'incompatibilité rédhibitoire qui ne se compense pas.
+- **La simulation n'était pas reproductible** : elle tirait son aléa de l'identifiant du
+  chien, qui est un GUID neuf à chaque exécution. Deux lancements identiques donnaient des
+  résultats différents, ce qui aurait rendu tout l'équilibrage ininterprétable.
+
+---
+
 ## D-002 — Techno et outillage
 
 **Date** : 2026-08-05
