@@ -80,8 +80,8 @@ namespace PensionRoyale.EditorTools
             var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
             floor.name = "Sol";
             floor.transform.SetParent(building, false);
-            floor.transform.localScale = new Vector3(totalWidth / 10f, 1f, (roomSize + 7f) / 10f);
-            floor.transform.position = new Vector3(0f, 0f, roomSize * 0.5f - 3.5f);
+            floor.transform.localScale = new Vector3(totalWidth / 10f, 1f, (roomSize + 5f) / 10f);
+            floor.transform.position = new Vector3(0f, 0f, roomSize * 0.5f - 2.5f);
 
             var floorMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "M_SolPension" };
             floorMaterial.SetColor("_BaseColor", new Color(0.80f, 0.69f, 0.53f));
@@ -129,8 +129,11 @@ namespace PensionRoyale.EditorTools
                 var extras = new[] { "SM_Prop_Ball_02", "SM_Prop_Stick_01", "SM_Prop_Toy_Chicken_01", "SM_Prop_Disc_Red_01" };
                 Place(extras[i % extras.Length], centre + new Vector3(-1.9f, 0f, 0.5f), i * 70f, room.transform);
 
-                // Un peu de vie contre le mur du fond.
-                Place("SM_Env_Bush_02", centre + new Vector3(1.9f, 0f, 2.1f), 0f, room.transform);
+                // Rien d'extérieur ici : un buisson dans une chambre, c'est du remplissage
+                // qui se voit. Le mobilier alterne d'une chambre à l'autre.
+                var furniture = new[] { "SM_Prop_BedsideTable_01", "SM_Prop_Bookshelf_01",
+                                        "SM_Prop_Lamp_01", "SM_Prop_Chair_01" };
+                Place(furniture[i % furniture.Length], centre + new Vector3(1.9f, 0f, 2.1f), 180f, room.transform);
 
                 var anchor = new GameObject("Ancrage").transform;
                 anchor.SetParent(room.transform, false);
@@ -140,21 +143,15 @@ namespace PensionRoyale.EditorTools
             }
 
             // Le couloir devant les chambres, là où circule la joueuse.
-            Place("SM_Prop_ParkBench_01", new Vector3(left + 1.8f, 0f, -3f), 0f, building);
-            Place("SM_Prop_TowelRack_01", new Vector3(left + 5f, 0f, -3.4f), 0f, building);
-            Place("SM_Prop_Bucket_01", new Vector3(left + 6.4f, 0f, -3.1f), 25f, building);
-            Place("SM_Prop_FoodBag_01", new Vector3(left + 7.6f, 0f, -3.3f), -15f, building);
-            Place("SM_Prop_Carrier_01", new Vector3(left + 9.2f, 0f, -3f), 40f, building);
-            Place("SM_Prop_Brush_Round_01", new Vector3(left + 10.4f, 0f, -3.2f), 0f, building);
-            Place("SM_Env_FlowerPatch_01", new Vector3(left + totalWidth - 2f, 0f, -3.2f), 0f, building);
-            Place("SM_Env_Bush_03", new Vector3(left + totalWidth - 0.6f, 0f, -3f), 0f, building);
-            Place("SM_Prop_Streetlamp_01", new Vector3(left - 0.8f, 0f, -3.6f), 0f, building);
-
-            // Un parcours d'agility replié dans le couloir : c'est du décor aujourd'hui,
-            // et ce sera le mini-jeu du ticket J2-06 sans racheter quoi que ce soit.
-            Place("SM_Prop_Obstacle_Jump_01", new Vector3(left + 2.6f, 0f, -5f), 0f, building);
-            Place("SM_Prop_Obstacle_Poles_01", new Vector3(left + 5.4f, 0f, -5.2f), 0f, building);
-            Place("SM_Prop_Obstacle_TubeJump_01", new Vector3(left + 8.4f, 0f, -5f), 0f, building);
+            // Couloir de service, uniquement du matériel de toilettage : pas de
+            // lampadaire, pas de massif de fleurs, pas de parcours d'agility. Ce sont
+            // des objets d'extérieur, ils iront dans le jardin quand il existera.
+            Place("SM_Prop_TowelRack_01", new Vector3(left + 2.4f, 0f, -3.4f), 0f, building);
+            Place("SM_Prop_Bucket_01", new Vector3(left + 4.2f, 0f, -3.1f), 25f, building);
+            Place("SM_Prop_FoodBag_01", new Vector3(left + 5.6f, 0f, -3.3f), -15f, building);
+            Place("SM_Prop_Carrier_01", new Vector3(left + 7.4f, 0f, -3f), 40f, building);
+            Place("SM_Prop_Brush_Round_01", new Vector3(left + 8.8f, 0f, -3.2f), 0f, building);
+            Place("SM_Prop_Shelf_01_Combined", new Vector3(left + 10.6f, 0f, -3.5f), 0f, building);
 
             // Caméra tactile.
             var cameraObject = new GameObject("Camera pension");

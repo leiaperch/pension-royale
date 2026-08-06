@@ -28,9 +28,50 @@ namespace PensionRoyale.UI
         private static Sprite _rounded;
         private static Font _font;
 
-        /// <summary>Sprite arrondi intégré, découpé en 9 tranches.</summary>
-        public static Sprite Rounded =>
-            _rounded ??= UnityEngine.Resources.GetBuiltinResource<Sprite>("UI/Skin/UISprite.psd");
+        /// <summary>
+        /// Sprite arrondi, **fabriqué à la volée**.
+        ///
+        /// La ressource intégrée « UI/Skin/UISprite.psd » n'existe que dans l'éditeur :
+        /// à l'exécution elle échoue silencieusement et l'interface se retrouve nue,
+        /// avec une erreur par élément. Elle aurait de toute façon cassé le build Android.
+        /// On dessine donc le coin arrondi une fois, en 9 tranches.
+        /// </summary>
+        public static Sprite Rounded => _rounded ??= BuildRoundedSprite();
+
+        private static Sprite BuildRoundedSprite(int size = 64, int radius = 22)
+        {
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "UIKit_Rounded",
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            var pixels = new Color32[size * size];
+
+            for (var y = 0; y < size; y++)
+            {
+                for (var x = 0; x < size; x++)
+                {
+                    // Distance au rectangle intérieur : nulle au centre, elle ne grandit
+                    // que dans les coins, ce qui donne exactement un rectangle arrondi.
+                    var cx = Mathf.Clamp(x + 0.5f, radius, size - radius);
+                    var cy = Mathf.Clamp(y + 0.5f, radius, size - radius);
+                    var d = Mathf.Sqrt((x + 0.5f - cx) * (x + 0.5f - cx) + (y + 0.5f - cy) * (y + 0.5f - cy));
+
+                    // Un pixel de transition : sans lui les coins sont en escalier.
+                    var alpha = Mathf.Clamp01(radius - d + 0.5f);
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
+                }
+            }
+
+            texture.SetPixels32(pixels);
+            texture.Apply();
+
+            return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f),
+                100f, 0, SpriteMeshType.FullRect,
+                new Vector4(radius, radius, radius, radius));
+        }
 
         /// <summary>
         /// Police ronde et grasse. On passe par une police système plutôt que la police
