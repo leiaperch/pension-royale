@@ -18,9 +18,9 @@ namespace PensionRoyale.Dogs
     public class DogNeedGauges : MonoBehaviour
     {
         [SerializeField, Tooltip("Hauteur de la barrette au-dessus du sol du chien.")]
-        private float heightAboveDog = 1.25f;
+        private float heightAboveDog = 0.95f;
 
-        [SerializeField] private float width = 0.9f;
+        [SerializeField] private float width = 0.7f;
         [SerializeField] private float barHeight = 0.075f;
         [SerializeField] private float spacing = 0.028f;
 

@@ -41,8 +41,13 @@ namespace PensionRoyale.Interactions
                                  "Un chien à moitié propre en reçoit deux fois moins.")]
         private int maxDirtSpots = 14;
 
-        [SerializeField] private float spotScale = 0.12f;
-        [SerializeField] private Color dirtColor = new Color(0.36f, 0.26f, 0.15f, 0.95f);
+        [SerializeField, Tooltip("Taille d'une tache en unités monde. Le chien fait environ " +
+                                 "1,2 m de long : au-delà de 0,12 ça ressemble à du carton collé.")]
+        private float spotScale = 0.09f;
+
+        [SerializeField, Tooltip("Boue claire volontairement : une saleté brun foncé " +
+                                 "disparaît complètement sur un husky noir ou un dobermann.")]
+        private Color dirtColor = new Color(0.62f, 0.48f, 0.30f, 1f);
 
         [SerializeField, Tooltip("Vitesse de nettoyage sous le doigt, par seconde de contact.")]
         private float scrubSpeed = 2.2f;
@@ -85,8 +90,21 @@ namespace PensionRoyale.Interactions
             var start = dog.Instance.GetNeed(NeedType.Cleanliness);
             var count = Mathf.Max(3, Mathf.RoundToInt(maxDirtSpots * (1f - start)));
 
-            Progress = new ScrubProgress(count, start);
-            SpawnSpots(count);
+            // L'avancement est dimensionné sur le nombre de taches **réellement** posées :
+            // certaines facettes sont écartées, et une case fantôme empêcherait le bain
+            // de se terminer.
+            var placed = SpawnSpots(count);
+            Progress = new ScrubProgress(placed, start);
+
+            // Le chien se tient tranquille pendant qu'on le savonne : un chien qui
+            // marche dans sa baignoire est absurde, et ça ferait bouger les taches sous
+            // le doigt. Il retrouve son animation pour se secouer.
+            var animator = dog.GetComponent<Animator>();
+
+            if (animator != null)
+            {
+                animator.speed = 0f;
+            }
 
             Phase = BathPhase.Soaping;
         }
@@ -182,10 +200,15 @@ namespace PensionRoyale.Interactions
 
             var animator = dog.GetComponent<Animator>();
 
-            if (animator != null && shakeController != null)
+            if (animator != null)
             {
-                _previousController = animator.runtimeAnimatorController;
-                animator.runtimeAnimatorController = shakeController;
+                animator.speed = 1f;
+
+                if (shakeController != null)
+                {
+                    _previousController = animator.runtimeAnimatorController;
+                    animator.runtimeAnimatorController = shakeController;
+                }
             }
 
             if (audioSource != null && shakeClip != null)
@@ -224,18 +247,24 @@ namespace PensionRoyale.Interactions
             Phase = BathPhase.Idle;
         }
 
-        private void SpawnSpots(int count)
+        /// <summary>Pose les taches et renvoie combien ont réellement été placées.</summary>
+        private int SpawnSpots(int count)
         {
             var skinned = dog.GetComponentInChildren<SkinnedMeshRenderer>();
 
             if (skinned == null || dirtSpotPrefab == null)
             {
                 Debug.LogWarning($"[{name}] Pas de maillage ou pas de prefab de tache.", this);
-                return;
+                return 0;
             }
 
-            // On cuit le maillage animé pour poser les taches sur de vraies facettes
-            // plutôt qu'à l'aveugle dans la boîte englobante, ce qui les ferait flotter.
+            // On cuit le maillage dans sa pose courante pour poser les taches sur de
+            // vraies facettes. Deux pièges, tous deux payés en direct :
+            //   1. BakeMesh rend des positions dans l'espace du renderer, pas dans celui
+            //      de la racine du chien. Sans conversion, les taches atterrissent dans
+            //      le corps et deviennent invisibles.
+            //   2. Le chien est animé. Une tache accrochée à la racine ne suit pas la
+            //      déformation, donc on la rattache à l'os le plus proche.
             var baked = new Mesh();
             skinned.BakeMesh(baked, true);
 
@@ -243,35 +272,85 @@ namespace PensionRoyale.Interactions
             var normals = baked.normals;
             var triangles = baked.triangles;
             var triangleCount = triangles.Length / 3;
+            var bones = skinned.bones;
 
             if (triangleCount == 0)
             {
-                Object.Destroy(baked);
-                return;
+                Destroy(baked);
+                return 0;
             }
 
-            var step = Mathf.Max(1, triangleCount / count);
+            var step = Mathf.Max(1, triangleCount / (count * 3));
+            var placed = 0;
 
-            for (var i = 0; i < count; i++)
+            for (var scan = 0; scan < triangleCount && placed < count; scan++)
             {
-                var tri = (i * step + i * 7) % triangleCount;
+                var tri = (scan * step + scan * 7) % triangleCount;
                 var a = triangles[tri * 3];
                 var b = triangles[tri * 3 + 1];
                 var c = triangles[tri * 3 + 2];
 
-                var centre = (vertices[a] + vertices[b] + vertices[c]) / 3f;
-                var normal = (normals[a] + normals[b] + normals[c]).normalized;
+                var localCentre = (vertices[a] + vertices[b] + vertices[c]) / 3f;
+                var localNormal = (normals[a] + normals[b] + normals[c]).normalized;
 
-                var spot = Instantiate(dirtSpotPrefab, dog.transform);
-                spot.transform.localPosition = centre + normal * 0.012f;
-                spot.transform.localRotation = Quaternion.LookRotation(normal);
-                spot.Initialise(i, spotScale, dirtColor);
+                var worldCentre = skinned.transform.TransformPoint(localCentre);
+                var worldNormal = skinned.transform.TransformDirection(localNormal).normalized;
+
+                // On écarte les facettes qui regardent vers le bas : une tache sous le
+                // ventre n'est ni visible ni atteignable au doigt, elle donne juste
+                // l'impression que le chien n'est pas sale.
+                if (worldNormal.y < -0.15f)
+                {
+                    continue;
+                }
+
+                var parent = NearestBone(bones, worldCentre);
+                var spot = Instantiate(dirtSpotPrefab, parent != null ? parent : dog.transform);
+
+                spot.transform.position = worldCentre + worldNormal * 0.02f;
+
+                // Un Quad Unity présente sa face visible du côté -Z. Pointer son +Z le
+                // long de la normale tourne donc la tache vers l'intérieur du corps, et
+                // le back-face culling la fait disparaître. D'où le signe.
+                spot.transform.rotation = Quaternion.LookRotation(-worldNormal);
+                spot.Initialise(placed, spotScale, dirtColor);
                 spot.Apply(0f);
 
                 _spots.Add(spot);
+                placed++;
             }
 
-            Object.Destroy(baked);
+            if (placed < count)
+            {
+                Debug.LogWarning($"[{name}] Seulement {placed} taches posées sur {count} demandées.", this);
+            }
+
+            Destroy(baked);
+            return placed;
+        }
+
+        private static Transform NearestBone(Transform[] bones, Vector3 worldPosition)
+        {
+            Transform best = null;
+            var bestDistance = float.MaxValue;
+
+            for (var i = 0; i < bones.Length; i++)
+            {
+                if (bones[i] == null)
+                {
+                    continue;
+                }
+
+                var distance = (bones[i].position - worldPosition).sqrMagnitude;
+
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = bones[i];
+                }
+            }
+
+            return best;
         }
 
         private void ClearSpots()

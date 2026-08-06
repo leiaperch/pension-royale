@@ -2746,8 +2746,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 63d9ff47867f6cf4d8c2a850270e662c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  heightAboveDog: 1.25
-  width: 0.9
+  heightAboveDog: 0.95
+  width: 0.7
   barHeight: 0.075
   spacing: 0.028
   okColor: {r: 1, g: 0.79, b: 0.24, a: 1}

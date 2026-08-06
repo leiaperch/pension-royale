@@ -150,13 +150,12 @@ namespace PensionRoyale.EditorTools
                 AssetDatabase.CreateAsset(material, SpotMaterialPath);
             }
 
-            // Transparence : la tache s'efface au lieu de disparaître d'un coup.
-            material.SetFloat("_Surface", 1f);
-            material.SetFloat("_Blend", 0f);
-            material.SetFloat("_ZWrite", 0f);
-            material.renderQueue = 3000;
-            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            material.SetColor("_BaseColor", new Color(0.36f, 0.26f, 0.15f, 0.95f));
+            // Opaque volontairement : la transparence URP se configure par mots-clés et
+            // se casse silencieusement. La tache s'efface en rétrécissant.
+            material.SetFloat("_Surface", 0f);
+            material.SetColor("_BaseColor", new Color(0.36f, 0.26f, 0.15f, 1f));
+            material.SetColor("_Color", new Color(0.36f, 0.26f, 0.15f, 1f));
+            material.enableInstancing = true;
             EditorUtility.SetDirty(material);
 
             var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);

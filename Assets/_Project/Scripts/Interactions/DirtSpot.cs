@@ -57,10 +57,14 @@ namespace PensionRoyale.Interactions
             }
 
             quad.enabled = true;
-            transform.localScale = Vector3.one * (_baseScale * Mathf.Lerp(0.35f, 1f, remaining));
 
-            var color = _baseColor;
-            color.a = _baseColor.a * remaining;
+            // L'effacement passe par la taille et non par l'alpha : la transparence URP
+            // demande une configuration de mots-clés fragile, et un rétrécissement se
+            // lit tout aussi bien sur un aplat.
+            transform.localScale = Vector3.one * (_baseScale * Mathf.Lerp(0.15f, 1f, remaining));
+
+            // La tache s'éclaircit vers la couleur du poil à mesure qu'elle part.
+            var color = Color.Lerp(new Color(0.75f, 0.70f, 0.62f), _baseColor, remaining);
 
             quad.GetPropertyBlock(_block);
             _block.SetColor(BaseColorId, color);

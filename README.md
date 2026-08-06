@@ -91,6 +91,15 @@ Notés ici parce qu'ils coûtent chacun une heure quand on retombe dessus.
   de l'historique a supprimé les fichiers du disque, et le projet s'est retrouvé sans
   aucun modèle. Réimporter les deux packages suffit à réparer, mais il faut le savoir
   avant de lancer la commande.
+- **Un Quad Unity montre sa face du côté -Z.** `Quaternion.LookRotation(normale)` pointe
+  son +Z le long de la normale, donc la face visible regarde vers l'intérieur de l'objet
+  et le back-face culling la supprime. Il faut `LookRotation(-normale)`. Symptôme
+  trompeur : le décor a l'air vide alors que les objets sont bien là, à la bonne place et
+  à la bonne taille.
+- **`SkinnedMeshRenderer.BakeMesh` rend des positions dans l'espace du renderer**, pas
+  dans celui de la racine de l'objet, et le maillage est animé. Il faut convertir en
+  monde puis rattacher à l'os le plus proche, sinon les décorations restent figées dans
+  la pose de cuisson.
 - **Un générateur qui réutilise son résultat précédent ment.** `BuildBench` ne
   reconstruisait la coque que si elle manquait : un composant ajouté à `BuildShell`
   n'arrivait jamais sur un prefab déjà généré. Ces outils recréent toujours ce qu'ils
