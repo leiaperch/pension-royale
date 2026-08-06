@@ -47,3 +47,8 @@ crashlytics-build.properties
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Assets Synty achetes : hors depot (licence + quota LFS).
+# Voir README pour les reimporter.
+/Assets/Synty/
+/Assets/Synty.meta
