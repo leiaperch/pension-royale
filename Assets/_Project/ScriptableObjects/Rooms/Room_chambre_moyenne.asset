@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   roomId: chambre_moyenne
   displayName: Chambre moyenne
+  roomKind: 0
   maxSize: 1
   capacity: 1
   calm: 0.6

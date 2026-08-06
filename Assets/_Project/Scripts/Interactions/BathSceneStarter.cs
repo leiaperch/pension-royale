@@ -27,13 +27,21 @@ namespace PensionRoyale.Interactions
                 return;
             }
 
-            if (!breeds.TryGet(breedId, out var breed))
+            // Deux entrées possibles : la pension envoie un chien précis, ou l'on ouvre la
+            // scène directement pour la mettre au point. Les valeurs de l'inspecteur
+            // servent alors de secours, elles ne pilotent plus le jeu.
+            var wantedBreed = BathHandoff.IsPending ? BathHandoff.BreedId : breedId;
+            var wantedName = BathHandoff.IsPending ? BathHandoff.DogName : "Ravioli";
+            var wantedCoat = BathHandoff.IsPending ? BathHandoff.CoatIndex : 0;
+            var start = BathHandoff.IsPending ? BathHandoff.StartCleanliness : startCleanliness;
+
+            if (!breeds.TryGet(wantedBreed, out var breed))
             {
                 breed = breeds.All[0];
             }
 
-            var instance = new DogInstance(breed, "Ravioli", 0, DogStatus.Guest);
-            instance.SetNeed(NeedType.Cleanliness, startCleanliness);
+            var instance = new DogInstance(breed, wantedName, wantedCoat, DogStatus.Guest);
+            instance.SetNeed(NeedType.Cleanliness, start);
 
             dog.Bind(instance, breed);
             bath.CleanlinessChanged += OnCleanlinessChanged;
@@ -41,7 +49,25 @@ namespace PensionRoyale.Interactions
             bath.Begin();
 
             Debug.Log($"[Bain] {instance.DisplayName} ({breed.DisplayName}) entre dans le bain " +
-                      $"à {startCleanliness:P0} de propreté, {bath.Progress.Count} taches.");
+                      $"à {start:P0} de propreté, {bath.Progress.Count} taches.");
+        }
+
+        /// <summary>
+        /// Revient à la pension en emportant ce qui a été frotté. Sortir avant la fin
+        /// n'annule rien : le progrès est acquis, comme le veut le ticket J1-09.
+        /// </summary>
+        public void ReturnToPension()
+        {
+            if (!BathHandoff.IsPending)
+            {
+                return;
+            }
+
+            BathHandoff.Complete(bath != null && bath.Progress != null
+                ? bath.Progress.Cleanliness
+                : BathHandoff.StartCleanliness);
+
+            UnityEngine.SceneManagement.SceneManager.LoadScene(BathHandoff.PensionScene);
         }
 
         private void OnCleanlinessChanged(float value)
@@ -56,6 +82,7 @@ namespace PensionRoyale.Interactions
         private void OnFinished()
         {
             Debug.Log("[Bain] Terminé, le chien est propre.");
+            ReturnToPension();
         }
 
         private void OnDestroy()

@@ -138,7 +138,10 @@ namespace PensionRoyale.Interactions
                 // posé à ras, il disparaît sous le mobilier.
                 if (ProjectToGround(screen, out var world))
                 {
-                    _dragged.position = world + Vector3.up * 0.35f;
+                    var target = world + Vector3.up * 0.35f;
+                    var movement = target - _dragged.position;
+                    _dragged.position = target;
+                    DragOver(screen, movement);
                 }
 
                 return;
@@ -180,6 +183,35 @@ namespace PensionRoyale.Interactions
                 }
 
                 return;
+            }
+        }
+
+        /// <summary>
+        /// Signale que l'outil passe sur quelque chose, pendant le glisser.
+        ///
+        /// Certains gestes se jouent en chemin et pas au lâcher : la brosse se **passe**
+        /// sur le pelage. Attendre le relâchement en ferait un bouton de plus, ce qui est
+        /// exactement ce qu'on cherche à éviter.
+        /// </summary>
+        private void DragOver(Vector2 screen, Vector3 movement)
+        {
+            if (runner == null || movement.sqrMagnitude < 1e-8f)
+            {
+                return;
+            }
+
+            var ray = worldCamera.ScreenPointToRay(screen);
+
+            if (!Physics.Raycast(ray, out var hit, 30f))
+            {
+                return;
+            }
+
+            var dog = hit.collider.GetComponentInParent<DogView>();
+
+            if (dog != null)
+            {
+                runner.DragOverDog(_draggedKind, dog, movement);
             }
         }
 

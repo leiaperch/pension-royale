@@ -49,6 +49,8 @@ namespace PensionRoyale
 
         private readonly Dictionary<string, DogView> _views = new Dictionary<string, DogView>();
         private readonly IGameClock _clock = new SystemGameClock();
+        private readonly Interactions.BrushStrokes _brush = new Interactions.BrushStrokes();
+        private string _brushedDogId;
         private string SavePath => string.IsNullOrEmpty(saveFileName)
             ? SaveSystem.DefaultPath
             : System.IO.Path.Combine(Application.persistentDataPath, saveFileName);
@@ -67,7 +69,9 @@ namespace PensionRoyale
         private void Start()
         {
             Game.EnsureFirstArrival(_clock.UtcNow);
+            Game.EnsureStarterResident(_clock.UtcNow);
             Game.Tick(_clock.UtcNow);
+            ConsumeBathResult();
             SyncViews();
         }
 
@@ -123,7 +127,12 @@ namespace PensionRoyale
             Changed?.Invoke();
         }
 
-        /// <summary>Signale un soin sur le chien sélectionné.</summary>
+        /// <summary>
+        /// Signale un soin sur le chien sélectionné.
+        ///
+        /// Le bain fait exception : il ne se coche pas, il se joue. On part dans sa scène,
+        /// et le soin n'est enregistré qu'au retour, à hauteur de ce qui a été frotté.
+        /// </summary>
         public void Care(StayTaskType type)
         {
             if (Selected == null || !Selected.IsBound)
@@ -131,9 +140,59 @@ namespace PensionRoyale
                 return;
             }
 
+            if (type == StayTaskType.Bath)
+            {
+                SendToBath(Selected);
+                return;
+            }
+
             Game.ReportCare(Selected.Instance.Id, type);
             Save();
             Changed?.Invoke();
+        }
+
+        /// <summary>
+        /// Emmène un chien au bain. La partie est sauvegardée avant de quitter la scène :
+        /// le changement de scène détruit tout, et perdre une partie parce qu'on a lavé
+        /// un chien serait difficile à pardonner.
+        /// </summary>
+        public void SendToBath(DogView view)
+        {
+            if (view == null || !view.IsBound)
+            {
+                return;
+            }
+
+            var dog = view.Instance;
+            Save();
+
+            Interactions.BathHandoff.Request(dog.Id, dog.BreedId, dog.DisplayName,
+                dog.CoatIndex, dog.GetNeed(NeedType.Cleanliness));
+
+            UnityEngine.SceneManagement.SceneManager.LoadScene(Interactions.BathHandoff.BathScene);
+        }
+
+        /// <summary>
+        /// Reprend le résultat d'un bain au retour dans la pension. Sans résultat en
+        /// attente, ce qui est le cas à chaque démarrage normal, il ne se passe rien.
+        /// </summary>
+        private void ConsumeBathResult()
+        {
+            if (!Interactions.BathHandoff.Consume(out var dogId, out var cleanliness))
+            {
+                return;
+            }
+
+            var dog = Game.FindDog(dogId);
+
+            if (dog == null)
+            {
+                return;
+            }
+
+            dog.SetNeed(NeedType.Cleanliness, cleanliness);
+            Game.ReportCare(dogId, StayTaskType.Bath);
+            Save();
         }
 
         public bool EndStay(string dogId)
@@ -234,7 +293,46 @@ namespace PensionRoyale
             return true;
         }
 
-        /// <summary>Un objet lâché sur un chien : la brosse, la balle.</summary>
+        /// <summary>
+        /// La brosse passe sur le pelage. Ce n'est pas le contact qui brosse mais le
+        /// **trajet** : poser la brosse et attendre ne donne rien, taper non plus.
+        /// </summary>
+        public void DragOverDog(Interactions.ToolKind tool, DogView view, Vector3 movement)
+        {
+            if (tool != Interactions.ToolKind.Brosse || view == null || !view.IsBound)
+            {
+                return;
+            }
+
+            if (_brushedDogId != view.Instance.Id)
+            {
+                _brushedDogId = view.Instance.Id;
+                _brush.Reset();
+            }
+
+            // Les allers-retours se comptent le long du chien, pas d'un axe du monde :
+            // sinon brosser un chien tourné vers la caméra ne compterait jamais.
+            if (_brush.Stroke(movement, view.transform.right) <= 0f)
+            {
+                return;
+            }
+
+            Select(view);
+
+            if (!_brush.IsDone)
+            {
+                return;
+            }
+
+            view.PlayReaction();
+            Game.ReportCare(view.Instance.Id, StayTaskType.Groom);
+            _brush.Reset();
+            _brushedDogId = null;
+            Save();
+            Changed?.Invoke();
+        }
+
+        /// <summary>Un objet lâché sur un chien : la balle.</summary>
         public bool DropOnDog(Interactions.ToolKind tool, DogView view)
         {
             if (view == null || !view.IsBound)
@@ -245,9 +343,10 @@ namespace PensionRoyale
             switch (tool)
             {
                 case Interactions.ToolKind.Brosse:
-                    view.PlayReaction();
-                    Select(view);
-                    Care(StayTaskType.Groom);
+                    // Le brossage se joue pendant le glisser. Lâcher la brosse sur un
+                    // chien sans l'avoir promenée ne doit rien accorder.
+                    _brush.Reset();
+                    _brushedDogId = null;
                     return true;
 
                 case Interactions.ToolKind.Balle:

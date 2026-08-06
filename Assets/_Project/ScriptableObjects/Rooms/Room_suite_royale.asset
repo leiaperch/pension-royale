@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   roomId: suite_royale
   displayName: Suite royale
+  roomKind: 0
   maxSize: 2
   capacity: 2
   calm: 0.95

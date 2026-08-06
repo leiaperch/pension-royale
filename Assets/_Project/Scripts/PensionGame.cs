@@ -83,6 +83,67 @@ namespace PensionRoyale
             Queue.LastRefillUtc = nowUtc.AddMinutes(-Queue.RefillMinutes * 2f);
         }
 
+        /// <summary>
+        /// Prépare une partie neuve : la joueuse a déjà son propre chien, résident, installé
+        /// au chenil (GDD §2 : « ma pension est belle, mes chiens sont heureux »). Ce n'est
+        /// pas un pensionnaire qu'elle a fait venir, c'est le sien depuis le début.
+        ///
+        /// Idempotent comme <see cref="EnsureFirstArrival"/> : dès qu'un résident existe,
+        /// la méthode ne touche plus à rien, même si la joueuse a depuis fait adopter,
+        /// déplacé ou perdu ce chien précis. Elle ne recrée que le tout premier résident,
+        /// jamais un remplaçant.
+        /// </summary>
+        public void EnsureStarterResident(DateTime utcNow)
+        {
+            for (var i = 0; i < Save.Dogs.Count; i++)
+            {
+                if (Save.Dogs[i].Status == DogStatus.Resident)
+                {
+                    return;
+                }
+            }
+
+            if (_breeds == null)
+            {
+                return;
+            }
+
+            // Disponible au prestige 0, comme toute race qui peut se présenter dès le
+            // lancement : le chien de la joueuse n'est pas une exception au catalogue.
+            var available = _breeds.GetAvailableAt(0);
+
+            foreach (var breed in available)
+            {
+                var kennel = Rooms.FindFreeRoomFor(breed.Size, DogStatus.Resident);
+
+                if (kennel == null)
+                {
+                    continue;
+                }
+
+                // Le nom vient du même vivier de noms de nourriture que tous les autres
+                // chiens (CandidateFactory) : rien ne le distingue à l'affichage, seul son
+                // statut de résident change. Index 0 = Ravioli, le nom que Lou a donné à
+                // son premier chien.
+                var dog = new DogInstance(breed, CandidateFactory.GetName(0), 0, DogStatus.Resident);
+                dog.LastEvaluatedUtc = utcNow;
+
+                // C'est déjà son chien, pas un inconnu qui vient d'arriver : affinité
+                // haute et besoins pleins dès la première seconde, jamais les 0.7 par
+                // défaut d'un candidat qu'on découvre.
+                dog.AddAffinity(0.8f);
+
+                foreach (NeedType need in Enum.GetValues(typeof(NeedType)))
+                {
+                    dog.SetNeed(need, 1f);
+                }
+
+                Save.Dogs.Add(dog);
+                Rooms.Place(kennel.RoomId, dog.Id, breed.Size, DogStatus.Resident);
+                return;
+            }
+        }
+
         public void Tick(DateTime nowUtc)
         {
             var prestige = Prestige;

@@ -72,10 +72,18 @@ namespace PensionRoyale.EditorTools
             const float panel = 2.5f;
             const int panelsPerRoom = 2;          // chambres de 5 m
             const float roomSize = panel * panelsPerRoom;
-            var roomCount = rooms.Count;
+
+            // Le chenil ne tient pas dans la même rangée : six boîtes côte à côte plus
+            // l'accueil et la salle de bain font quarante mètres de large, et à cette
+            // distance un chien mesure vingt pixels. Il passe donc **derrière**, en enclos
+            // grillagés, ce qui le distingue aussi des chambres payantes.
+            var pensionRooms = rooms.FindAll(r => r.Kind == RoomKind.Pension);
+            var kennelRooms = rooms.FindAll(r => r.Kind == RoomKind.Chenil);
+            var roomCount = pensionRooms.Count;
 
             var totalWidth = roomCount * roomSize;
             var left = -totalWidth * 0.5f;
+            var kennelZ = roomSize;               // le chenil commence au mur du fond
 
             var building = new GameObject("Bâtiment").transform;
 
@@ -99,6 +107,11 @@ namespace PensionRoyale.EditorTools
             // Couloir de trois mètres, pas cinq. À cinq, c'est la plus grande surface de
             // l'écran et rien ne s'y passe : le vide venait d'abord de là.
             const float corridorDepth = 3f;
+            const float kennelDepth = 5f;
+
+            // Le parquet s'arrête au mur du fond : le chenil est dehors, sur l'herbe.
+            // Prolonger le sol jusque-là faisait flotter les deux enclos au milieu d'une
+            // grande étendue beige vide, et un chenil sur parquet n'a aucun sens.
             floor.transform.localScale = new Vector3((totalWidth + roomSize * 2f) / 10f,
                 1f, (roomSize + corridorDepth) / 10f);
             floor.transform.position = new Vector3(0f, 0f, (roomSize - corridorDepth) * 0.5f);
@@ -131,17 +144,17 @@ namespace PensionRoyale.EditorTools
             {
                 var centre = new Vector3(left + roomSize * (i + 0.5f), 0f, roomSize * 0.5f);
 
-                var room = new GameObject($"Chambre {rooms[i].DisplayName}");
+                var room = new GameObject($"Chambre {pensionRooms[i].DisplayName}");
                 room.transform.SetParent(building, false);
 
                 // Chaque chambre est meublée différemment : quatre pièces identiques
                 // se voient tout de suite et donnent l'impression d'un décor bâclé.
                 Place("SM_Prop_Bed_01", centre + new Vector3(1.3f, 0f, 1.5f), 200f + i * 12f, room.transform);
                 MakeBowl("SM_Prop_Bowl_Blue_01", "SM_Prop_Bowl_Food_01", FixtureKind.Gamelle,
-                    rooms[i].RoomId, centre + new Vector3(-1.5f, 0f, -0.6f), room.transform);
+                    pensionRooms[i].RoomId, centre + new Vector3(-1.5f, 0f, -0.6f), room.transform);
 
                 MakeBowl("SM_Prop_Bowl_Green_01", "SM_Prop_Bowl_Water_01", FixtureKind.Ecuelle,
-                    rooms[i].RoomId, centre + new Vector3(-0.8f, 0f, -1f), room.transform);
+                    pensionRooms[i].RoomId, centre + new Vector3(-0.8f, 0f, -1f), room.transform);
                 Place("SM_Prop_Basket_01", centre + new Vector3(0.2f, 0f, 2.05f), 30f, room.transform);
                 Place("SM_Prop_BathroomRug_01", centre + new Vector3(0.4f, 0.01f, 0.1f), i * 25f, room.transform);
 
@@ -179,6 +192,62 @@ namespace PensionRoyale.EditorTools
                 anchor.position = centre + new Vector3(0.1f, 0f, -0.4f);
                 anchor.rotation = Quaternion.Euler(0f, 180f, 0f);
                 anchors.Add(anchor);
+            }
+
+            // --- Le chenil, derrière le mur du fond. ---
+            // Pas de murs mais du grillage : les résidents sont chez eux, pas en pension,
+            // et un enclos ouvert se lit immédiatement comme autre chose qu'une chambre.
+            var kennel = new GameObject("Chenil").transform;
+            kennel.SetParent(building, false);
+
+            var kennelWidth = kennelRooms.Count * roomSize;
+            var kennelLeft = -kennelWidth * 0.5f;
+
+            for (var i = 0; i < kennelRooms.Count; i++)
+            {
+                var centre = new Vector3(kennelLeft + roomSize * (i + 0.5f), 0f, kennelZ + kennelDepth * 0.5f);
+
+                var run = new GameObject($"Enclos {kennelRooms[i].DisplayName}");
+                run.transform.SetParent(kennel, false);
+
+                // Grillage sur les côtés et au fond, ouvert vers la maison.
+                for (var z = kennelZ + 0.5f; z < kennelZ + kennelDepth; z += 2f)
+                {
+                    Place("SM_Env_Fence_White_Straight_01",
+                        new Vector3(centre.x - roomSize * 0.5f, 0f, z), 90f, run.transform);
+                    Place("SM_Env_Fence_White_Straight_01",
+                        new Vector3(centre.x + roomSize * 0.5f, 0f, z), 90f, run.transform);
+                }
+
+                for (var x = centre.x - roomSize * 0.5f; x <= centre.x + roomSize * 0.5f; x += 2f)
+                {
+                    Place("SM_Env_Fence_White_Straight_01",
+                        new Vector3(x, 0f, kennelZ + kennelDepth), 0f, run.transform);
+                }
+
+                Place("SM_Prop_House_01", centre + new Vector3(-1.4f, 0f, 1.5f), 160f, run.transform);
+                Place("SM_Prop_Bed_01", centre + new Vector3(1.4f, 0f, 1.3f), 190f, run.transform);
+
+                MakeBowl("SM_Prop_Bowl_Red_01", "SM_Prop_Bowl_Food_01", FixtureKind.Gamelle,
+                    kennelRooms[i].RoomId, centre + new Vector3(-1.4f, 0f, -1.2f), run.transform);
+
+                MakeBowl("SM_Prop_Bowl_Metal_01", "SM_Prop_Bowl_Water_01", FixtureKind.Ecuelle,
+                    kennelRooms[i].RoomId, centre + new Vector3(-0.7f, 0f, -1.6f), run.transform);
+
+                Place("SM_Prop_Basket_01", centre + new Vector3(1.6f, 0f, -1.4f), 20f, run.transform);
+                Place(i % 2 == 0 ? "SM_Prop_Ball_03" : "SM_Prop_Toy_Chicken_01",
+                    centre + new Vector3(0.4f, 0f, -0.6f), i * 60f, run.transform);
+                Place("SM_Env_Grass_Patch_02", centre + new Vector3(-2f, 0f, 0.4f), 0f, run.transform);
+                Place("SM_Env_Grass_Patch_04", centre + new Vector3(2f, 0f, 0.9f), 40f, run.transform);
+
+                // L'ancre est au fond de l'enclos : le mur du fond de la pension masque
+                // une bande d'un mètre et demi juste devant, et un chien posé là serait
+                // coupé en deux à l'écran.
+                var kennelAnchor = new GameObject("Ancrage").transform;
+                kennelAnchor.SetParent(run.transform, false);
+                kennelAnchor.position = centre + new Vector3(0.2f, 0f, 0.9f);
+                kennelAnchor.rotation = Quaternion.Euler(0f, 180f, 0f);
+                anchors.Add(kennelAnchor);
             }
 
             // Le couloir devant les chambres, là où circule la joueuse.
@@ -430,7 +499,7 @@ namespace PensionRoyale.EditorTools
 
             for (var x = -19f; x <= 19f; x += 2f)
             {
-                Place(hedges[index++ % hedges.Length], new Vector3(x, 0f, 7.5f), 0f, backdrop);
+                Place(hedges[index++ % hedges.Length], new Vector3(x, 0f, 12.5f), 0f, backdrop);
             }
 
             var backTrees = new[] { "SM_Env_Tree_Tall_01", "SM_Env_Tree_Pine_01",
@@ -439,7 +508,7 @@ namespace PensionRoyale.EditorTools
             for (var i = 0; i < backTrees.Length; i++)
             {
                 var x = -13f + i * 8.6f;
-                Place(backTrees[i], new Vector3(x, 0f, 10f + (i % 2) * 1.4f), i * 55f, backdrop);
+                Place(backTrees[i], new Vector3(x, 0f, 15f + (i % 2) * 1.4f), i * 55f, backdrop);
             }
 
             // Les côtés, sinon le bâtiment se termine dans le vide à gauche et à droite.
@@ -464,6 +533,16 @@ namespace PensionRoyale.EditorTools
             camera.transform.LookAt(new Vector3(0f, 0f, -5f));
             cameraObject.AddComponent<AudioListener>();
             var rig = cameraObject.AddComponent<CameraRig>();
+
+            // Le site fait vingt-trois mètres de profondeur : aucun cadrage fixe ne peut
+            // montrer le jardin et le chenil avec la même lisibilité, le fond se comprime
+            // toujours. On garde donc la maison et le jardin au repos, et le chenil se
+            // découvre en faisant glisser la vue. Les bornes doivent englober la position
+            // de repos, sinon le premier glissement fait sauter la caméra.
+            var rigSo = new SerializedObject(rig);
+            rigSo.FindProperty("boundsX").vector2Value = new Vector2(-9f, 9f);
+            rigSo.FindProperty("boundsZ").vector2Value = new Vector2(-18f, -3f);
+            rigSo.ApplyModifiedPropertiesWithoutUndo();
 
             var poolObject = new GameObject("Pool de chiens");
             var pool = poolObject.AddComponent<DogPool>();
@@ -504,7 +583,13 @@ namespace PensionRoyale.EditorTools
             so.FindProperty("cameraRig").objectReferenceValue = rig;
             so.FindProperty("saveFileName").stringValue = "pension_dev.json";
 
-            WriteArray(so.FindProperty("roomDefinitions"), rooms.ToArray());
+            // L'ordre doit être exactement celui des ancres : le runner apparie les deux
+            // tableaux par indice, et un décalage enverrait les chiens dans la mauvaise
+            // pièce sans la moindre erreur.
+            var orderedRooms = new List<RoomDefinition>(pensionRooms);
+            orderedRooms.AddRange(kennelRooms);
+
+            WriteArray(so.FindProperty("roomDefinitions"), orderedRooms.ToArray());
             WriteArray(so.FindProperty("decorItems"), decor.ToArray());
             WriteArray(so.FindProperty("roomAnchors"), anchors.ToArray());
             so.ApplyModifiedPropertiesWithoutUndo();

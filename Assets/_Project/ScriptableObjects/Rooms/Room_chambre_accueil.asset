@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   roomId: chambre_accueil
   displayName: Chambre d'accueil
+  roomKind: 0
   maxSize: 2
   capacity: 1
   calm: 0.6

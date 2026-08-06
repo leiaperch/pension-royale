@@ -11,5 +11,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_Project/Scenes/Pension.unity
     guid: 7a058da663b4c4b41b54445cf3afe848
+  - enabled: 1
+    path: Assets/_Project/Scenes/Bain.unity
+    guid: 6653efc7b0b9df045b541c826a84a2fb
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

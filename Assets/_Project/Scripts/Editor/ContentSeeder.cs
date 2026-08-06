@@ -51,8 +51,14 @@ namespace PensionRoyale.EditorTools
             new RoomSeed { id = "suite_royale",    name = "Suite royale",     maxSize = DogSize.Large,  capacity = 2, slots = 8, calm = 0.95f, price = 900, prestige = 5 },
 
             // Le chenil se débloque par prestige, jamais par un prix récurrent (GDD §2.1) :
-            // le prix reste à 0, seul le palier de prestige gate le déblocage.
-            new RoomSeed { id = "chenil_01", name = "Chenil",          maxSize = DogSize.Large, capacity = 2, slots = 4, calm = 0.8f,  price = 0, prestige = 6,  kind = RoomKind.Chenil },
+            // le prix reste à 0, seul le palier de prestige gate le déblocage. chenil_01
+            // est à prestige 0 : la joueuse commence toujours avec un résident à elle
+            // (son propre chien, PensionGame.EnsureStarterResident), et sans une première
+            // place de chenil dès le lancement, ce chien n'aurait nulle part où vivre.
+            // Capacité inchangée à 2 : le résident de départ en occupe une, l'autre reste
+            // libre pour la première adoption d'un pensionnaire attaché (GDD §2), sans
+            // attendre chenil_02.
+            new RoomSeed { id = "chenil_01", name = "Chenil",          maxSize = DogSize.Large, capacity = 2, slots = 4, calm = 0.8f,  price = 0, prestige = 0,  kind = RoomKind.Chenil },
             new RoomSeed { id = "chenil_02", name = "Chenil agrandi",  maxSize = DogSize.Large, capacity = 3, slots = 6, calm = 0.85f, price = 0, prestige = 10, kind = RoomKind.Chenil }
         };
 

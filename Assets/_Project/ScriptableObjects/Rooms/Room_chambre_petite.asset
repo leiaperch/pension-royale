@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   roomId: chambre_petite
   displayName: Petite chambre
+  roomKind: 0
   maxSize: 0
   capacity: 1
   calm: 0.75
