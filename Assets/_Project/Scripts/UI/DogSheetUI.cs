@@ -32,6 +32,7 @@ namespace PensionRoyale.UI
         private Text _name;
         private Text _breed;
         private Text _story;
+        private Text _temperament;
         private RectTransform _taskList;
         private readonly List<GameObject> _taskRows = new List<GameObject>();
 
@@ -97,6 +98,17 @@ namespace PensionRoyale.UI
 
             _name.text = dog.DisplayName;
             _breed.text = view.Breed != null ? view.Breed.DisplayName : dog.BreedId;
+
+            if (view.Breed != null)
+            {
+                var t = view.Breed.Temperament;
+                _temperament.text = $"{t.DescribeEnergy}  ·  {t.DescribeSociability}" +
+                                    $"\n{t.DescribeDominance}";
+            }
+            else
+            {
+                _temperament.text = string.Empty;
+            }
 
             var background = runner.Game.GetBackground(dog.Id);
             _story.text = background != null && !string.IsNullOrEmpty(background.Text)
@@ -187,6 +199,13 @@ namespace PensionRoyale.UI
 
             _breed = MakeText(_panel, "—", 22, muted);
             _breed.GetComponent<RectTransform>().sizeDelta = new Vector2(560f, 30f);
+
+            MakeRule(_panel);
+
+            // Le tempérament en mots : « Pile électrique » se lit d'un coup d'œil,
+            // « énergie 0,92 » demande une conversion mentale.
+            _temperament = MakeText(_panel, "", 21, teal);
+            _temperament.GetComponent<RectTransform>().sizeDelta = new Vector2(560f, 84f);
 
             MakeRule(_panel);
 

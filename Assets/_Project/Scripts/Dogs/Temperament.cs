@@ -28,6 +28,26 @@ namespace PensionRoyale.Dogs
         }
 
         /// <summary>
+        /// Le tempérament en mots plutôt qu'en chiffres. « Pile électrique » se lit
+        /// d'un coup d'œil, « énergie 0,92 » demande une conversion mentale que
+        /// personne n'a envie de faire sur un téléphone.
+        /// </summary>
+        public string DescribeEnergy =>
+            energy >= 0.8f ? "Pile électrique" :
+            energy >= 0.55f ? "Vif" :
+            energy >= 0.3f ? "Posé" : "Pantouflard";
+
+        public string DescribeSociability =>
+            sociability >= 0.8f ? "Adore les autres chiens" :
+            sociability >= 0.55f ? "Sociable" :
+            sociability >= 0.3f ? "Réservé" : "Préfère être seul";
+
+        public string DescribeDominance =>
+            dominance >= 0.8f ? "Veut mener" :
+            dominance >= 0.55f ? "Sûr de lui" :
+            dominance >= 0.3f ? "Accommodant" : "Se laisse faire";
+
+        /// <summary>
         /// Moyenne de deux tempéraments, utilisée pour l'héritage d'une portée (GDD §4.6).
         /// La variation aléatoire est ajoutée par l'appelant, pas ici, pour que cette
         /// fonction reste testable.

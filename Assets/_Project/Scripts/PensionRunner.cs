@@ -169,6 +169,21 @@ namespace PensionRoyale
             }
 
             Selected = view;
+
+            // Sélectionner un chien, c'est vouloir s'en occuper : la caméra plonge sur
+            // sa chambre. Désélectionner ramène à la vue d'ensemble.
+            if (cameraRig != null)
+            {
+                if (view != null && view.IsBound)
+                {
+                    cameraRig.FocusOn(view.transform.position);
+                }
+                else
+                {
+                    cameraRig.ClearFocus();
+                }
+            }
+
             SelectionChanged?.Invoke(view);
         }
 

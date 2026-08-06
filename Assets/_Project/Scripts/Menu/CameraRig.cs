@@ -36,15 +36,70 @@ namespace PensionRoyale.Menu
         /// <summary>Levé sur un vrai tap, avec ce qui a été touché (null si le vide).</summary>
         public event Action<Collider> Tapped;
 
+        [Header("Mise au point sur une chambre")]
+        [SerializeField, Tooltip("Hauteur de la caméra quand elle plonge sur une chambre.")]
+        private float focusHeight = 4.2f;
+
+        [SerializeField, Tooltip("Recul par rapport au chien, pour le voir de trois quarts.")]
+        private float focusDistance = 3.6f;
+
+        [SerializeField] private float focusSpeed = 4.5f;
+
         private Camera _camera;
         private Vector2 _pressPosition;
         private Vector2 _lastPosition;
         private bool _dragging;
         private bool _movedTooFar;
 
+        private bool _focused;
+        private Vector3 _focusPosition;
+        private Quaternion _focusRotation;
+        private Vector3 _restPosition;
+        private Quaternion _restRotation;
+
+        /// <summary>Vrai tant que la caméra est posée sur une chambre.</summary>
+        public bool IsFocused => _focused;
+
         private void Awake()
         {
             _camera = GetComponent<Camera>();
+            _restPosition = transform.position;
+            _restRotation = transform.rotation;
+        }
+
+        /// <summary>
+        /// Plonge sur un point précis, typiquement le chien qu'on vient de sélectionner.
+        /// La vue d'ensemble est mémorisée pour qu'on y revienne exactement.
+        /// </summary>
+        public void FocusOn(Vector3 target)
+        {
+            if (!_focused)
+            {
+                _restPosition = transform.position;
+                _restRotation = transform.rotation;
+            }
+
+            _focused = true;
+            _focusPosition = target + new Vector3(0f, focusHeight, -focusDistance);
+            _focusRotation = Quaternion.LookRotation(
+                (target + Vector3.up * 0.5f) - _focusPosition, Vector3.up);
+        }
+
+        /// <summary>Revient à la vue d'ensemble mémorisée.</summary>
+        public void ClearFocus()
+        {
+            _focused = false;
+        }
+
+        private void LateUpdate()
+        {
+            var targetPosition = _focused ? _focusPosition : _restPosition;
+            var targetRotation = _focused ? _focusRotation : _restRotation;
+
+            // Amorti indépendant du framerate : le même mouvement à 30 et à 60 images.
+            var t = 1f - Mathf.Exp(-focusSpeed * Time.deltaTime);
+            transform.position = Vector3.Lerp(transform.position, targetPosition, t);
+            transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, t);
         }
 
         private void Update()
@@ -91,6 +146,12 @@ namespace PensionRoyale.Menu
                     _movedTooFar = true;
                 }
 
+                // Glisser pendant qu'on est sur une chambre, c'est vouloir en sortir.
+                if (_focused)
+                {
+                    ClearFocus();
+                }
+
                 Pan(delta);
                 return;
             }
@@ -114,12 +175,12 @@ namespace PensionRoyale.Menu
             var forward = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
             var right = Vector3.ProjectOnPlane(transform.right, Vector3.up).normalized;
 
-            var move = (-right * delta.x - forward * delta.y) * (panSpeed * transform.position.y);
-            var target = transform.position + move;
+            var move = (-right * delta.x - forward * delta.y) * (panSpeed * _restPosition.y);
+            var target = _restPosition + move;
 
             target.x = Mathf.Clamp(target.x, boundsX.x, boundsX.y);
             target.z = Mathf.Clamp(target.z, boundsZ.x, boundsZ.y);
-            transform.position = target;
+            _restPosition = target;
         }
 
         private void HandlePinch(Touchscreen touches)
@@ -140,10 +201,11 @@ namespace PensionRoyale.Menu
         /// <summary>Zoom, positif pour s'éloigner. Aussi appelé par la molette en éditeur.</summary>
         public void Zoom(float amount)
         {
-            var position = transform.position;
-            position += transform.forward * -amount;
+            ClearFocus();
+
+            var position = _restPosition + _restRotation * Vector3.forward * -amount;
             position.y = Mathf.Clamp(position.y, minHeight, maxHeight);
-            transform.position = position;
+            _restPosition = position;
         }
 
         private Collider Pick(Vector2 screenPosition)
