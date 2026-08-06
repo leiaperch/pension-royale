@@ -542,6 +542,18 @@ chiot.
 
 ### J3-07 — Missions d'élevage · M
 Commandes de clients ciblant une race et une robe, suivi de progression, récompense.
+Conception détaillée en GDD §4.6bis.
+
+**Critères d'acceptation**
+- La commande est **générée à partir des résidents du joueur**, jamais d'un catalogue
+  fixe : atteignable en une à trois portées depuis ce qu'il possède. Test : avec un
+  chenil ne contenant que des shibas, aucune mission ne réclame un husky pur.
+- Trois niveaux de difficulté qui enseignent la génétique dans l'ordre : même race, puis
+  robe ciblée, puis croisement. Récompense indexée sur le nombre de portées plausibles.
+- **Aucune expiration.** Trois missions au tableau, écartables à la main.
+- Livrer un chiot **ne referme jamais sa case du Dex**, et refuser reste possible avec le
+  bon chien en main.
+- Livrer libère une place de chenil : c'est la soupape quand il est plein.
 
 ### J3-08 — Dex des races · M
 Grille des races, silhouette grisée tant que non obtenue, fiche détaillée, compteur de

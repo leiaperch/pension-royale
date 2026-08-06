@@ -274,9 +274,61 @@ Modèle génétique volontairement simple et lisible :
 Un chiot passe par trois stades (chiot, jeune, adulte) avec un modèle 3D mis à l'échelle
 et des proportions différentes. Le stade chiot a ses propres besoins, plus fréquents.
 
-**Missions d'élevage** (demande explicite de Lou) : commandes de clients, « je cherche un
-berger australien merle », avec récompense en pièces et en prestige. C'est ce qui donne
-un but à la génétique au lieu d'en faire un bac à sable vide.
+**Missions d'élevage** (demande explicite de Lou) : des clients passent commande, « je
+cherche un husky à robe claire ». C'est ce qui donne un but à la génétique au lieu d'en
+faire un bac à sable vide. Détail en §4.6bis.
+
+### 4.6bis Comment marchent les missions d'élevage
+
+Précisé le 2026-08-06. Quatre décisions, dont une qui porte tout le reste.
+
+#### La commande est tirée de **ton** chenil, pas d'un catalogue
+
+C'est la décision structurante. Le jeu regarde tes résidents et demande quelque chose
+d'**atteignable en une à trois portées à partir d'eux**, parfois d'un cran au-delà de ce
+que tu as déjà.
+
+Sans cette règle, on obtient des quêtes impossibles : on te réclame une race que tu ne
+possèdes pas, et il n'y a rien à faire qu'attendre. Avec elle, la mission devient un
+guide : elle te montre le prochain croisement intéressant à tenter.
+
+Trois niveaux, qui apprennent la génétique dans l'ordre :
+
+| Niveau | Exemple | Ce que ça enseigne |
+|---|---|---|
+| Simple | « un shiba, peu importe la robe » | accoupler deux chiens de même race |
+| Moyen | « un husky à robe claire » | dominant et récessif sur la robe |
+| Difficile | « un croisement husky × berger » | la table des croisements |
+
+La récompense suit le nombre de portées plausibles, pas le hasard du tirage.
+
+#### Pas de compte à rebours
+
+Une portée demande des heures réelles. Un chronomètre par-dessus produirait exactement
+l'angoisse que §2.1 interdit. **Les missions n'expirent pas.** Elles restent au tableau,
+trois à la fois, et on peut en écarter une pour faire de la place.
+
+#### Livrer un chiot ne se paie jamais d'un regret
+
+Deux garde-fous :
+
+- **La fiche du Dex est acquise pour toujours.** Livrer le seul dalmatien qu'on ait
+  jamais eu ne referme pas sa case. On ne perd jamais de progression.
+- **Refuser est toujours possible**, y compris avec le bon chien sous la main. Une mission
+  est une proposition, pas une dette.
+
+#### Livrer, c'est faire de la place
+
+Le chenil a une capacité (§2.1). Une fois plein, il faut bien que des chiens partent, et
+c'est là que le système devient élégant : **on ne se débarrasse pas d'un chien, on le
+confie à une famille qui voulait exactement celui-là.**
+
+La mission est donc la soupape du chenil. Elle transforme le geste le plus désagréable
+d'un jeu d'élevage, se séparer d'une bête, en le plus gratifiant. C'est aussi ce qui donne
+une raison de faire des portées plutôt que de garder trois chiens et s'arrêter.
+
+Optionnel si le temps le permet : le client repasse quelques jours plus tard donner des
+nouvelles. Rien de mécanique, juste une phrase.
 
 ### 4.7 Dex des races
 
