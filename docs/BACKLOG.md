@@ -207,6 +207,11 @@ pas. Les proportions viennent de l'échelle par gabarit et les robes de matéria
 - Un chien reçoit 2 ou 3 traits compatibles au moment de son arrivée, et son background
   est composé à partir de leurs fragments.
 - Au moins 12 traits écrits.
+- **Un trait « convalescent » allume la collerette de vétérinaire** sur le chien, via
+  `DogView.SetAttachment` qui existe déjà. Bloque le bain, ralentit le toilettage, et
+  s'éteint quand le besoin de propreté repasse au-dessus de 80 %. Voir GDD §4.5bis :
+  c'est le seul morceau du vestiaire qui entre au jalon 1, parce qu'il ne demande ni
+  boutique ni interface.
 - Test : deux chiens de la même race tirés successivement ont des besoins mesurablement
   différents.
 
@@ -376,6 +381,21 @@ des races plus rares et plus exigeantes.
 ### J2-08 — Passer à 12 races · M
 8 races supplémentaires, chacune avec au moins un besoin ou un tempérament distinctif.
 Une race qui n'est qu'une texture différente est refusée.
+
+### J2-09b — Le vestiaire · M
+Voir GDD §4.5bis. Habillage des chiens à partir des accessoires déjà présents dans la
+coque, donc sans nouvel asset.
+**Critères d'acceptation**
+- `AccessoryDefinition` en ScriptableObject : famille, mode de résolution (par race ou
+  par gabarit), prix, rareté. Ajouter un accessoire ne demande aucune ligne de C#.
+- Les accessoires appartiennent **à la pension**, sont prêtés pour un séjour et
+  reviennent au stock au départ du chien.
+- Résolution correcte du maillage : un gilet suit la race, une pièce de tête suit le
+  gabarit. Testé sur les 3 gabarits.
+- Purement cosmétique, sauf la muselière (calme un dominant en zone de jeu, coûte de la
+  satisfaction).
+- Six familles au catalogue : collier, manteau HighVis, manteau Rescue, tenue Police,
+  lunettes, muselière. Ne pas exposer le militaire et le post-apo du pack.
 
 ### J2-09 — Adjacence des chambres · S
 Le calme d'une chambre dépend de ses voisines. Un chien anxieux à côté de la zone de jeu

@@ -167,6 +167,62 @@ ou de concours.
 
 Éditeur libre : placement, rotation, murs et sols. Pas de grille rigide visible.
 
+### 4.5bis Le vestiaire
+
+Le pack livre des accessoires attachables déjà montés sur le squelette commun, donc
+habiller un chien ne coûte ni asset ni instanciation : c'est le même mécanisme que le
+changement de race, on allume un maillage.
+
+**Ce qui existe vraiment** (inventaire du 2026-08-06) :
+
+| Famille | Déclinaison | Utilisable en pension |
+|---|---|---|
+| Collier | 10 races | oui |
+| Gilet HighVis, Rescue | par race **et** par gabarit | oui, en manteaux |
+| Gilet Police | idem | oui, en déguisement |
+| Gilet Military, War, Saddle | idem | non, mauvais univers |
+| Collerette de vétérinaire | 3 gabarits | oui, et c'est le meilleur |
+| Lunettes, muselière | 3 gabarits | oui |
+| Masque à gaz, casques, armures | 3 gabarits | non |
+
+Soit environ **six familles réellement exploitables**, pas un vestiaire infini. La
+majorité du reste est du militaire et du post-apo que Synty réutilise entre ses packs.
+Autant le dire tout de suite plutôt que promettre une garde-robe qui n'existe pas.
+
+**Deux schémas de résolution**, qui tombent bien sur des données qu'on a déjà : les
+pièces de corps se déclinent par race (`meshObjectName`), les pièces de tête par gabarit
+(`DogSize`).
+
+#### À qui appartient un accessoire
+
+**À la pension, pas au chien.** Un pensionnaire repart au bout de trois jours ; s'il
+emportait son collier, on perdrait l'objet acheté. Le vestiaire est donc un stock de la
+pension, prêté le temps d'un séjour et récupéré au départ.
+
+Ça a un effet de jeu bienvenu : le vestiaire est limité, et décider quel chien porte quoi
+devient un petit arbitrage de plus, dans la même famille que le placement en chambre.
+
+#### Cosmétique, sauf deux exceptions
+
+Tout est cosmétique par défaut. Donner un bonus chiffré à chaque accessoire
+transformerait un plaisir d'habillage en tableur à optimiser, ce qui n'est pas le jeu
+qu'on fait.
+
+Deux exceptions, parce qu'elles racontent quelque chose plutôt que d'ajouter un chiffre :
+
+- **La collerette** arrive avec le chien, pas depuis le vestiaire. Un pensionnaire en
+  convalescence la porte, elle bloque le bain et ralentit le toilettage, et elle disparaît
+  quand il va mieux. C'est un état, pas un vêtement.
+- **La muselière** calme un chien dominant dans la zone de jeu, au prix d'une baisse de
+  satisfaction. Un vrai arbitrage : la paix contre le bien-être.
+
+#### Périmètre
+
+Pas au jalon 1, et c'est délibéré : §9 dit qu'aucune feature de jalon 3 ne passe avant
+que le jalon 1 soit jouable. Une seule chose entre tout de suite parce qu'elle coûte une
+ligne et se voit immédiatement : **la collerette pilotée par un trait de background**,
+sans vestiaire ni boutique ni interface. Le vestiaire complet arrive au jalon 2.
+
 ### 4.6 Élevage et génétique
 
 Deux résidents adultes, sexes opposés, affinité suffisante, dans le chenil.
