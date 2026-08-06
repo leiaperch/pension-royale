@@ -1,0 +1,257 @@
+using System.IO;
+using PensionRoyale.Dogs;
+using PensionRoyale.Interactions;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace PensionRoyale.EditorTools
+{
+    /// <summary>
+    /// Construit la scène du bain (ticket J1-09) et les assets qu'elle demande.
+    /// Rejouable : tout est recréé, jamais réutilisé tel quel.
+    /// </summary>
+    public static class BathSceneBuilder
+    {
+        private const string ScenePath = "Assets/_Project/Scenes/Bain.unity";
+        private const string SpotPrefabPath = "Assets/_Project/Prefabs/DirtSpot.prefab";
+        private const string SpotMaterialPath = "Assets/_Project/Settings/M_Dirt.mat";
+        private const string ShakeControllerPath = "Assets/_Project/Settings/Dog_Shake.controller";
+        private const string DogPrefabPath = "Assets/_Project/Prefabs/Dog.prefab";
+        private const string DatabasePath = "Assets/_Project/ScriptableObjects/BreedDatabase.asset";
+
+        [MenuItem("Pension Royale/Construire la scène du bain")]
+        public static void Run()
+        {
+            var spotPrefab = BuildDirtSpotPrefab();
+            var shakeController = BuildShakeController();
+
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            // Chargements après NewScene, sinon les références sont invalidées en silence.
+            var dogPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(DogPrefabPath);
+            var database = AssetDatabase.LoadAssetAtPath<BreedDatabase>(DatabasePath);
+            spotPrefab = AssetDatabase.LoadAssetAtPath<DirtSpot>(SpotPrefabPath);
+            shakeController = AssetDatabase.LoadAssetAtPath<AnimatorController>(ShakeControllerPath);
+
+            if (dogPrefab == null || database == null || database.Count == 0)
+            {
+                Debug.LogError("[Bain] Coque de chien ou catalogue manquant. " +
+                               "Lancer d'abord la génération des races et la coque.");
+                return;
+            }
+
+            BuildLighting();
+
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            floor.name = "Sol";
+            floor.transform.localScale = new Vector3(2f, 1f, 2f);
+
+            Place("SM_Prop_Bath_01", new Vector3(0f, 0f, 0f), 0f);
+            Place("SM_Prop_BathroomRug_01", new Vector3(0f, 0.01f, -1.6f), 0f);
+            Place("SM_Prop_BathroomSink_01", new Vector3(2.8f, 0f, 1.5f), -90f);
+
+            var cameraObject = new GameObject("Camera bain");
+            cameraObject.tag = "MainCamera";
+            var camera = cameraObject.AddComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.42f, 0.73f, 0.87f);
+            camera.fieldOfView = 42f;
+
+            // Cadrage sur le chien, pas sur la baignoire : trois quarts, légèrement en
+            // plongée, assez près pour que les taches soient atteignables au doigt.
+            camera.transform.position = new Vector3(0.75f, 1.55f, -2.15f);
+            camera.transform.LookAt(new Vector3(0f, 0.85f, 0.05f));
+            cameraObject.AddComponent<AudioListener>();
+
+            // Le chien est posé dans la baignoire, immobile : c'est un moment de soin,
+            // pas une poursuite.
+            var dogObject = (GameObject)PrefabUtility.InstantiatePrefab(dogPrefab);
+            dogObject.name = "Chien au bain";
+            dogObject.transform.position = new Vector3(0f, 0.42f, 0.05f);
+            dogObject.transform.rotation = Quaternion.Euler(0f, 200f, 0f);
+
+            var view = dogObject.GetComponent<DogView>();
+
+            var waterObject = new GameObject("Eclaboussures");
+            waterObject.transform.SetParent(dogObject.transform, false);
+            waterObject.transform.localPosition = new Vector3(0f, 0.5f, 0f);
+            var water = BuildWater(waterObject);
+
+            var audio = dogObject.AddComponent<AudioSource>();
+            audio.playOnAwake = false;
+            audio.spatialBlend = 0f;
+
+            var controllerObject = new GameObject("Bain");
+            var bath = controllerObject.AddComponent<BathController>();
+            var so = new SerializedObject(bath);
+            so.FindProperty("dog").objectReferenceValue = view;
+            so.FindProperty("bathCamera").objectReferenceValue = camera;
+            so.FindProperty("dirtSpotPrefab").objectReferenceValue = spotPrefab;
+            so.FindProperty("waterBurst").objectReferenceValue = water;
+            so.FindProperty("audioSource").objectReferenceValue = audio;
+            so.FindProperty("shakeController").objectReferenceValue = shakeController;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            var starterObject = new GameObject("Démarreur de bain");
+            var starter = starterObject.AddComponent<BathSceneStarter>();
+            var starterSo = new SerializedObject(starter);
+            starterSo.FindProperty("bath").objectReferenceValue = bath;
+            starterSo.FindProperty("dog").objectReferenceValue = view;
+            starterSo.FindProperty("breeds").objectReferenceValue = database;
+            starterSo.ApplyModifiedPropertiesWithoutUndo();
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            Debug.Log($"[Bain] Scène enregistrée : {ScenePath}. Appuyer sur Play et frotter le chien.");
+        }
+
+        private static ParticleSystem BuildWater(GameObject host)
+        {
+            var particles = host.AddComponent<ParticleSystem>();
+            var main = particles.main;
+            main.duration = 1.2f;
+            main.loop = false;
+            main.playOnAwake = false;
+            main.startLifetime = 0.7f;
+            main.startSpeed = 2.4f;
+            main.startSize = 0.045f;
+            main.startColor = new Color(0.55f, 0.82f, 0.95f, 0.9f);
+            main.gravityModifier = 1.6f;
+            main.maxParticles = 300;
+
+            var emission = particles.emission;
+            emission.rateOverTime = 0f;
+
+            var shape = particles.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.32f;
+
+            var renderer = host.GetComponent<ParticleSystemRenderer>();
+            renderer.material = AssetDatabase.GetBuiltinExtraResource<Material>("Default-Material.mat");
+            renderer.renderMode = ParticleSystemRenderMode.Billboard;
+
+            particles.Stop();
+            return particles;
+        }
+
+        private static DirtSpot BuildDirtSpotPrefab()
+        {
+            Directory.CreateDirectory("Assets/_Project/Prefabs");
+
+            var material = AssetDatabase.LoadAssetAtPath<Material>(SpotMaterialPath);
+
+            if (material == null)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Unlit");
+                material = new Material(shader) { name = "M_Dirt" };
+                AssetDatabase.CreateAsset(material, SpotMaterialPath);
+            }
+
+            // Transparence : la tache s'efface au lieu de disparaître d'un coup.
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 0f);
+            material.SetFloat("_ZWrite", 0f);
+            material.renderQueue = 3000;
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.SetColor("_BaseColor", new Color(0.36f, 0.26f, 0.15f, 0.95f));
+            EditorUtility.SetDirty(material);
+
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "DirtSpot";
+            Object.DestroyImmediate(quad.GetComponent<Collider>());
+            quad.GetComponent<Renderer>().sharedMaterial = material;
+
+            var spot = quad.AddComponent<DirtSpot>();
+            var so = new SerializedObject(spot);
+            so.FindProperty("quad").objectReferenceValue = quad.GetComponent<Renderer>();
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            var saved = PrefabUtility.SaveAsPrefabAsset(quad, SpotPrefabPath);
+            Object.DestroyImmediate(quad);
+
+            return saved.GetComponent<DirtSpot>();
+        }
+
+        private static AnimatorController BuildShakeController()
+        {
+            AssetDatabase.DeleteAsset(ShakeControllerPath);
+
+            AnimationClip clip = null;
+
+            foreach (var guid in AssetDatabase.FindAssets("_POLYGON_Dog_Action_Standing_Shake t:Model"))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+
+                if (Path.GetFileNameWithoutExtension(path) != "_POLYGON_Dog_Action_Standing_Shake")
+                {
+                    continue;
+                }
+
+                foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(path))
+                {
+                    if (asset is AnimationClip candidate && !candidate.name.StartsWith("__preview__"))
+                    {
+                        clip = candidate;
+                        break;
+                    }
+                }
+            }
+
+            if (clip == null)
+            {
+                Debug.LogWarning("[Bain] Animation de secouage introuvable.");
+                return null;
+            }
+
+            var controller = AnimatorController.CreateAnimatorControllerAtPathWithClip(ShakeControllerPath, clip);
+            var state = controller.layers[0].stateMachine.defaultState;
+            var loop = state.AddTransition(state);
+            loop.hasExitTime = true;
+            loop.exitTime = 1f;
+            loop.duration = 0.1f;
+
+            EditorUtility.SetDirty(controller);
+            return controller;
+        }
+
+        private static void BuildLighting()
+        {
+            var sunObject = new GameObject("Soleil");
+            var sun = sunObject.AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1f;
+            sun.shadows = LightShadows.Soft;
+            sunObject.transform.rotation = Quaternion.Euler(40f, 150f, 0f);
+
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.34f, 0.40f, 0.46f);
+            RenderSettings.ambientEquatorColor = new Color(0.28f, 0.29f, 0.27f);
+            RenderSettings.ambientGroundColor = new Color(0.18f, 0.16f, 0.14f);
+        }
+
+        private static void Place(string prefabName, Vector3 position, float rotationY)
+        {
+            foreach (var guid in AssetDatabase.FindAssets($"{prefabName} t:Prefab"))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+
+                if (Path.GetFileNameWithoutExtension(path) != prefabName ||
+                    !path.EndsWith(".prefab", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                instance.transform.position = position;
+                instance.transform.rotation = Quaternion.Euler(0f, rotationY, 0f);
+                return;
+            }
+
+            Debug.LogWarning($"[Bain] Prefab introuvable : {prefabName}");
+        }
+    }
+}

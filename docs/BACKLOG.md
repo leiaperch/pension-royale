@@ -234,7 +234,26 @@ Lancer avec `-runTests -testPlatform EditMode`.
 
 ---
 
-### J1-09 — Interaction bain · M
+### J1-09 — Interaction bain · M · **fait le 2026-08-06**
+`ScrubProgress` (calcul pur), `DirtSpot`, `BathController` (phases savonnage → rinçage →
+secouage), `BathSceneStarter`, scène `Bain.unity` construite par `BathSceneBuilder`.
+
+**Choix technique** : les taches sont des quads posés sur de vraies facettes du maillage
+cuit (`SkinnedMeshRenderer.BakeMesh`), pas un masque peint dans une texture. Ça évite de
+toucher au shader Synty, ça reste net en aplat, et ça se lit très bien sur du bas-poly.
+
+**La propreté est écrite dans `DogInstance` à chaque frottement**, jamais à la fin :
+c'est ce qui rend l'interruption sans perte. La brosse a un rayon, donc une caresse large
+nettoie plusieurs taches, ce qui est plus agréable au doigt qu'un pointage précis.
+
+Vérifié par **6 tests EditMode** : la propreté monte progressivement et non d'un coup, un
+bain interrompu conserve l'acquis, tout frotter donne 100 %, un chien déjà propre ne
+redescend pas, frotter au-delà du maximum ne déborde pas, un index hors bornes ne plante
+pas. Total du projet : **11 tests, tous verts**.
+
+Reste à faire, hors périmètre du ticket : le son du secouage (aucun asset audio dans le
+projet pour l'instant) et un réglage fin de la taille des taches.
+
 **Critères d'acceptation**
 - Envoyer le chien dans la baignoire, savonner au doigt (les zones sales disparaissent
   sous le doigt), rincer.

@@ -72,12 +72,12 @@ namespace PensionRoyale.EditorTools
                 return;
             }
 
-            // AlignViewToObject recadre à sa façon et ment sur le rendu réel.
-            // On reconstruit le pivot et la taille à la main pour coller au champ de vue.
-            var pivotObject = GameObject.Find("Pivot");
-            var target = pivotObject != null ? pivotObject.transform.position : Vector3.zero;
-            var distance = Vector3.Distance(camera.transform.position, target);
-            var halfHeight = distance * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            // On reproduit la caméra elle-même, sans dépendre d'un objet « Pivot » qui
+            // n'existe pas dans toutes les scènes : le point visé est simplement devant
+            // la caméra, et la taille de vue découle du champ de vision.
+            const float focusDistance = 4f;
+            var target = camera.transform.position + camera.transform.forward * focusDistance;
+            var halfHeight = focusDistance * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
 
             view.in2DMode = false;
             view.cameraSettings.fieldOfView = camera.fieldOfView;
