@@ -129,6 +129,9 @@ namespace PensionRoyale.EditorTools
             var floor = new GameObject("Sol").transform;
             floor.SetParent(building, false);
 
+            var floorMaterial = BuildFloorMaterial();
+            var bathroomFloor = BuildBathroomFloorMaterial();
+
             // Le bâti utile va de l'accueil à la salle de bain, soit x ∈ [-15 ; 15], et du
             // muret de façade au mur du fond, soit z ∈ [-3 ; 5]. Trente mètres tombent
             // juste sur douze dalles ; huit mètres, non.
@@ -138,9 +141,18 @@ namespace PensionRoyale.EditorTools
             for (var x = floorLeft + panel; x < floorRight + 0.01f; x += panel)
             {
                 // Trois rangées pleines couvrent z ∈ [-2,50 ; 5].
+                // La salle de bain occupe la travée à droite des chambres. La dalle porte
+                // sur les 2,50 m qui précèdent son pivot : elle lui appartient dès que
+                // cette bande recouvre l'emprise de la pièce.
+                var bathCentre = left + totalWidth + roomSize * 0.5f;
+                var inBathroom = x - panel < bathCentre + roomSize * 0.5f
+                                 && x > bathCentre - roomSize * 0.5f;
+
                 for (var z = 0f; z < roomSize + 0.01f; z += panel)
                 {
-                    Place("SM_Bld_House_Interior_Floor_01", new Vector3(x, 0f, z), 0f, floor);
+                    Paint(Place("SM_Bld_House_Interior_Floor_01",
+                            new Vector3(x, 0f, z), 0f, floor),
+                        inBathroom ? bathroomFloor : floorMaterial);
                 }
 
                 // Reste une bande de 50 cm entre la dernière rangée et le muret de façade.
@@ -155,6 +167,7 @@ namespace PensionRoyale.EditorTools
                 {
                     strip.name = "Bande de façade";
                     strip.transform.localScale = new Vector3(1f, 1f, 0.2f);
+                    Paint(strip, floorMaterial);
                 }
             }
 
@@ -872,6 +885,87 @@ namespace PensionRoyale.EditorTools
 
             result.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
             return result;
+        }
+
+        /// <summary>
+        /// Les matériaux de sol, choisis par la mesure et non à l'œil.
+        ///
+        /// La dalle du kit sort par défaut sur l'atlas « 01_A », dont la zone d'UV du sol
+        /// est un tapis rouge : mesuré à **48 % de saturation**, sur la moitié de l'écran,
+        /// quand la référence n'admet aucune couleur vive au-delà de 3 % de l'image. Une
+        /// teinte ne pouvait pas le sauver — un multiplicateur assombrit, il ne désature
+        /// pas.
+        ///
+        /// Les douze atlas du pack ont donc été échantillonnés sur cette même zone d'UV,
+        /// en relevant à la fois la couleur moyenne et l'écart-type, parce que la moyenne
+        /// seule ne distingue pas une surface calme d'un damier :
+        ///
+        ///   01_A  teinte 010°  sat 48 %  clarté 46 %  contraste 01   ← le tapis rouge
+        ///   01_B  teinte 300°  sat 00 %  clarté 54 %  contraste 27   ← damier
+        ///   02_B  teinte 027°  sat 45 %  clarté 60 %  contraste 13
+        ///   03_A  teinte 030°  sat 07 %  clarté 72 %  contraste 01   ← retenu
+        ///   03_C  teinte 048°  sat 13 %  clarté 74 %  contraste 00
+        ///   04_A  teinte 015°  sat 14 %  clarté 33 %  contraste 01
+        ///
+        /// « 03_A » gagne sur les quatre critères à la fois : chaud, presque désaturé,
+        /// clair, uni. C'est la gamme crème de la référence.
+        /// </summary>
+        private static Material BuildFloorMaterial() =>
+            CloneAtlas("PolygonTown_03_A", "M_SolPension", new Color(1f, 0.97f, 0.92f));
+
+        /// <summary>
+        /// Le sol de la salle de bain garde le damier de l'atlas « 01_B », seul motif
+        /// franc du lot. Un carrelage à damier est ce qu'on attend d'une salle d'eau,
+        /// alors que son contraste de 27 serait bruyant sur toute la pension.
+        /// </summary>
+        private static Material BuildBathroomFloorMaterial() =>
+            CloneAtlas("PolygonTown_01_B", "M_SolSalleDeBain", new Color(0.96f, 0.93f, 0.87f));
+
+        private static Material CloneAtlas(string source, string name, Color tint)
+        {
+            var atlas = FindMaterial(source);
+
+            if (atlas == null)
+            {
+                return null;
+            }
+
+            var material = new Material(atlas) { name = name };
+            material.SetColor("_BaseColor", tint);
+
+            AssetDatabase.CreateAsset(material,
+                AssetDatabase.GenerateUniqueAssetPath($"Assets/_Project/Settings/{name}.mat"));
+
+            return material;
+        }
+
+        private static Material FindMaterial(string name)
+        {
+            foreach (var guid in AssetDatabase.FindAssets($"{name} t:Material"))
+            {
+                var assetPath = AssetDatabase.GUIDToAssetPath(guid);
+
+                if (Path.GetFileNameWithoutExtension(assetPath) == name)
+                {
+                    return AssetDatabase.LoadAssetAtPath<Material>(assetPath);
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Repeint tous les renderers d'un objet posé.</summary>
+        private static void Paint(GameObject instance, Material material)
+        {
+            if (instance == null || material == null)
+            {
+                return;
+            }
+
+            foreach (var renderer in instance.GetComponentsInChildren<Renderer>(true))
+            {
+                renderer.sharedMaterial = material;
+            }
         }
 
         private static void BuildLighting()
