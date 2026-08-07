@@ -675,6 +675,15 @@ namespace PensionRoyale.EditorTools
             tourSo.FindProperty("startIndex").intValue = 0;
             tourSo.ApplyModifiedPropertiesWithoutUndo();
 
+            // Les flèches, sans lesquelles la visite ne démarre jamais : le composant
+            // ci-dessus sait changer de pièce, mais rien d'autre ne l'appelle.
+            var navObject = new GameObject("Navigation des pièces");
+            navObject.transform.SetParent(canvasObject.transform, false);
+            var nav = navObject.AddComponent<RoomNavUI>();
+            var navSo = new SerializedObject(nav);
+            navSo.FindProperty("tour").objectReferenceValue = tour;
+            navSo.ApplyModifiedPropertiesWithoutUndo();
+
             var deskObject = new GameObject("Clients");
             var desk = deskObject.AddComponent<People.VisitorDesk>();
             var deskSo = new SerializedObject(desk);

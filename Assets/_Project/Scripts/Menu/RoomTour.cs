@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace PensionRoyale.Menu
@@ -27,11 +28,31 @@ namespace PensionRoyale.Menu
                                  "référence, parce que c'est là qu'on comprend quoi faire.")]
         private int startIndex;
 
+        /// <summary>
+        /// Levé après chaque changement de pièce, y compris quand il vient d'ailleurs que
+        /// des flèches — l'arrivée d'un chien appelle <see cref="ShowNearest"/>, et
+        /// l'affichage doit suivre sans que l'appelant ait à le savoir.
+        /// </summary>
+        public event Action Changed;
+
         public int Index { get; private set; }
         public int Count => viewpoints != null ? viewpoints.Length : 0;
 
         public Transform Current =>
             Count == 0 ? null : viewpoints[Mathf.Clamp(Index, 0, Count - 1)];
+
+        /// <summary>Nom de la pièce affichée, tel qu'il est écrit dans la scène.</summary>
+        public string CurrentName
+        {
+            get
+            {
+                var current = Current;
+                return current != null ? current.name : string.Empty;
+            }
+        }
+
+        public bool HasNext => Index < Count - 1;
+        public bool HasPrevious => Index > 0;
 
         private void Start() => Show(startIndex);
 
@@ -58,6 +79,10 @@ namespace PensionRoyale.Menu
             {
                 rig.SetRestView(viewpoint.position, viewpoint.rotation);
             }
+
+            // Levé même quand l'index n'a pas bougé : marteler la flèche à l'extrémité
+            // doit rafraîchir l'affichage, sinon un bouton resté actif à tort le reste.
+            Changed?.Invoke();
         }
 
         /// <summary>
