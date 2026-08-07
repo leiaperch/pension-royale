@@ -59,6 +59,26 @@ qui fait ou défait le plaisir**. Lou l'avait dit avant tout le monde, en majusc
 
 ---
 
+### La caméra est dans la pièce, pas au-dessus de la maison
+
+**Vérifié sur les captures officielles**, téléchargées dans `refs/doghotel/`.
+
+On ne survole pas un bâtiment ouvert comme une maison de poupée. On est **à l'intérieur
+d'une pièce fermée**, caméra à hauteur d'homme en trois-quarts, tout près du chien, qui
+occupe facilement un tiers de l'image. Les murs sont pleins et tapissés, le sol est
+carrelé ou en parquet, et on aperçoit le jardin **à travers les fenêtres**.
+
+C'est l'écart le plus lourd entre notre jeu et la référence, et il explique la remarque
+« la vue du jeu n'est pas bonne, la maison doit être close ». Notre vue d'ensemble
+survole quatre chambres à la fois, ce qui rend chaque chien minuscule et chaque geste
+imprécis.
+
+Le reste suit de là. La palette mesurée sur les captures est faite de bois chauds, de
+crèmes et de kakis : **aucune couleur vive ne couvre plus de 3 % de l'image**. Nos aplats
+beige et vert saturés sont hors sujet. L'interface, elle, confirme ce qu'on avait déduit
+des captures de Léïa : barre du haut avec expérience, niveau, **compteur de journée** et
+pièces, boutons turquoise à gros contour blanc, bandeau vertical de catégories à droite.
+
 ## 2. La boucle
 
 **Vérifié.** Un propriétaire dépose son chien. Le chien arrive avec **son histoire et sa

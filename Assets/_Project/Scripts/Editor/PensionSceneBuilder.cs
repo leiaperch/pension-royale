@@ -126,15 +126,33 @@ namespace PensionRoyale.EditorTools
                 PlaceWall(building, left + panel * (i + 0.5f), roomSize, 0f);
             }
 
-            // Cloisons entre chambres, et les deux murs de bout. Pas de façade avant :
-            // la pension se regarde comme une maison de poupée, sinon on ne voit rien
-            // de ce qu'on fait à l'intérieur.
+            // Cloisons entre chambres, et les deux murs de bout.
             for (var i = 0; i <= roomCount; i++)
             {
                 for (var d = 0; d < panelsPerRoom; d++)
                 {
                     PlaceWall(building, left + roomSize * i, panel * (d + 0.5f), 90f);
                 }
+            }
+
+            // La façade, en muret continu de l'accueil à la salle de bain. Le bâtiment
+            // était une coque ouverte posée sur une dalle : il flottait au lieu de se lire
+            // comme une maison. Un muret ferme sans masquer, contrairement à un panneau
+            // plein qui cacherait le tiers avant de chaque chambre.
+            var facadeLeft = left - roomSize;
+            var facadeRight = left + totalWidth + roomSize;
+
+            for (var x = facadeLeft; x < facadeRight - 0.01f; x += panel)
+            {
+                PlaceHalfWall(building, x, -corridorDepth, 0f);
+            }
+
+            // Les murs de bout descendent jusqu'à la façade, sinon la maison reste ouverte
+            // sur ses deux côtés et on voit le décor à travers.
+            for (var z = 0f; z > -corridorDepth + 0.01f; z -= panel)
+            {
+                PlaceWall(building, facadeLeft, z, 90f);
+                PlaceWall(building, facadeRight, z, 90f);
             }
 
             // Aménagement et point d'ancrage du chien, chambre par chambre.
@@ -211,19 +229,28 @@ namespace PensionRoyale.EditorTools
                 run.transform.SetParent(kennel, false);
 
                 // Grillage sur les côtés et au fond, ouvert vers la maison.
-                for (var z = kennelZ + 0.5f; z < kennelZ + kennelDepth; z += 2f)
+                //
+                // Une section mesure **2,50 m et son pivot est sur le bord gauche**, comme
+                // les panneaux de mur. Je les posais tous les deux mètres depuis le centre :
+                // elles se chevauchaient et dépassaient de l'enclos des deux côtés. Un
+                // enclos de cinq mètres, ce sont exactement deux sections bout à bout.
+                var xLeft = centre.x - roomSize * 0.5f;
+                var xRight = centre.x + roomSize * 0.5f;
+
+                for (var s = 0; s < panelsPerRoom; s++)
                 {
-                    Place("SM_Env_Fence_White_Straight_01",
-                        new Vector3(centre.x - roomSize * 0.5f, 0f, z), 90f, run.transform);
-                    Place("SM_Env_Fence_White_Straight_01",
-                        new Vector3(centre.x + roomSize * 0.5f, 0f, z), 90f, run.transform);
+                    var z = kennelZ + panel * s;
+                    PlaceFence(run.transform, xLeft, z, 90f);
+                    PlaceFence(run.transform, xRight, z, 90f);
+                    PlaceFence(run.transform, xLeft + panel * s, kennelZ + kennelDepth, 0f);
                 }
 
-                for (var x = centre.x - roomSize * 0.5f; x <= centre.x + roomSize * 0.5f; x += 2f)
-                {
-                    Place("SM_Env_Fence_White_Straight_01",
-                        new Vector3(x, 0f, kennelZ + kennelDepth), 0f, run.transform);
-                }
+                // Poteaux aux angles : sans eux les sections se terminent dans le vide et
+                // le coin reste ouvert.
+                Place("SM_Env_Fence_White_Post_01", new Vector3(xLeft, 0f, kennelZ), 0f, run.transform);
+                Place("SM_Env_Fence_White_Post_01", new Vector3(xRight, 0f, kennelZ), 0f, run.transform);
+                Place("SM_Env_Fence_White_Post_01", new Vector3(xLeft, 0f, kennelZ + kennelDepth), 0f, run.transform);
+                Place("SM_Env_Fence_White_Post_01", new Vector3(xRight, 0f, kennelZ + kennelDepth), 0f, run.transform);
 
                 Place("SM_Prop_House_01", centre + new Vector3(-1.4f, 0f, 1.5f), 160f, run.transform);
                 Place("SM_Prop_Bed_01", centre + new Vector3(1.4f, 0f, 1.3f), 190f, run.transform);
@@ -689,6 +716,36 @@ namespace PensionRoyale.EditorTools
             var rotation = Quaternion.Euler(0f, rotationY, 0f);
             var offset = rotation * new Vector3(1.25f, 0f, 0f);
             Place("SM_Bld_House_InteriorWall_01",
+                new Vector3(centreX, 0f, centreZ) + offset, rotationY, parent);
+        }
+
+        /// <summary>
+        /// Pose une section de clôture. Même géométrie que les panneaux de mur : 2,50 m de
+        /// large, pivot sur le bord gauche. Les poser depuis leur centre les décale d'un
+        /// demi-panneau, ce qui les fait dépasser.
+        /// </summary>
+        private static void PlaceFence(Transform parent, float centreX, float centreZ, float rotationY)
+        {
+            var rotation = Quaternion.Euler(0f, rotationY, 0f);
+            var offset = rotation * new Vector3(1.25f, 0f, 0f);
+            Place("SM_Env_Fence_White_Straight_01",
+                new Vector3(centreX, 0f, centreZ) + offset, rotationY, parent);
+        }
+
+        /// <summary>
+        /// Pose un muret. Mesuré : 2,50 m de large, 1,51 m de haut, pivot sur le bord
+        /// gauche, comme les panneaux pleins.
+        ///
+        /// C'est ce qui permet de **fermer** le bâtiment sans l'aveugler. Un panneau plein
+        /// de 2,90 m en façade masquerait, à soixante degrés d'inclinaison, un mètre
+        /// soixante-dix de sol derrière lui, soit le tiers avant de chaque chambre et donc
+        /// exactement les gamelles.
+        /// </summary>
+        private static void PlaceHalfWall(Transform parent, float centreX, float centreZ, float rotationY)
+        {
+            var rotation = Quaternion.Euler(0f, rotationY, 0f);
+            var offset = rotation * new Vector3(1.25f, 0f, 0f);
+            Place("SM_Bld_Base_Wall_Half_01",
                 new Vector3(centreX, 0f, centreZ) + offset, rotationY, parent);
         }
 
