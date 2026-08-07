@@ -34,6 +34,12 @@ namespace PensionRoyale
         private readonly NeedSettings _needs;
         private readonly DecorShop _shop;
 
+        /// <summary>Passés déjà composés, indexés par la graine du séjour.</summary>
+        private readonly Dictionary<int, DogBackground> _backgrounds =
+            new Dictionary<int, DogBackground>();
+
+        private bool _warnedAboutTraits;
+
         public PensionGame(SaveGame save, BreedDatabase breeds, TraitTable traits,
             NeedSettings needs, IEnumerable<RoomDefinition> roomDefinitions, IEnumerable<DecorItem> decor)
         {
@@ -438,13 +444,42 @@ namespace PensionRoyale
             return null;
         }
 
+        /// <summary>
+        /// Le passé d'un chien, composé une fois puis gardé.
+        ///
+        /// Il est déterministe — même graine, même résultat — mais le recomposer coûtait un
+        /// tirage pondéré et l'assemblage d'une phrase **par chien et par image**, puisque
+        /// la boucle de jeu le demande à chaque passage. La clé est la graine du séjour et
+        /// non l'identifiant du chien : deux séjours du même chien ont deux passés, et un
+        /// chien parti ne laisse rien derrière lui.
+        /// </summary>
         private DogBackground GetBackground(DogInstance dog, StayRecord stay)
         {
             var pool = _traits != null ? _traits.Data : null;
 
-            return pool == null
-                ? new DogBackground(new List<TraitData>(), string.Empty)
-                : BackgroundComposer.Compose(pool, stay.BackgroundSeed, dog.DisplayName);
+            if (pool == null || pool.Count == 0)
+            {
+                // Une fois, pas à chaque image : le même avertissement répété par chien et
+                // par image noyait la console au point de masquer tout le reste.
+                if (!_warnedAboutTraits)
+                {
+                    _warnedAboutTraits = true;
+                    UnityEngine.Debug.LogWarning(
+                        "[Pension] Aucun trait disponible : les chiens n'auront ni passé " +
+                        "ni modificateur de besoin. Vérifier la table des traits du runner.");
+                }
+
+                return new DogBackground(new List<TraitData>(), string.Empty);
+            }
+
+            if (_backgrounds.TryGetValue(stay.BackgroundSeed, out var known))
+            {
+                return known;
+            }
+
+            var background = BackgroundComposer.Compose(pool, stay.BackgroundSeed, dog.DisplayName);
+            _backgrounds[stay.BackgroundSeed] = background;
+            return background;
         }
     }
 }

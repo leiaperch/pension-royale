@@ -29,7 +29,13 @@ namespace PensionRoyale.Dogs
         {
             get
             {
-                if (_cache != null)
+                // Le cache est refusé dès qu'il ne compte plus autant d'entrées que la
+                // source. Un ScriptableObject vit toute la session de l'éditeur : le
+                // générateur de traits créait la table vide, quelque chose lisait cette
+                // vue, et le cache vide restait valable pour toujours — table à quinze
+                // traits, vue à zéro, aucun trait appliqué et un avertissement par chien
+                // et par image. Mesuré en jeu le 2026-08-07.
+                if (_cache != null && _cache.Count == CountNonNull())
                 {
                     return _cache;
                 }
@@ -51,8 +57,28 @@ namespace PensionRoyale.Dogs
             }
         }
 
+        private int CountNonNull()
+        {
+            var count = 0;
+
+            for (var i = 0; i < traits.Length; i++)
+            {
+                if (traits[i] != null)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
         public void Invalidate() => _cache = null;
 
         private void OnDisable() => _cache = null;
+
+#if UNITY_EDITOR
+        /// <summary>Éditer la table dans l'inspecteur doit se voir sans relancer l'éditeur.</summary>
+        private void OnValidate() => _cache = null;
+#endif
     }
 }

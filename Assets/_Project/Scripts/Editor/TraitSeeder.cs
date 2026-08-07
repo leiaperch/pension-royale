@@ -117,6 +117,10 @@ namespace PensionRoyale.EditorTools
 
             so.ApplyModifiedPropertiesWithoutUndo();
 
+            // L'instance vit toute la session : sans ça elle garde la vue en données
+            // qu'elle avait avant d'être remplie.
+            table.Invalidate();
+
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log($"[TraitSeeder] {created.Count} traits générés dans {Directory}.");

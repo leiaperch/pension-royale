@@ -50,6 +50,12 @@ namespace PensionRoyale
         private readonly Dictionary<string, DogView> _views = new Dictionary<string, DogView>();
         private readonly IGameClock _clock = new SystemGameClock();
         private readonly Interactions.BrushStrokes _brush = new Interactions.BrushStrokes();
+
+        /// <summary>Objets remplis qui attendent qu'un chien entre dans leur chambre.</summary>
+        private readonly List<Interactions.RoomFixture> _waitingFixtures =
+            new List<Interactions.RoomFixture>();
+
+        private float _nextServe;
         private string _brushedDogId;
         private string SavePath => string.IsNullOrEmpty(saveFileName)
             ? SaveSystem.DefaultPath
@@ -86,6 +92,12 @@ namespace PensionRoyale
         private void Update()
         {
             Game.Tick(_clock.UtcNow);
+
+            if (Time.time >= _nextServe)
+            {
+                _nextServe = Time.time + 1f;
+                ServeWaitingFixtures();
+            }
         }
 
         /// <summary>
@@ -213,6 +225,37 @@ namespace PensionRoyale
             return true;
         }
 
+        /// <summary>Achète une décoration au catalogue courant. Voir <see cref="Accept"/> : même
+        /// forme, la logique reste dans <see cref="PensionGame"/>.</summary>
+        public PurchaseResult BuyDecor(string itemId)
+        {
+            var result = Game.BuyDecor(itemId);
+
+            if (result != PurchaseResult.Ok)
+            {
+                return result;
+            }
+
+            Save();
+            Changed?.Invoke();
+            return result;
+        }
+
+        /// <summary>Pose une décoration possédée dans une chambre.</summary>
+        public DecorPlacementResult PlaceDecor(string roomId, string itemId)
+        {
+            var result = Game.PlaceDecor(roomId, itemId);
+
+            if (result != DecorPlacementResult.Ok)
+            {
+                return result;
+            }
+
+            Save();
+            Changed?.Invoke();
+            return result;
+        }
+
         // ----------------------------------------------------------- sélection
 
         private void OnTapped(Collider collider)
@@ -253,9 +296,37 @@ namespace PensionRoyale
             }
 
             fixture.SetFilled(true);
-            return CallDogTo(fixture);
+
+            // Personne dans la chambre : la gamelle attend son chien. Sans cette file, elle
+            // restait pleine pour toujours et refusait tout nouveau versement, parce que
+            // rien ne relisait jamais son état.
+            if (!CallDogTo(fixture) && !_waitingFixtures.Contains(fixture))
+            {
+                _waitingFixtures.Add(fixture);
+            }
+
+            return true;
         }
 
+        /// <summary>
+        /// Reprend les gamelles remplies en l'absence de leur chien. Une fois par seconde
+        /// suffit : c'est le temps qu'il faut au chien pour traverser sa chambre, et
+        /// scruter à chaque image coûterait un parcours de tous les chiens pour rien.
+        /// </summary>
+        private void ServeWaitingFixtures()
+        {
+            for (var i = _waitingFixtures.Count - 1; i >= 0; i--)
+            {
+                var fixture = _waitingFixtures[i];
+
+                if (fixture == null || !fixture.IsFilled || CallDogTo(fixture))
+                {
+                    _waitingFixtures.RemoveAt(i);
+                }
+            }
+        }
+
+        /// <summary>Renvoie vrai si un chien a effectivement été envoyé vers l'objet.</summary>
         private bool CallDogTo(Interactions.RoomFixture fixture)
         {
             foreach (var pair in _views)
@@ -286,10 +357,17 @@ namespace PensionRoyale
                 // elle, donc marcher jusque-là revient à lui tourner le dos.
                 agent.GoTo(fixture.UsePosition, () =>
                 {
-                    view.PlayEat(2.4f, () =>
+                    // Durée nulle : le repas dure le temps du clip. Les 2,4 s qu'on passait
+                    // ici coupaient l'animation de 170 images aux deux tiers.
+                    view.PlayEat(0f, () =>
                     {
                         fixture.SetFilled(false);
-                        Game.ReportCare(view.Instance.Id, StayTaskType.Feed);
+
+                        // La coque a pu être rendue au pool pendant le repas.
+                        if (view.IsBound)
+                        {
+                            Game.ReportCare(view.Instance.Id, StayTaskType.Feed);
+                        }
 
                         if (wander != null)
                         {
@@ -304,8 +382,7 @@ namespace PensionRoyale
                 return true;
             }
 
-            // Personne dans la chambre : la gamelle reste pleine, il mangera en rentrant.
-            return true;
+            return false;
         }
 
         /// <summary>

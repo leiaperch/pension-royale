@@ -114,7 +114,7 @@ namespace PensionRoyale.Dogs
             // Une coque recyclée par le pool garderait sinon la pose du chien précédent.
             if (animator != null && idleController != null)
             {
-                StopAllCoroutines();
+                EndRoutine();
                 animator.runtimeAnimatorController = idleController;
             }
         }
@@ -146,35 +146,62 @@ namespace PensionRoyale.Dogs
         }
 
         /// <summary>
+        /// Vrai pendant une séquence qui a une fin et un rappel : le repas, aujourd'hui.
+        /// Le repos et la marche n'en sont pas, ils durent tant qu'on ne dit rien.
+        /// </summary>
+        public bool IsBusy => _routine != null;
+
+        private Coroutine _routine;
+        private System.Action _pending;
+
+        /// <summary>
+        /// Termine la séquence en cours, quelle qu'en soit la raison.
+        ///
+        /// Le rappel en attente est levé **même quand la séquence est interrompue**. Il ne
+        /// sert pas qu'à jouer une animation : c'est lui qui vide la gamelle, compte le
+        /// soin et relance la promenade. L'avaler quand le joueur caresse le chien au
+        /// milieu de son repas laissait la gamelle pleine pour toujours, le soin non
+        /// compté, et le chien figé en pause — plus rien ne pouvait le nourrir ensuite.
+        /// </summary>
+        private void EndRoutine()
+        {
+            if (_routine != null)
+            {
+                StopCoroutine(_routine);
+                _routine = null;
+            }
+
+            // Vidé avant l'appel : le rappel repasse souvent par PlayIdle, qui revient ici.
+            var pending = _pending;
+            _pending = null;
+            pending?.Invoke();
+        }
+
+        /// <summary>
         /// Réaction à une caresse. Le chien revient à son repos tout seul : l'appelant
         /// n'a rien à ordonnancer, il caresse et c'est tout.
+        ///
+        /// Une caresse ne coupe pas un repas. C'est le geste le plus facile à déclencher
+        /// par accident, et il tombait pile sur le chien qu'on venait d'envoyer manger.
         /// </summary>
         public void PlayReaction(float duration = 1.4f)
         {
-            if (animator == null || reactionController == null)
+            if (animator == null || reactionController == null || IsBusy)
             {
                 return;
             }
 
-            StopAllCoroutines();
-            StartCoroutine(ReactionRoutine(duration));
-        }
-
-        private System.Collections.IEnumerator ReactionRoutine(float duration)
-        {
-            animator.runtimeAnimatorController = reactionController;
-            yield return new WaitForSeconds(duration);
-
-            if (idleController != null)
-            {
-                animator.runtimeAnimatorController = idleController;
-            }
+            _routine = StartCoroutine(TimedRoutine(reactionController, duration, null));
         }
 
         public void PlayIdle() => Swap(idleController);
         public void PlayWalk() => Swap(walkController);
 
-        /// <summary>Le chien mange, puis revient à son repos tout seul.</summary>
+        /// <summary>
+        /// Le chien mange, puis revient à son repos tout seul. Une durée nulle ou négative
+        /// fait durer le repas le temps du clip, ce qui vaut mieux qu'un chiffre en dur :
+        /// à 2,4 s, l'animation de 170 images était coupée aux deux tiers.
+        /// </summary>
         public void PlayEat(float duration, System.Action onDone = null)
         {
             if (animator == null || eatController == null)
@@ -183,8 +210,27 @@ namespace PensionRoyale.Dogs
                 return;
             }
 
-            StopAllCoroutines();
-            StartCoroutine(TimedRoutine(eatController, duration, onDone));
+            EndRoutine();
+
+            if (duration <= 0f)
+            {
+                duration = GetClipLength(eatController, 2.4f);
+            }
+
+            _pending = onDone;
+            _routine = StartCoroutine(TimedRoutine(eatController, duration, onDone));
+        }
+
+        /// <summary>
+        /// Durée du premier clip d'un contrôleur, en secondes. Les contrôleurs du chien
+        /// n'ont qu'un état, donc qu'un clip : pas d'ambiguïté sur lequel mesurer.
+        /// </summary>
+        private static float GetClipLength(RuntimeAnimatorController controller, float fallback)
+        {
+            var clips = controller.animationClips;
+            return clips != null && clips.Length > 0 && clips[0] != null
+                ? clips[0].length
+                : fallback;
         }
 
         private void Swap(RuntimeAnimatorController controller)
@@ -194,7 +240,7 @@ namespace PensionRoyale.Dogs
                 return;
             }
 
-            StopAllCoroutines();
+            EndRoutine();
             animator.runtimeAnimatorController = controller;
         }
 
@@ -209,6 +255,8 @@ namespace PensionRoyale.Dogs
                 animator.runtimeAnimatorController = idleController;
             }
 
+            _routine = null;
+            _pending = null;
             onDone?.Invoke();
         }
 

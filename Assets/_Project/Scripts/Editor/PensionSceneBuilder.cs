@@ -706,6 +706,27 @@ namespace PensionRoyale.EditorTools
             sheetSo.FindProperty("runner").objectReferenceValue = runner;
             sheetSo.ApplyModifiedPropertiesWithoutUndo();
 
+            var hudObject = new GameObject("Bandeau");
+            hudObject.transform.SetParent(canvasObject.transform, false);
+            var hud = hudObject.AddComponent<HudUI>();
+            var hudSo = new SerializedObject(hud);
+            hudSo.FindProperty("runner").objectReferenceValue = runner;
+            hudSo.ApplyModifiedPropertiesWithoutUndo();
+
+            var stayEndObject = new GameObject("Départs");
+            stayEndObject.transform.SetParent(canvasObject.transform, false);
+            var stayEnd = stayEndObject.AddComponent<StayEndUI>();
+            var stayEndSo = new SerializedObject(stayEnd);
+            stayEndSo.FindProperty("runner").objectReferenceValue = runner;
+            stayEndSo.ApplyModifiedPropertiesWithoutUndo();
+
+            var shopObject = new GameObject("Boutique");
+            shopObject.transform.SetParent(canvasObject.transform, false);
+            var shop = shopObject.AddComponent<ShopUI>();
+            var shopSo = new SerializedObject(shop);
+            shopSo.FindProperty("runner").objectReferenceValue = runner;
+            shopSo.ApplyModifiedPropertiesWithoutUndo();
+
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
 

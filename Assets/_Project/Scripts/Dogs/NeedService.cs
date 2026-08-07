@@ -10,6 +10,15 @@ namespace PensionRoyale.Dogs
     /// N'évalue pas à chaque image : les besoins se comptent en heures, les rafraîchir
     /// soixante fois par seconde ne changerait rien à l'écran et coûterait du GC pour
     /// rien. Un passage toutes les deux secondes suffit largement.
+    ///
+    /// **Réservé au banc d'essai `BancChiens`, à ne jamais poser dans la pension.**
+    /// La partie fait décroître les besoins par <c>PensionGame.Tick</c>, qui applique en
+    /// plus les traits, le confort de la chambre et la règle du résident. Les deux
+    /// écrivent <c>LastEvaluatedUtc</c> : le premier à passer consomme le temps écoulé et
+    /// l'autre n'applique rien. Les faire cohabiter revient donc à tirer au sort, à chaque
+    /// image, si le caractère du chien compte ou pas. Vérifié le 2026-08-07 : ce composant
+    /// n'est présent que dans `BancChiens.unity`, et le pool de la pension ne le référence
+    /// pas.
     /// </summary>
     public class NeedService : MonoBehaviour
     {
