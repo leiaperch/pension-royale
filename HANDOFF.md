@@ -1,6 +1,6 @@
 # Passation
 
-État au 2026-08-07, 60 commits. À lire avant de reprendre.
+État au 2026-08-07, 62 commits. À lire avant de reprendre.
 
 ## L'objectif tel qu'il est maintenant posé
 
@@ -22,8 +22,14 @@ date d'avant**.
 
 ## À FAIRE EN PREMIER : jouer une partie
 
-Tout ce qui suit **compile, est câblé, et n'a jamais été vu tourner**. Suite EditMode à
-135 réussis, 0 échec, scènes régénérées. C'est la seule chose qui manque : une session.
+Une partie a enfin été observée en jeu, et elle a livré deux défauts que la lecture
+n'aurait pas donnés : les traits sans script, et la caméra arrachée hors de la pièce par
+la sélection automatique. Les deux sont corrigés et revérifiés en jeu — la caméra reste à
+2,60 m sur son point de vue, l'étagère d'outils est visible, un chien est choisi.
+
+**La suite EditMode n'a pas pu être relancée après ces corrections** : le pont coplay est
+tombé sur son lancement, et son rapport est resté sur « en cours ». Elle passait à 135
+réussis, 0 échec juste avant.
 
 L'ordre qui couvre le plus de terrain en une fois :
 
@@ -64,9 +70,17 @@ Restent laids, et non traités :
   partagé : une caresse pendant le repas avalait le rappel, et c'est ce rappel qui vide
   la gamelle, compte le soin et relance la promenade. La gamelle restait pleine et
   refusait toute nouvelle croquette, le chien restait en pause pour toujours.
-- **Aucun trait ne s'appliquait.** Mesuré en jeu : la table portait ses quinze traits et
-  en exposait zéro, cache vide gardé toute la session de l'éditeur. Aucun chien n'avait
-  de passé, et la console prenait un avertissement par chien et par image.
+- **Aucun trait ne s'appliquait, et il a fallu deux passes pour trouver pourquoi.**
+  La première explication — un cache vide gardé toute la session — était vraie mais
+  n'était qu'un symptôme. La vraie cause : les quinze assets de trait portaient
+  `m_Script: {fileID: 0}`, donc **aucun script attaché**, donc chargés en `null`. La table
+  paraissait pleine, les GUID correspondaient aux fichiers, et rien ne désignait la cause ;
+  il a fallu lire le YAML des assets.
+  La règle Unity derrière : **un `ScriptableObject` doit être déclaré dans un fichier qui
+  porte son nom.** `DogTrait` vivait dans `TraitData.cs`. Il est maintenant dans
+  `DogTrait.cs`, et il doit y rester.
+  À la réparation, supprimer les assets avant de les régénérer : le générateur lit l'asset
+  avant de le recréer, et un asset sans script se lit `null`.
 - **Le bain était un cul-de-sac.** Sans frottage à 100 %, aucune sortie. Et la
   progression forçait une tache fantôme quand aucune n'était posée, ce qui rendait la
   fin mathématiquement inatteignable — piège garanti.
