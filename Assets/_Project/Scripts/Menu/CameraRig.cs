@@ -98,6 +98,24 @@ namespace PensionRoyale.Menu
             _focused = false;
         }
 
+        /// <summary>
+        /// Change la vue de repos, celle vers laquelle la caméra revient.
+        ///
+        /// C'est ce qui permet de passer d'une chambre à l'autre : la référence ne survole
+        /// pas un bâtiment ouvert, elle place la caméra **dans** une pièce fermée, et on
+        /// change de pièce plutôt que de reculer. Le glissé de la caméra ne sert donc plus
+        /// à parcourir la pension, seulement à ajuster la vue courante.
+        /// </summary>
+        public void SetRestView(Vector3 position, Quaternion rotation)
+        {
+            _restPosition = position;
+            _restRotation = rotation;
+
+            // Changer de pièce annule la mise au point sur un chien : sans ça la caméra
+            // resterait accrochée à un chien qu'on ne regarde plus.
+            _focused = false;
+        }
+
         private void LateUpdate()
         {
             var targetPosition = _focused ? _focusPosition : _restPosition;

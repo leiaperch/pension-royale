@@ -83,7 +83,11 @@ namespace PensionRoyale.EditorTools
 
             var totalWidth = roomCount * roomSize;
             var left = -totalWidth * 0.5f;
-            var kennelZ = roomSize;               // le chenil commence au mur du fond
+            // Le chenil démarre 30 cm derrière le mur du fond, et non dessus. À égalité,
+            // ses poteaux d'angle tombent pile dans l'épaisseur des cloisons et les
+            // traversent : on voit une barrière sortir du mur depuis l'intérieur d'une
+            // chambre.
+            var kennelZ = roomSize + 0.3f;
 
             var building = new GameObject("Bâtiment").transform;
 
@@ -623,6 +627,47 @@ namespace PensionRoyale.EditorTools
 
             BuildToolShelf(camera, rig, runner);
 
+            // ----------------------------------------------------------------
+            // Les points de vue, une pièce à la fois. C'est le cadrage de la
+            // référence : caméra **dans** la pièce, à hauteur d'homme, en
+            // trois-quarts, et le chien occupe un bon tiers de l'image.
+            // ----------------------------------------------------------------
+            var views = new GameObject("Points de vue").transform;
+            var viewpoints = new List<Transform>();
+
+            viewpoints.Add(MakeViewpoint("Accueil", new Vector3(lobbyX, 2.6f, -2.2f),
+                new Vector3(lobbyX, 0.6f, 2.8f), views));
+
+            for (var i = 0; i < roomCount; i++)
+            {
+                var x = left + roomSize * (i + 0.5f);
+                viewpoints.Add(MakeViewpoint($"Chambre {i + 1}", new Vector3(x, 2.6f, -2.2f),
+                    new Vector3(x, 0.4f, 2.6f), views));
+            }
+
+            viewpoints.Add(MakeViewpoint("Salle de bain", new Vector3(bathX, 2.6f, -2.2f),
+                new Vector3(bathX, 0.5f, 2.6f), views));
+
+            for (var i = 0; i < kennelRooms.Count; i++)
+            {
+                var x = kennelLeft + roomSize * (i + 0.5f);
+                viewpoints.Add(MakeViewpoint($"Chenil {i + 1}", new Vector3(x, 3.2f, kennelZ - 1.4f),
+                    new Vector3(x, 0.4f, kennelZ + kennelDepth * 0.6f), views));
+            }
+
+            viewpoints.Add(MakeViewpoint("Jardin", new Vector3(0f, 3.6f, -3.2f),
+                new Vector3(0f, 0.3f, gardenZ), views));
+
+            var tour = views.gameObject.AddComponent<Menu.RoomTour>();
+            var tourSo = new SerializedObject(tour);
+            tourSo.FindProperty("rig").objectReferenceValue = rig;
+            WriteArray(tourSo.FindProperty("viewpoints"), viewpoints.ToArray());
+
+            // On démarre à l'accueil, comme la référence : c'est là qu'on comprend quoi
+            // faire, et c'est là qu'arrivent les clients.
+            tourSo.FindProperty("startIndex").intValue = 0;
+            tourSo.ApplyModifiedPropertiesWithoutUndo();
+
             var deskObject = new GameObject("Clients");
             var desk = deskObject.AddComponent<People.VisitorDesk>();
             var deskSo = new SerializedObject(desk);
@@ -717,6 +762,22 @@ namespace PensionRoyale.EditorTools
             var offset = rotation * new Vector3(1.25f, 0f, 0f);
             Place("SM_Bld_House_InteriorWall_01",
                 new Vector3(centreX, 0f, centreZ) + offset, rotationY, parent);
+        }
+
+        /// <summary>
+        /// Crée un point de vue : une position et l'orientation qui regarde la cible.
+        ///
+        /// On stocke un Transform plutôt que deux vecteurs pour pouvoir le déplacer à la
+        /// main dans la scène quand un cadrage ne va pas, sans repasser par le code.
+        /// </summary>
+        private static Transform MakeViewpoint(string name, Vector3 position, Vector3 target,
+            Transform parent)
+        {
+            var viewpoint = new GameObject(name).transform;
+            viewpoint.SetParent(parent, false);
+            viewpoint.position = position;
+            viewpoint.rotation = Quaternion.LookRotation((target - position).normalized, Vector3.up);
+            return viewpoint;
         }
 
         /// <summary>
