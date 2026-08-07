@@ -132,6 +132,50 @@ namespace PensionRoyale.EditorTools
             var floorMaterial = BuildFloorMaterial();
             var bathroomFloor = BuildBathroomFloorMaterial();
 
+            // Les surfaces que la peinture d'une pièce peut colorer, relevées **pendant**
+            // la construction : c'est le seul moment où l'on sait à quelle pièce appartient
+            // une dalle ou un panneau. Après coup, murs et sol sont mélangés sous
+            // « Bâtiment » et il n'y a plus que la géométrie pour le deviner.
+            var surfaces = new Dictionary<string, RoomSurfaces>();
+
+            RoomSurfaces SurfacesOf(string id)
+            {
+                if (!surfaces.TryGetValue(id, out var found))
+                {
+                    found = new RoomSurfaces();
+                    surfaces.Add(id, found);
+                }
+
+                return found;
+            }
+
+            // L'accueil et la salle de bain n'ont pas de RoomDefinition : ce ne sont pas
+            // des chambres qu'on loue. Ils reçoivent quand même un identifiant, pour que
+            // leur aménagement soit câblé dès maintenant et non à refaire le jour où ils en
+            // auront une.
+            const string lobbyId = "accueil";
+            const string bathroomId = "salle_de_bain";
+
+            // À qui appartient une dalle, d'après l'abscisse de son **centre** et non de son
+            // pivot. La salle de bain doit tomber dans son propre lot : son sol est un
+            // damier, et le repeindre avec la couleur d'une chambre le ferait sortir du
+            // registre « salle d'eau » qui a justement été choisi à la mesure.
+            string FloorOwner(float centreX)
+            {
+                if (centreX < left)
+                {
+                    return centreX > left - roomSize ? lobbyId : null;
+                }
+
+                if (centreX > left + totalWidth)
+                {
+                    return centreX < left + totalWidth + roomSize ? bathroomId : null;
+                }
+
+                var index = Mathf.FloorToInt((centreX - left) / roomSize);
+                return index >= 0 && index < roomCount ? pensionRooms[index].RoomId : null;
+            }
+
             // Le bâti utile va de l'accueil à la salle de bain, soit x ∈ [-15 ; 15], et du
             // muret de façade au mur du fond, soit z ∈ [-3 ; 5]. Trente mètres tombent
             // juste sur douze dalles ; huit mètres, non.
@@ -150,9 +194,24 @@ namespace PensionRoyale.EditorTools
 
                 for (var z = 0f; z < roomSize + 0.01f; z += panel)
                 {
-                    Paint(Place("SM_Bld_House_Interior_Floor_01",
-                            new Vector3(x, 0f, z), 0f, floor),
-                        inBathroom ? bathroomFloor : floorMaterial);
+                    var tile = Place("SM_Bld_House_Interior_Floor_01",
+                        new Vector3(x, 0f, z), 0f, floor);
+                    Paint(tile, inBathroom ? bathroomFloor : floorMaterial);
+
+                    // La rangée z = 0 couvre en réalité [-2,50 ; 0], donc le couloir : la
+                    // dalle porte sur les 2,50 m qui **précèdent** son pivot. Seules les
+                    // deux rangées suivantes sont dans une pièce, et donc repeignables.
+                    if (z < 0.01f)
+                    {
+                        continue;
+                    }
+
+                    var owner = FloorOwner(x - panel * 0.5f);
+
+                    if (owner != null)
+                    {
+                        AddRenderers(SurfacesOf(owner).Floor, tile);
+                    }
                 }
 
                 // Reste une bande de 50 cm entre la dernière rangée et le muret de façade.
@@ -182,22 +241,28 @@ namespace PensionRoyale.EditorTools
                 // meuble haut de chaque chambre est posé à centre - 1,70, soit en plein
                 // devant le panneau de gauche. Une fenêtre derrière une bibliothèque ne
                 // sert à rien.
-                if (i % panelsPerRoom == panelsPerRoom - 1)
-                {
-                    PlaceWindowWall(building, wallX, roomSize, 0f);
-                }
-                else
-                {
-                    PlaceWall(building, wallX, roomSize, 0f);
-                }
+                var backPanel = i % panelsPerRoom == panelsPerRoom - 1
+                    ? PlaceWindowWall(building, wallX, roomSize, 0f)
+                    : PlaceWall(building, wallX, roomSize, 0f);
+
+                AddRenderers(SurfacesOf(pensionRooms[i / panelsPerRoom].RoomId).Walls, backPanel);
             }
 
             // Cloisons entre chambres, et les deux murs de bout.
             for (var i = 0; i <= roomCount; i++)
             {
+                // Une cloison se voit des deux côtés : la rattacher à une seule pièce est un
+                // choix. On prend celle dans laquelle tombe son **épaisseur**, qui part vers
+                // +X monde une fois le panneau tourné à 90° — c'est la bande de mur qui se
+                // lit vraiment comme appartenant à la pièce. Conséquence assumée : deux
+                // chambres mitoyennes repeintes différemment partagent une cloison de la
+                // couleur de celle de droite. La dernière cloison borde la salle de bain.
+                var owner = i < roomCount ? pensionRooms[i].RoomId : bathroomId;
+
                 for (var d = 0; d < panelsPerRoom; d++)
                 {
-                    PlaceWall(building, left + roomSize * i, panel * (d + 0.5f), 90f);
+                    AddRenderers(SurfacesOf(owner).Walls,
+                        PlaceWall(building, left + roomSize * i, panel * (d + 0.5f), 90f));
                 }
             }
 
@@ -410,7 +475,8 @@ namespace PensionRoyale.EditorTools
 
             for (var d = 0; d < panelsPerRoom; d++)
             {
-                PlaceWall(lobby, left - roomSize, panel * (d + 0.5f), 90f);
+                AddRenderers(SurfacesOf(lobbyId).Walls,
+                    PlaceWall(lobby, left - roomSize, panel * (d + 0.5f), 90f));
             }
 
             for (var i = 0; i < panelsPerRoom; i++)
@@ -419,14 +485,11 @@ namespace PensionRoyale.EditorTools
 
                 // Même règle que dans les chambres : la fenêtre sur le panneau de droite.
                 // Le panneau de gauche est occupé par le fauteuil de bureau et le comptoir.
-                if (i == panelsPerRoom - 1)
-                {
-                    PlaceWindowWall(lobby, wallX, roomSize, 0f);
-                }
-                else
-                {
-                    PlaceWall(lobby, wallX, roomSize, 0f);
-                }
+                var backPanel = i == panelsPerRoom - 1
+                    ? PlaceWindowWall(lobby, wallX, roomSize, 0f)
+                    : PlaceWall(lobby, wallX, roomSize, 0f);
+
+                AddRenderers(SurfacesOf(lobbyId).Walls, backPanel);
             }
 
             DressRoomShell(lobby, left - roomSize, roomSize, panel, panelsPerRoom);
@@ -469,6 +532,13 @@ namespace PensionRoyale.EditorTools
             // Le paillasson marque l'entrée : il dit par où les clients arrivent.
             Place("SM_Prop_FloorMat_01", new Vector3(lobbyX, 0.01f, corridorZ + 0.6f), 0f, lobby);
 
+            // L'accueil et la salle de bain n'accueillent pas de chien à demeure, donc rien
+            // n'y avait créé d'ancrage. Il en faut un quand même : c'est lui qui donne le
+            // repère dans lequel une décoration est posée, et sans repère l'aménagement de
+            // ces deux pièces ne peut pas exister. Même convention que les chambres —
+            // au centre de la pièce, tourné vers le couloir.
+            var lobbyAnchor = MakeRoomAnchor(lobby, new Vector3(lobbyX, 0f, roomSize * 0.5f));
+
             // La porte, hors du bâtiment : les clients doivent venir de dehors, sinon ils
             // apparaissent au milieu de l'accueil et personne ne comprend d'où ils sortent.
             var visitorAnchor = new GameObject("Porte").transform;
@@ -497,12 +567,14 @@ namespace PensionRoyale.EditorTools
 
             for (var d = 0; d < panelsPerRoom; d++)
             {
-                PlaceWall(bathroom, left + totalWidth + roomSize, panel * (d + 0.5f), 90f);
+                AddRenderers(SurfacesOf(bathroomId).Walls,
+                    PlaceWall(bathroom, left + totalWidth + roomSize, panel * (d + 0.5f), 90f));
             }
 
             for (var i = 0; i < panelsPerRoom; i++)
             {
-                PlaceWall(bathroom, left + totalWidth + panel * (i + 0.5f), roomSize, 0f);
+                AddRenderers(SurfacesOf(bathroomId).Walls,
+                    PlaceWall(bathroom, left + totalWidth + panel * (i + 0.5f), roomSize, 0f));
             }
 
             // Pas de fenêtre ici, contrairement aux chambres et à l'accueil : le mur du fond
@@ -511,6 +583,8 @@ namespace PensionRoyale.EditorTools
             // percement tomberait derrière la douche ou derrière l'horloge.
             DressRoomShell(bathroom, left + totalWidth, roomSize, panel, panelsPerRoom);
             BuildBathroom(bathroom, bathX, roomSize);
+
+            var bathAnchor = MakeRoomAnchor(bathroom, new Vector3(bathX, 0f, roomSize * 0.5f));
 
             // --- Le jardin, DEVANT la maison et à ciel ouvert. ---
             var garden = new GameObject("Jardin").transform;
@@ -754,6 +828,23 @@ namespace PensionRoyale.EditorTools
 
             BuildToolShelf(camera, rig, runner);
 
+            // L'aménagement, pièce par pièce. Il ne peut être câblé qu'ici : les surfaces
+            // sont relevées tout au long de la construction, mais le runner n'existe qu'à
+            // la fin. Les enclos n'ont ni panneau de mur ni dalle — ils sont grillagés et
+            // posés sur l'herbe — donc rien à repeindre, mais tout à décorer.
+            for (var i = 0; i < roomCount; i++)
+            {
+                BuildFurnishing(runner, pensionRooms[i].RoomId, anchors[i], surfaces);
+            }
+
+            for (var i = 0; i < kennelRooms.Count; i++)
+            {
+                BuildFurnishing(runner, kennelRooms[i].RoomId, anchors[roomCount + i], surfaces);
+            }
+
+            BuildFurnishing(runner, lobbyId, lobbyAnchor, surfaces);
+            BuildFurnishing(runner, bathroomId, bathAnchor, surfaces);
+
             // ----------------------------------------------------------------
             // Les points de vue, une pièce à la fois. C'est le cadrage de la
             // référence : caméra **dans** la pièce, à hauteur d'homme, en
@@ -858,6 +949,69 @@ namespace PensionRoyale.EditorTools
 
             Debug.Log($"[Pension] Scène enregistrée : {ScenePath}. " +
                       $"{rooms.Count} chambres, {decor.Count} décorations au catalogue.");
+        }
+
+        /// <summary>
+        /// Les surfaces d'une pièce que sa peinture peut colorer. Deux lots séparés parce
+        /// que <see cref="RoomState"/> retient deux couleurs distinctes, murs et sol.
+        /// </summary>
+        private class RoomSurfaces
+        {
+            public readonly List<Renderer> Walls = new List<Renderer>();
+            public readonly List<Renderer> Floor = new List<Renderer>();
+        }
+
+        private static void AddRenderers(List<Renderer> into, GameObject instance)
+        {
+            if (instance == null)
+            {
+                return;
+            }
+
+            into.AddRange(instance.GetComponentsInChildren<Renderer>(true));
+        }
+
+        /// <summary>
+        /// Crée le repère d'une pièce. Même convention que les ancrages des chambres, tournés
+        /// à 180° : leur +Z local pointe vers le couloir, donc vers la caméra, ce qui rend
+        /// une position locale lisible depuis le point de vue de la joueuse.
+        /// </summary>
+        private static Transform MakeRoomAnchor(Transform parent, Vector3 position)
+        {
+            var anchor = new GameObject("Ancrage").transform;
+            anchor.SetParent(parent, false);
+            anchor.position = position;
+            anchor.rotation = Quaternion.Euler(0f, 180f, 0f);
+            return anchor;
+        }
+
+        /// <summary>
+        /// Pose le composant qui rend visible l'aménagement d'une pièce, et lui donne son
+        /// repère et ses surfaces. Sans lui, une décoration achetée et affectée à une pièce
+        /// n'apparaît nulle part.
+        /// </summary>
+        private static void BuildFurnishing(PensionRunner runner, string roomId, Transform anchor,
+            Dictionary<string, RoomSurfaces> surfaces)
+        {
+            if (anchor == null)
+            {
+                Debug.LogWarning($"[Pension] Pas d'ancrage pour « {roomId} », aménagement non câblé.");
+                return;
+            }
+
+            var host = new GameObject("Aménagement");
+            host.transform.SetParent(anchor, false);
+
+            var furnishing = host.AddComponent<RoomFurnishing>();
+            var so = new SerializedObject(furnishing);
+            so.FindProperty("runner").objectReferenceValue = runner;
+            so.FindProperty("roomId").stringValue = roomId;
+            so.FindProperty("anchor").objectReferenceValue = anchor;
+
+            var found = surfaces.TryGetValue(roomId, out var room) ? room : new RoomSurfaces();
+            WriteArray(so.FindProperty("wallRenderers"), found.Walls.ToArray());
+            WriteArray(so.FindProperty("floorRenderers"), found.Floor.ToArray());
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void WriteArray(SerializedProperty property, Object[] values)
@@ -1212,25 +1366,31 @@ namespace PensionRoyale.EditorTools
         /// fondation. Elle est sous le sol et invisible ; le contrôle « objet enfoncé »
         /// la signalera.
         /// </summary>
-        private static void PlaceWindowWall(Transform parent, float centreX, float centreZ, float rotationY)
+        /// <remarks>
+        /// Rend le panneau seul, sans la vitre ni les rideaux : c'est la maçonnerie qu'une
+        /// peinture de pièce doit colorer, pas le verre ni le tissu.
+        /// </remarks>
+        private static GameObject PlaceWindowWall(Transform parent, float centreX, float centreZ,
+            float rotationY)
         {
             var rotation = Quaternion.Euler(0f, rotationY, 0f);
             var position = new Vector3(centreX, 0f, centreZ) + rotation * new Vector3(1.25f, 0f, 0f);
 
-            Place("SM_Bld_House_ExteriorWall_GroundFloor_Window_01", position, rotationY, parent);
+            var wall = Place("SM_Bld_House_ExteriorWall_GroundFloor_Window_01", position, rotationY, parent);
             Place("SM_Bld_House_Window_01", position, rotationY, parent);
             Place("SM_Bld_House_Window_Curtains_01", position, rotationY, parent);
+            return wall;
         }
 
         /// <summary>
         /// Pose un panneau de mur **par son centre**. Le pivot Synty étant sur le bord
         /// droit, on décale d'un demi-panneau dans la direction locale +X.
         /// </summary>
-        private static void PlaceWall(Transform parent, float centreX, float centreZ, float rotationY)
+        private static GameObject PlaceWall(Transform parent, float centreX, float centreZ, float rotationY)
         {
             var rotation = Quaternion.Euler(0f, rotationY, 0f);
             var offset = rotation * new Vector3(1.25f, 0f, 0f);
-            Place("SM_Bld_House_InteriorWall_01",
+            return Place("SM_Bld_House_InteriorWall_01",
                 new Vector3(centreX, 0f, centreZ) + offset, rotationY, parent);
         }
 

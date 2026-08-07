@@ -27,6 +27,10 @@ namespace PensionRoyale
         [SerializeField] private RoomDefinition[] roomDefinitions;
         [SerializeField] private DecorItem[] decorItems;
 
+        [SerializeField, Tooltip("Accessoires à porter. Générés par « Pension Royale > " +
+                                 "Générer les accessoires ».")]
+        private DogAccessory[] accessories;
+
         [Header("Scène")]
         [SerializeField] private DogPool pool;
         [SerializeField] private CameraRig cameraRig;
@@ -64,7 +68,8 @@ namespace PensionRoyale
         private void Awake()
         {
             var save = SaveSystem.Load(SavePath) ?? new SaveGame();
-            Game = new PensionGame(save, breeds, traits, needSettings, roomDefinitions, decorItems);
+            Game = new PensionGame(save, breeds, traits, needSettings, roomDefinitions,
+                decorItems, accessories);
 
             if (cameraRig != null)
             {
@@ -240,6 +245,67 @@ namespace PensionRoyale
             return true;
         }
 
+        /// <summary>
+        /// Achète un accessoire et le fait porter dans la foulée au chien choisi.
+        ///
+        /// Les deux gestes sont séparés côté règles, mais réunis ici : à l'écran, on
+        /// achète un collier **pour ce chien-là**, qu'on est en train de regarder. Les
+        /// dissocier obligerait à un second geste dont personne ne comprendrait l'intérêt.
+        /// </summary>
+        public bool BuyAndWearAccessory(string accessoryId)
+        {
+            if (Selected == null || !Selected.IsBound)
+            {
+                return false;
+            }
+
+            var owned = Game.Save.Inventory.Owns(accessoryId);
+
+            if (!owned && Game.BuyAccessory(accessoryId) != Shop.PurchaseResult.Ok)
+            {
+                return false;
+            }
+
+            if (!Game.WearAccessory(Selected.Instance.Id, accessoryId))
+            {
+                return false;
+            }
+
+            RefreshAccessories(Selected);
+            Save();
+            Changed?.Invoke();
+            return true;
+        }
+
+        public bool RemoveAccessory(string accessoryId)
+        {
+            if (Selected == null || !Selected.IsBound
+                || !Game.RemoveAccessory(Selected.Instance.Id, accessoryId))
+            {
+                return false;
+            }
+
+            RefreshAccessories(Selected);
+            Save();
+            Changed?.Invoke();
+            return true;
+        }
+
+        /// <summary>
+        /// Remet la coque en accord avec ce que le chien porte. À rappeler après chaque
+        /// changement, et à chaque fois qu'une coque est liée : le pool la recycle, donc
+        /// elle arrive avec les accessoires du chien précédent.
+        /// </summary>
+        private void RefreshAccessories(DogView view)
+        {
+            if (view == null || !view.IsBound)
+            {
+                return;
+            }
+
+            view.ShowAccessories(Game.Accessories.ResolveWornMeshes(view.Instance, view.Breed));
+        }
+
         /// <summary>Achète une décoration au catalogue courant. Voir <see cref="Accept"/> : même
         /// forme, la logique reste dans <see cref="PensionGame"/>.</summary>
         public PurchaseResult BuyDecor(string itemId)
@@ -358,7 +424,7 @@ namespace PensionRoyale
         /// </summary>
         private void FollowCameraSelection()
         {
-            if (cameraRig == null || (Selected != null && Selected.IsBound))
+            if (cameraRig == null)
             {
                 return;
             }
@@ -368,32 +434,81 @@ namespace PensionRoyale
             var looked = camera.position + camera.forward * 4f;
             looked.y = 0f;
 
-            DogView best = null;
-            var bestDistance = 6f * 6f;
+            var view = FindDogOfNearestRoom(looked);
 
-            foreach (var pair in _views)
+            // Aucune chambre ici : on lâche le chien précédent. Sans ça sa fiche et ses
+            // croquettes le suivaient d'une pièce à l'autre, et on se retrouvait avec la
+            // fiche d'un pensionnaire posée devant le bureau de l'accueil.
+            if (view == null)
             {
-                var view = pair.Value;
+                if (Selected != null)
+                {
+                    Select(null, false);
+                }
 
-                if (view == null || !view.IsBound)
+                return;
+            }
+
+            if (Selected != view)
+            {
+                Select(view, false);
+            }
+        }
+
+        /// <summary>
+        /// L'occupant de la chambre dont l'ancrage est le plus proche d'un point, ou null
+        /// si ce point ne tombe dans aucune chambre.
+        ///
+        /// On passe par la chambre et non par la distance au chien : « le chien le plus
+        /// proche dans six mètres » traversait les cloisons, et l'accueil comme le jardin
+        /// n'ont pas de chien à eux.
+        /// </summary>
+        private DogView FindDogOfNearestRoom(Vector3 point)
+        {
+            if (roomAnchors == null || roomDefinitions == null)
+            {
+                return null;
+            }
+
+            // Un peu plus d'une demi-chambre : au-delà, le point regardé appartient déjà à
+            // la pièce d'à côté.
+            var bestDistance = 2.6f * 2.6f;
+            RoomDefinition best = null;
+
+            for (var i = 0; i < roomDefinitions.Length && i < roomAnchors.Length; i++)
+            {
+                if (roomDefinitions[i] == null || roomAnchors[i] == null)
                 {
                     continue;
                 }
 
-                var delta = view.transform.position - looked;
+                var delta = roomAnchors[i].position - point;
                 delta.y = 0f;
 
                 if (delta.sqrMagnitude < bestDistance)
                 {
                     bestDistance = delta.sqrMagnitude;
-                    best = view;
+                    best = roomDefinitions[i];
                 }
             }
 
-            if (best != null)
+            var state = best != null ? Game.Rooms.FindState(best.RoomId) : null;
+
+            if (state == null)
             {
-                Select(best, false);
+                return null;
             }
+
+            foreach (var dogId in state.OccupantDogIds)
+            {
+                if (_views.TryGetValue(dogId, out var occupant)
+                    && occupant != null && occupant.IsBound)
+                {
+                    return occupant;
+                }
+            }
+
+            return null;
         }
 
         /// <summary>Renvoie vrai si un chien a effectivement été envoyé vers l'objet.</summary>
@@ -699,6 +814,10 @@ namespace PensionRoyale
                 }
 
                 _views.Add(dog.Id, view);
+
+                // La coque sort du pool avec les accessoires du chien précédent : elle
+                // n'est remise en accord qu'ici, au moment où on sait enfin qui elle est.
+                RefreshAccessories(view);
 
                 // Le chien se promène chez lui. Le rayon reste largement en deçà de la
                 // demi-chambre : le déplacement est en ligne droite et sans évitement, et

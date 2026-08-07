@@ -153,6 +153,37 @@ namespace PensionRoyale.Dogs
         }
 
         /// <summary>
+        /// Montre exactement ces accessoires-là, et aucun autre.
+        ///
+        /// On éteint tout avant d'allumer : la coque est recyclée par le pool, et le chien
+        /// précédent laisserait son gilet sur le suivant. C'est le même raisonnement que
+        /// pour les maillages de race, et la même conséquence si on l'oublie.
+        ///
+        /// Le maillage de race n'est jamais touché : <see cref="IndexParts"/> les indexe
+        /// tous ensemble, alors on épargne explicitement celui qui est allumé.
+        /// </summary>
+        public void ShowAccessories(IReadOnlyList<string> meshNames)
+        {
+            foreach (var pair in _parts)
+            {
+                if (pair.Value != null && pair.Value != _activeBody)
+                {
+                    pair.Value.gameObject.SetActive(false);
+                }
+            }
+
+            if (meshNames == null)
+            {
+                return;
+            }
+
+            for (var i = 0; i < meshNames.Count; i++)
+            {
+                SetAttachment(meshNames[i], true);
+            }
+        }
+
+        /// <summary>
         /// Vrai pendant une séquence qui a une fin et un rappel : le repas, aujourd'hui.
         /// Le repos et la marche n'en sont pas, ils durent tant qu'on ne dit rien.
         /// </summary>

@@ -33,6 +33,7 @@ namespace PensionRoyale
         private readonly TraitTable _traits;
         private readonly NeedSettings _needs;
         private readonly DecorShop _shop;
+        private readonly AccessoryShop _accessories;
 
         /// <summary>Passés déjà composés, indexés par la graine du séjour.</summary>
         private readonly Dictionary<int, DogBackground> _backgrounds =
@@ -44,19 +45,22 @@ namespace PensionRoyale
         private readonly Dictionary<string, int> _playCounts = new Dictionary<string, int>();
 
         public PensionGame(SaveGame save, BreedDatabase breeds, TraitTable traits,
-            NeedSettings needs, IEnumerable<RoomDefinition> roomDefinitions, IEnumerable<DecorItem> decor)
+            NeedSettings needs, IEnumerable<RoomDefinition> roomDefinitions,
+            IEnumerable<DecorItem> decor, IEnumerable<DogAccessory> accessories = null)
         {
             Save = save ?? new SaveGame();
             _breeds = breeds;
             _traits = traits;
             _needs = needs;
             _shop = new DecorShop(decor);
+            _accessories = new AccessoryShop(accessories);
             Rooms = new PensionRooms(roomDefinitions, Save.Rooms);
         }
 
         public SaveGame Save { get; }
         public PensionRooms Rooms { get; }
         public DecorShop Shop => _shop;
+        public AccessoryShop Accessories => _accessories;
         public BreedDatabase Breeds => _breeds;
         public Wallet Wallet => Save.Wallet;
         public ArrivalQueue Queue => Save.Queue;
@@ -322,6 +326,33 @@ namespace PensionRoyale
 
             return stay != null && StayTaskGenerator.Report(stay.Tasks, StayTaskType.Play);
         }
+
+        // ------------------------------------------------------------- accessoires
+
+        /// <summary>
+        /// Achète un accessoire, sans le faire porter. Les deux gestes sont séparés parce
+        /// qu'un accessoire acheté appartient à la pension et non à un chien : on peut le
+        /// passer d'un pensionnaire à l'autre au fil des séjours.
+        /// </summary>
+        public PurchaseResult BuyAccessory(string accessoryId) =>
+            _accessories.Buy(accessoryId, Wallet, Save.Inventory);
+
+        /// <summary>
+        /// Fait porter un accessoire déjà acheté. Renvoie faux si le chien est inconnu ou
+        /// si l'accessoire n'appartient pas encore à la pension.
+        /// </summary>
+        public bool WearAccessory(string dogId, string accessoryId)
+        {
+            if (!Save.Inventory.Owns(accessoryId))
+            {
+                return false;
+            }
+
+            return _accessories.Wear(FindDog(dogId), accessoryId);
+        }
+
+        public bool RemoveAccessory(string dogId, string accessoryId) =>
+            _accessories.Remove(FindDog(dogId), accessoryId);
 
         /// <summary>Libellé court d'un soin, pour les boutons.</summary>
         public static string CareLabel(StayTaskType type)
