@@ -417,11 +417,7 @@ namespace PensionRoyale.EditorTools
                 PlaceWall(bathroom, left + totalWidth + panel * (i + 0.5f), roomSize, 0f);
             }
 
-            Place("SM_Prop_Bath_01", new Vector3(bathX, 0f, roomSize * 0.55f), 0f, bathroom);
-            Place("SM_Prop_BathroomSink_01", new Vector3(bathX + 1.8f, 0f, roomSize - 1f), -90f, bathroom);
-            Place("SM_Prop_BathroomRug_01", new Vector3(bathX, 0.01f, 0.8f), 0f, bathroom);
-            Place("SM_Prop_Bucket_01", new Vector3(bathX - 1.9f, 0f, 1.2f), 25f, bathroom);
-            Place("SM_Prop_Brush_Round_01", new Vector3(bathX - 1.6f, 0f, 2.2f), 0f, bathroom);
+            BuildBathroom(bathroom, bathX, roomSize);
 
             // --- Le jardin, DEVANT la maison et à ciel ouvert. ---
             var garden = new GameObject("Jardin").transform;
@@ -787,6 +783,128 @@ namespace PensionRoyale.EditorTools
             RenderSettings.ambientSkyColor = new Color(0.55f, 0.60f, 0.66f);
             RenderSettings.ambientEquatorColor = new Color(0.48f, 0.47f, 0.44f);
             RenderSettings.ambientGroundColor = new Color(0.33f, 0.30f, 0.26f);
+        }
+
+        /// <summary>
+        /// Meuble la salle de bain. C'est la seule pièce qui avait son point de vue sans
+        /// avoir son décor : la caméra se posait devant une chambre vide.
+        ///
+        /// Tout est calé sur le cadrage réel du point de vue, pas sur un plan de dessus.
+        /// La caméra est à (centreX, 2,6, -2,2) et vise (centreX, 0,5, 2,6), soit 23,6°
+        /// de plongée. Conséquences mesurées, à 45° de champ vertical et en 16/9 :
+        /// le bas du cadre tombe sur le sol à z = 0,3, le haut coupe le mur du fond à
+        /// 2,46 m, et la largeur visible passe de ±2,0 m devant à ±5,8 m au fond. Donc
+        /// **la bande z ∈ [0,5 ; 5] est entièrement à l'écran sur toute la largeur**, et
+        /// rien au-dessus de 2,46 m au fond ne sera jamais vu.
+        /// </summary>
+        private static void BuildBathroom(Transform bathroom, float centreX, float roomSize)
+        {
+            // Les faces intérieures, mesurées puis corrigées par le contrôleur : le panneau
+            // Synty fait 2,50 × 2,90 avec 0,20 m d'épaisseur, et cette épaisseur part vers
+            // **+X monde** une fois le panneau tourné à 90°. Les deux cloisons latérales
+            // sont posées à x = centreX ± 2,50, donc celle de gauche mange 20 cm *dans* la
+            // pièce et celle de droite les rejette dehors. La salle de bain n'est pas
+            // symétrique autour de centreX : 4,80 m utiles, de -2,30 à +2,50.
+            //
+            // Je l'avais d'abord lue à l'envers, et le contrôle « mur traversé » a sorti
+            // sept objets collés au mur de gauche. C'est le seul sens vérifié.
+            const float wallLeft = -2.3f;
+            const float wallRight = 2.5f;
+            const float wallBack = 5f;   // face intérieure du mur du fond
+
+            Vector3 P(float dx, float y, float z) => new Vector3(centreX + dx, y, z);
+
+            // --- Le fond de la pièce, plein cadre : c'est là que le regard tombe. ---
+            // La douche occupe l'angle du fond à gauche. Mesurée à 2,37 m de haut, elle
+            // reste sous les 2,46 m que le cadre laisse voir du mur du fond : c'est le
+            // seul objet assez grand pour tenir cet angle sans être coupé.
+            Place("SM_Prop_Shower_02", P(-1.55f, 0f, 4.25f), 0f, bathroom);
+            Place("SM_Prop_Drain_01", P(-1.95f, 0.01f, 3.3f), 0f, bathroom);
+
+            // L'évier de buanderie sert de table de toilettage : 1,00 × 1,70 × 0,79, pivot
+            // au sol, tourné à 180° pour que sa profondeur parte vers le mur.
+            Place("SM_Prop_Laundry_Sink_01", P(0.25f, 0f, 4.55f), 180f, bathroom);
+            Place("SM_Prop_RubbishBin_Small_01", P(-0.6f, 0f, 4.6f), 0f, bathroom);
+            Place("SM_Prop_Shelf_01_Combined", P(1.92f, 0f, 4.72f), 180f, bathroom);
+
+            // Les serviettes rangées sur le dessus de l'étagère, mesuré à 1,85 m : c'est
+            // encore sous les 2,46 m visibles, donc elles se lisent.
+            Place("SM_Prop_Laundry_Pile_01", P(1.92f, 1.85f, 4.72f), 12f, bathroom);
+
+            // L'horloge comble le seul vide du mur du fond, entre l'évier et l'étagère.
+            // Pivot au centre en hauteur : à 2,15 m elle occupe 1,91 à 2,39 m, soit juste
+            // sous la coupe du cadre.
+            Place("SM_Prop_Clock_01", P(0.85f, 2.15f, wallBack), 180f, bathroom);
+
+            // --- Le mur de droite. ---
+            // Le lavabo a son **pivot à mi-hauteur** (-0,61 à +0,61) : posé à y = 0 il
+            // s'enfonce d'un demi-mètre dans le sol, ce qu'il faisait jusqu'ici. À 0,61 sa
+            // base touche le sol et son plan de travail arrive à 1,22 m.
+            Place("SM_Prop_BathroomSink_01", P(2.2f, 0.61f, 3.45f), -90f, bathroom);
+            Place("SM_Item_Soap_02", P(2.1f, 1.22f, 3.25f), 0f, bathroom);
+            Place("SM_Prop_Brush_Square_01", P(2.25f, 1.31f, 3.65f), 20f, bathroom);
+
+            // Le miroir : 6 cm d'épaisseur à partir de son pivot, donc posé pile sur la
+            // face du mur. Centré à 1,80 m il démarre à 1,20, juste au-dessus du lavabo.
+            Place("SM_Prop_Mirror_01", P(wallRight, 1.85f, 3.45f), -90f, bathroom);
+            Place("SM_Prop_TowelRack_02", P(2.43f, 1.3f, 1.75f), -90f, bathroom);
+
+            // --- Le mur de gauche. ---
+            // L'étagère murale a son **pivot sur le dessus** (-0,35 à 0) : la valeur en y
+            // est donc la hauteur du plateau, pas celle de la fixation. D'où les 1,72 m
+            // repris tels quels par les flacons posés dessus.
+            // L'étagère s'arrête à z = 3,55 : au-delà elle rentrerait dans la cabine de
+            // douche, qui démarre à 3,62.
+            Place("SM_Gen_Prop_Shelf_01", P(wallLeft, 1.72f, 2.75f), 90f, bathroom);
+            Place("SM_Gen_Prop_Bottle_01", P(-2.08f, 1.72f, 2.3f), 15f, bathroom);
+            Place("SM_Gen_Prop_Bottle_03", P(-2.1f, 1.72f, 2.55f), -25f, bathroom);
+            Place("SM_Gen_Prop_Bottle_05", P(-2.06f, 1.72f, 2.8f), 40f, bathroom);
+
+            // Le porte-serviettes reste sous l'étagère et devant elle en z : les deux sont
+            // sur le même mur et se traverseraient sinon.
+            Place("SM_Prop_TowelRack_01", P(-2.22f, 1.25f, 1.45f), 90f, bathroom);
+
+            // Le seau a lui aussi son pivot au centre (-0,28 à +0,26), d'où le y = 0,28.
+            Place("SM_Prop_Bucket_01", P(-1.85f, 0.28f, 1.75f), 25f, bathroom);
+
+            // --- Le centre, et l'accès à la baignoire. ---
+            // La baignoire fait 2,51 × 1,30 pour 1,20 m de haut, pivot au centre. Décalée
+            // d'un quart de mètre à gauche du milieu utile de la pièce, parce que le lavabo
+            // et le tabouret mangent le côté droit, et pivotée de 8° pour se lire en
+            // trois-quarts depuis le point de vue plutôt que de face.
+            //
+            // Toute la bande z < 1,7 devant elle reste **libre jusqu'au couloir** : c'est
+            // par là qu'on l'aborde, et c'est cohérent avec le fait qu'on parte ensuite
+            // dans la scène du bain. Rien de haut n'est posé devant, sinon le geste de
+            // sélection viserait un meuble.
+            Place("SM_Prop_Bath_01", P(-0.15f, 0f, 2.55f), -8f, bathroom);
+            // Le savon sur le rebord, à 0,62 m. Les 1,20 m du gabarit de la baignoire sont
+            // la hauteur du **mitigeur**, pas du rebord : le savon posé là flottait en
+            // l'air, à un demi-mètre au-dessus de la cuve. Le plan d'eau du prefab est à
+            // 0,56 m, le rebord juste au-dessus. Il est aligné sur les 8° de la baignoire,
+            // sinon il déborde d'une bande de rebord large de 11 cm seulement.
+            Place("SM_Item_Soap_01", P(-1.33f, 0.62f, 2.72f), 82f, bathroom);
+
+            // Le tabouret du toiletteur, côté droit de la baignoire, avec sa pile de
+            // serviettes posée sur son assise mesurée à 0,70 m.
+            Place("SM_Prop_Stool_01", P(1.65f, 0f, 2.5f), 15f, bathroom);
+            Place("SM_Prop_Laundry_Pile_01", P(1.65f, 0.7f, 2.5f), 35f, bathroom);
+            Place("SM_Prop_Scales_01", P(2.25f, 0.02f, 2.8f), 0f, bathroom);
+
+            // --- L'avant de la pièce, qui occupe le bas du cadre. ---
+            Place("SM_Prop_BathroomRug_01", P(-0.1f, 0.01f, 1.15f), 5f, bathroom);
+            Place("SM_Prop_Brush_Round_01", P(-0.75f, 0.07f, 1.45f), 40f, bathroom);
+            Place("SM_Prop_LaundryBin_01", P(1.85f, 0f, 1.55f), -20f, bathroom);
+
+            // L'écuelle d'eau du chien qu'on toilette, hors du tapis pour ne pas s'y
+            // enfoncer.
+            Place("SM_Prop_Bowl_Metal_01", P(-1.35f, 0f, 1.25f), 0f, bathroom);
+
+            // Les deux angles avant tombent pile dans les coins bas du cadre, là où le vide
+            // se remarque le plus. Deux plantes de gabarits différents, pas la même deux
+            // fois : la symétrie parfaite se voit autant que le vide.
+            Place("SM_Prop_PotPlant_03", P(-2f, 0f, 0.7f), 0f, bathroom);
+            Place("SM_Prop_PotPlant_01", P(2.25f, 0f, 0.65f), 0f, bathroom);
         }
 
         /// <summary>
