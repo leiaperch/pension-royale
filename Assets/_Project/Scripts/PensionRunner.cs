@@ -392,7 +392,7 @@ namespace PensionRoyale
 
             if (best != null)
             {
-                Select(best);
+                Select(best, false);
             }
         }
 
@@ -632,7 +632,13 @@ namespace PensionRoyale
             view.Instance.AddAffinity(0.01f);
         }
 
-        public void Select(DogView view)
+        /// <param name="moveCamera">
+        /// Faux quand la sélection vient du jeu et non du doigt. Le chien de la pièce
+        /// qu'on regarde est choisi tout seul, pour que les outils soient là ; si cette
+        /// sélection-là déplaçait la caméra, elle arracherait la joueuse à la pièce
+        /// qu'elle vient de choisir aux flèches, ce qui est exactement ce qui arrivait.
+        /// </param>
+        public void Select(DogView view, bool moveCamera = true)
         {
             if (Selected == view)
             {
@@ -641,9 +647,9 @@ namespace PensionRoyale
 
             Selected = view;
 
-            // Sélectionner un chien, c'est vouloir s'en occuper : la caméra plonge sur
-            // sa chambre. Désélectionner ramène à la vue d'ensemble.
-            if (cameraRig != null)
+            // Sélectionner un chien au doigt, c'est vouloir s'en occuper : la caméra
+            // s'approche. Désélectionner revient au cadrage de la pièce.
+            if (cameraRig != null && moveCamera)
             {
                 if (view != null && view.IsBound)
                 {

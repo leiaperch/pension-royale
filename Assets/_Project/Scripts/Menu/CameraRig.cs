@@ -54,12 +54,15 @@ namespace PensionRoyale.Menu
         /// <summary>Levé sur un vrai tap, avec ce qui a été touché (null si le vide).</summary>
         public event Action<Collider> Tapped;
 
-        [Header("Mise au point sur une chambre")]
-        [SerializeField, Tooltip("Hauteur de la caméra quand elle plonge sur une chambre.")]
-        private float focusHeight = 4.2f;
+        [Header("Mise au point sur un chien")]
+        [SerializeField, Tooltip("Hauteur de la caméra au-dessus du chien qu'elle regarde. " +
+                                 "Réglée pour une caméra qui est déjà dans la pièce : à " +
+                                 "4,20 m, l'ancienne valeur de la vue d'ensemble, choisir " +
+                                 "un chien faisait bondir la caméra au-dessus des murs.")]
+        private float focusHeight = 1.5f;
 
         [SerializeField, Tooltip("Recul par rapport au chien, pour le voir de trois quarts.")]
-        private float focusDistance = 3.6f;
+        private float focusDistance = 2.6f;
 
         [SerializeField] private float focusSpeed = 4.5f;
 

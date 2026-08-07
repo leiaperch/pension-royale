@@ -9,9 +9,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: dbcc827ec1c43c445bf6e9c882ec46df, type: 3}
   m_Name: Trait_boueux
-  m_EditorClassIdentifier: PensionRoyale.Runtime:PensionRoyale.Dogs:DogTrait
+  m_EditorClassIdentifier: 
   data:
     id: boueux
     fragment: "il a trouv\xE9 la seule flaque de boue du quartier avant d'arriver"

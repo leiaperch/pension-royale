@@ -95,21 +95,30 @@ namespace PensionRoyale.Interactions
             var start = dog.Instance.GetNeed(NeedType.Cleanliness);
             var count = Mathf.Max(3, Mathf.RoundToInt(maxDirtSpots * (1f - start)));
 
+            // Le chien reste animé pendant le bain.
+            //
+            // Il était figé à vitesse nulle, pour que les taches ne bougent pas sous le
+            // doigt. Le résultat était une statue dans une baignoire : plus rien ne
+            // bougeait à l'écran, et la scène avait l'air cassée. Les taches sont
+            // accrochées aux os, donc elles suivent le pelage — c'était le seul vrai
+            // motif de le figer, et il ne tient pas.
+            var animator = dog.GetComponent<Animator>();
+
+            if (animator != null)
+            {
+                animator.speed = 1f;
+
+                // Une image évaluée avant de projeter les taches. Sans elle, on les pose
+                // sur la pose de bind du maillage alors que l'écran affiche déjà la
+                // première image du repos : elles atterrissent à côté du pelage.
+                animator.Update(0f);
+            }
+
             // L'avancement est dimensionné sur le nombre de taches **réellement** posées :
             // certaines facettes sont écartées, et une case fantôme empêcherait le bain
             // de se terminer.
             var placed = SpawnSpots(count);
             Progress = new ScrubProgress(placed, start);
-
-            // Le chien se tient tranquille pendant qu'on le savonne : un chien qui
-            // marche dans sa baignoire est absurde, et ça ferait bouger les taches sous
-            // le doigt. Il retrouve son animation pour se secouer.
-            var animator = dog.GetComponent<Animator>();
-
-            if (animator != null)
-            {
-                animator.speed = 0f;
-            }
 
             Phase = BathPhase.Soaping;
         }

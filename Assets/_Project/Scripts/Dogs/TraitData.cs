@@ -110,11 +110,4 @@ namespace PensionRoyale.Dogs
         }
     }
 
-    /// <summary>Enveloppe ScriptableObject, pour éditer les traits dans l'inspecteur.</summary>
-    [CreateAssetMenu(fileName = "Trait_", menuName = "Pension Royale/Trait", order = 3)]
-    public class DogTrait : ScriptableObject
-    {
-        [SerializeField] private TraitData data = new TraitData();
-        public TraitData Data => data;
-    }
 }
