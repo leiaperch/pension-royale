@@ -1,6 +1,6 @@
 # Passation
 
-État au 2026-08-08, 65 commits. À lire avant de reprendre.
+État au 2026-08-08, 68 commits. À lire avant de reprendre.
 
 ## L'objectif tel qu'il est maintenant posé
 
@@ -27,9 +27,10 @@ n'aurait pas donnés : les traits sans script, et la caméra arrachée hors de l
 la sélection automatique. Les deux sont corrigés et revérifiés en jeu — la caméra reste à
 2,60 m sur son point de vue, l'étagère d'outils est visible, un chien est choisi.
 
-**La suite EditMode n'a pas pu être relancée après ces corrections** : le pont coplay est
-tombé sur son lancement, et son rapport est resté sur « en cours ». Elle passait à 135
-réussis, 0 échec juste avant.
+**La suite EditMode n'a pas pu être relancée après les derniers travaux** : le pont coplay
+tombe sur son lancement, et son rapport reste sur « en cours ». Dernier chiffre confirmé :
+**140 réussis, 0 échec**, avant l'ajout de `AccessoryShopTests` (6 tests de plus, jamais
+exécutés). C'est la première chose à relancer.
 
 L'ordre qui couvre le plus de terrain en une fois :
 
@@ -136,16 +137,42 @@ variante de corps. **Rien à modéliser** : vendre un gilet revient à en allume
 contient vraiment, pour les 4 races × 6 gilets et les 3 tailles × 4 accessoires de tête.
 Sans ces tests, un motif faux ne planterait pas : il vendrait un accessoire invisible.
 
-### Reste à faire, dans l'ordre
-1. **Faire apparaître les décos posées.** `DecorItem.Prefab` n'est instancié **nulle part**.
-   Il faut un composant qui lise les `PlacedDecor` d'une pièce et les instancie à leur
-   position locale, en suivant achats et déplacements. Sans ça, rien n'est visible même
-   acheté et posé.
-2. **L'écran à deux onglets**, avec la pose à la Sims (fantôme qui suit le doigt, rotation,
-   validation) et l'essayage sur le chien. Le glisser-déposer 3D existe déjà et est
-   réutilisable : `Interactions/WorldToolTray.cs`.
-3. **La peinture par pièce.** Les matériaux sont partagés entre pièces : il faut des
-   instances par pièce sans faire exploser le nombre de draw calls.
+### Aussi fait, et mesuré en jeu
+- `Rooms/RoomFurnishing.cs` instancie les décos posées à leur position locale et applique
+  la peinture. Écart mesuré entre position attendue et obtenue : **0,0000**. Vingt
+  rafraîchissements d'affilée ne reconstruisent rien (empreinte de l'état).
+- **La peinture est un `MaterialPropertyBlock`, et le choix est mesuré**, pas supposé :
+  il ne coûte aucun draw call mais **8 changements d'état**, parce que les renderers
+  concernés sortent du lot groupé. Une instance de matériau par pièce coûte 0 setPass mais
+  12 matériaux à créer, réassigner et détruire à chaque changement. Le tableau complet est
+  dans le rapport ; ne pas refaire ce choix à l'intuition.
+- `Shop/AccessoryShop.cs` + `Editor/AccessorySeeder.cs` : dix accessoires générés, un seul
+  par emplacement, et l'étal écarte ce que la race ne sait pas porter.
+- La fiche du chien et l'étagère d'outils **ne sortent plus du box** : la sélection passe
+  par la chambre dont l'ancrage est le plus proche, et lâche le chien en quittant la pièce.
+  Mesuré sur les neuf pièces : rien à l'Accueil, au Jardin ni à la Salle de bain.
+
+### Reste à faire
+1. **L'écran à deux onglets**, le vrai morceau : pose à la Sims (fantôme qui suit le doigt,
+   rotation, validation) et essayage sur le chien. Le glisser-déposer 3D existe déjà et est
+   réutilisable : `Interactions/WorldToolTray.cs`. Les briques sont toutes là.
+2. **Câbler `accessories` sur le runner** dans `PensionSceneBuilder` : le champ existe et
+   le catalogue aussi, mais le constructeur ne le remplit pas encore. Sans ça, l'étal des
+   accessoires est vide en jeu.
+3. **`MoveDecor` ne rafraîchit rien.** `PensionRooms.MoveDecor` ne lève pas `Changed` : il
+   faudra soit une méthode sur `PensionRunner` qui la lève, soit un appel direct à
+   `RoomFurnishing.Refresh()` depuis l'écran d'aménagement.
+4. L'accueil et la salle de bain ont un `RoomFurnishing` câblé mais **pas de
+   `RoomDefinition`**, donc pas d'état : ils resteront inertes tant qu'on ne leur en donne
+   pas une. Rien à refaire côté scène ce jour-là.
+
+### Deux choses vues et non expliquées
+- **Au tout premier lancement, la partie est partie seule dans la scène `Bain`**, sans
+  qu'on touche à rien. Redémarrer suffit. Observé une fois, jamais reproduit ; ça sent le
+  `BathHandoff` resté en attente ou un bouton de la fiche déclenché tout seul.
+- Les dix `DecorItem` n'ont pas été vérifiés un par un : `RoomFurnishing` journalise un
+  avertissement pour tout objet sans prefab, c'est le premier endroit où regarder si une
+  décoration achetée n'apparaît pas.
 
 ## À faire, par ordre d'importance
 
