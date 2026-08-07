@@ -20,6 +20,17 @@ accueil, quatre chambres, salle de bain, deux chenils, jardin. Toute la concepti
 précède cette découverte supposait une vue d'ensemble, donc **méfiance sur tout ce qui
 date d'avant**.
 
+## À FAIRE EN PREMIER : régénérer la scène
+
+Trois écrans viennent d'être ajoutés au constructeur (`HudUI`, `StayEndUI`, `ShopUI`)
+mais **la scène n'a pas été régénérée depuis** : le pont coplay est tombé avant. Tant
+qu'on n'a pas relancé `Pension Royale > Tout reconstruire`, ils n'existent pas en jeu.
+Vérifié : `Pension.unity` ne contient ni « Bandeau », ni « Boutique », ni « Départs ».
+
+Dans la foulée, la suite EditMode est restée bloquée sur « en cours » : son rapport
+n'a pas été écrit, et les 132 tests attendus **n'ont pas été revus** depuis les
+corrections. Les 129 précédents passaient.
+
 ## À faire, par ordre d'importance
 
 1. **Naviguer entre les pièces — fait, mais pas vu en jeu.** `UI/RoomNavUI.cs` pose deux
@@ -66,10 +77,13 @@ classe avec une méthode `public static Execute()`.
   2,50 m de large avec le **pivot sur le bord gauche**. Les barrières du chenil ont
   débordé pendant deux passes pour cette raison.
 - **Le pont coplay meurt en mode Play** et ne revient qu'après un arrêt manuel.
-- **`capture_ui_canvas` tue le pont aussi**, et pas seulement en mode Play. Le premier
-  appel passe, le suivant part en `DestroyImmediate` sur sa caméra jetable et ne rend
-  jamais la main ; toutes les commandes coplay expirent ensuite. Unity reste vivant.
-  Une capture par session, et sauver le travail avant de la demander.
+- **Le pont coplay tombe sur les appels longs**, et pas seulement en mode Play. Deux
+  cas payés : la **seconde** `capture_ui_canvas` d'une session (la première passe, la
+  suivante part en `DestroyImmediate` sur sa caméra jetable et ne rend jamais la main),
+  et le **lancement de la suite EditMode**, qui laisse en prime son rapport bloqué sur
+  « en cours ». Ensuite toutes les commandes coplay expirent à 60 s alors qu'Unity
+  reste vivant et au repos — le processus répond, c'est le pont qui est mort.
+  Committer avant chacun de ces deux appels.
 - **Une modification de script n'est pas prise en compte par `execute_script`** tant
   qu'Unity n'a pas repris le focus. Forcer avec `AssetDatabase.Refresh(ForceUpdate)` +
   `CompilationPipeline.RequestScriptCompilation()`, sinon le constructeur de scène tourne
@@ -104,5 +118,13 @@ La règle : corriger un seul écart à la fois, relancer, comparer. Voir
   chenil et le chien de départ. À lancer en premier.
 - Les flèches de navigation n'ont **jamais été cliquées** en jeu, seulement construites et
   capturées en mode édition.
+- **Aucun des trois nouveaux écrans n'a été vu**, ni le bandeau, ni le départ, ni la
+  boutique : ils compilent, ils sont câblés dans le constructeur, et c'est tout.
+- Le repas réparé n'a pas été rejoué. Ce qui est établi tient au raisonnement et à la
+  lecture du code, pas à l'observation.
+- Les panneaux ne bloquent pas le doigt : `UIKit` pose ses images en `raycastTarget =
+  false`, donc un tapotement dans la boutique traverse et va aussi parler à la caméra.
+  Déjà vrai pour l'accueil avant ces écrans, mais ça se remarquera bien plus sur un
+  panneau modal.
 - L'arrivée d'un client à l'accueil n'a **jamais été observée** en jeu.
 - Le geste de brossage et le passage vers la scène du bain non plus.
