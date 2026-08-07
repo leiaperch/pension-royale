@@ -102,8 +102,8 @@ MonoBehaviour:
   quad: {fileID: 8171591033397930365}
   shapeVariants:
   - {fileID: 4300000, guid: ccd1ff4bb2fd6564e82c5a364d4f0313, type: 2}
-  - {fileID: -890135484611818599, guid: ccd1ff4bb2fd6564e82c5a364d4f0313, type: 2}
-  - {fileID: 7779827938871044554, guid: ccd1ff4bb2fd6564e82c5a364d4f0313, type: 2}
-  - {fileID: 7410135270481811330, guid: ccd1ff4bb2fd6564e82c5a364d4f0313, type: 2}
-  - {fileID: 7608598969693344846, guid: ccd1ff4bb2fd6564e82c5a364d4f0313, type: 2}
+  - {fileID: -681359079735932221, guid: ccd1ff4bb2fd6564e82c5a364d4f0313, type: 2}
+  - {fileID: 3268932200604313734, guid: ccd1ff4bb2fd6564e82c5a364d4f0313, type: 2}
+  - {fileID: 6549546166786680240, guid: ccd1ff4bb2fd6564e82c5a364d4f0313, type: 2}
+  - {fileID: -7147705271769905181, guid: ccd1ff4bb2fd6564e82c5a364d4f0313, type: 2}
   meshFilter: {fileID: 414373252012321251}

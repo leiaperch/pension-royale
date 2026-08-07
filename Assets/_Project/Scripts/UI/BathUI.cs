@@ -110,6 +110,43 @@ namespace PensionRoyale.UI
             gaugeRoot.anchorMax = new Vector2(0.5f, 1f);
             gaugeRoot.pivot = new Vector2(0.5f, 1f);
             gaugeRoot.anchoredPosition = new Vector2(0f, -32f);
+
+            // Deux quarts de tour, aux bords et à mi-hauteur, comme les flèches de
+            // navigation de la pension : même geste, même endroit, rien de nouveau à
+            // apprendre. Sans eux, les taches de l'autre flanc sont hors d'atteinte et le
+            // bain ne peut jamais se terminer.
+            // 45° par appui plutôt qu'un quart de tour : deux crans suffisent à passer
+            // d'un flanc à l'autre, et chaque cran reste assez petit pour qu'on suive le
+            // chien des yeux au lieu de se demander où on a atterri.
+            BuildTurnButton(parent, "‹", 0f, -45f);
+            BuildTurnButton(parent, "›", 1f, 45f);
+        }
+
+        /// <summary>Une flèche de rotation, ancrée sur un bord. 0 à gauche, 1 à droite.</summary>
+        private void BuildTurnButton(Transform parent, string glyph, float side, float degrees)
+        {
+            var button = UIKit.PillButton(parent, glyph, new Vector2(112f, 112f),
+                UIKit.Teal, UIKit.TealDark, Color.white,
+                () =>
+                {
+                    if (bath != null)
+                    {
+                        bath.OrbitView(degrees);
+                    }
+                });
+
+            var rect = button.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(side, 0.5f);
+            rect.anchorMax = new Vector2(side, 0.5f);
+            rect.pivot = new Vector2(side, 0.5f);
+            rect.anchoredPosition = new Vector2(side < 0.5f ? 36f : -36f, 0f);
+
+            // Le chevron n'occupe qu'un tiers de son cadratin : à la taille calculée par
+            // PillButton il ressemble à une virgule au milieu du bouton.
+            var label = button.GetComponentInChildren<Text>();
+            label.fontSize = 108;
+            label.rectTransform.offsetMin = new Vector2(-40f, -40f);
+            label.rectTransform.offsetMax = new Vector2(40f, 40f);
         }
     }
 }

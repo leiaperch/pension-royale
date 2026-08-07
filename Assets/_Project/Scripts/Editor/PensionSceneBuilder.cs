@@ -775,11 +775,17 @@ namespace PensionRoyale.EditorTools
             viewpoints.Add(MakeViewpoint("Salle de bain", new Vector3(bathX, 2.6f, -2.2f),
                 new Vector3(bathX, 0.5f, 2.6f), views));
 
+            // Les enclos sont **derrière** le mur du fond du bâtiment. Le point de vue était
+            // posé 1,4 m en deçà de leur entrée, donc du mauvais côté de ce mur : le rayon
+            // tiré dans son axe le heurtait à 1,3 m, et on ne voyait qu'une cloison. Mesuré.
+            // Il passe donc à l'intérieur de l'enclos, au premier tiers, et regarde vers le
+            // fond — le chien est entre les deux.
             for (var i = 0; i < kennelRooms.Count; i++)
             {
                 var x = kennelLeft + roomSize * (i + 0.5f);
-                viewpoints.Add(MakeViewpoint($"Chenil {i + 1}", new Vector3(x, 3.2f, kennelZ - 1.4f),
-                    new Vector3(x, 0.4f, kennelZ + kennelDepth * 0.6f), views));
+                viewpoints.Add(MakeViewpoint($"Chenil {i + 1}",
+                    new Vector3(x, 2.6f, kennelZ + kennelDepth * 0.15f),
+                    new Vector3(x, 0.4f, kennelZ + kennelDepth * 0.85f), views));
             }
 
             viewpoints.Add(MakeViewpoint("Jardin", new Vector3(0f, 3.6f, -3.2f),

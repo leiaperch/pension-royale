@@ -71,7 +71,25 @@ namespace PensionRoyale.Interactions
         public event System.Action Finished;
 
         private readonly List<DirtSpot> _spots = new List<DirtSpot>();
+        [Header("Rotation de la vue")]
+        [SerializeField, Tooltip("Débattement de part et d'autre du cadrage d'origine.")]
+        private float orbitRange = 85f;
+
+        [SerializeField, Tooltip("Hauteur en deçà de laquelle une tache est cachée par la " +
+                                 "paroi de la baignoire. Rebord mesuré à 0,74 m.")]
+        private float reachableHeight = 0.78f;
+
+        [SerializeField, Tooltip("Distance conservée entre la caméra et ce qu'elle " +
+                                 "rencontre en tournant. En deçà, elle rentre dans le mur.")]
+        private float wallMargin = 0.55f;
+
         private RuntimeAnimatorController _previousController;
+        private Coroutine _orbit;
+        private Coroutine _fidget;
+        private float _orbited;
+
+        /// <summary>Position de la caméra au démarrage, centre de l'arc atteignable.</summary>
+        private Vector3 _viewAxis;
 
         private void Awake()
         {
@@ -79,6 +97,86 @@ namespace PensionRoyale.Interactions
             {
                 bathCamera = Camera.main;
             }
+        }
+
+        /// <summary>
+        /// Fait tourner la vue autour du chien, d'un quart de tour à la fois.
+        ///
+        /// Les taches sont projetées tout autour du pelage : sans rotation, la moitié
+        /// d'entre elles sont de l'autre côté et le bain ne peut jamais se terminer.
+        ///
+        /// Par boutons et non au glissé : le glissé est déjà le geste du frottement, et
+        /// c'est le seul de la scène. Lui ajouter un second sens aurait demandé de
+        /// distinguer les deux à chaque image, sur le même doigt.
+        ///
+        /// Le pivot est le chien, pas la baignoire : c'est lui qu'on regarde, et tourner
+        /// autour d'un point décalé le ferait dériver hors du cadre.
+        /// </summary>
+        public void OrbitView(float degrees)
+        {
+            if (bathCamera == null || dog == null || _orbit != null)
+            {
+                return;
+            }
+
+            // Débattement borné de part et d'autre du cadrage d'origine. La baignoire est
+            // plaquée au mur du fond, robinet contre la cloison : il n'y a rien à voir
+            // par-derrière, et le tour complet ferait forcément passer la caméra dehors.
+            var wanted = Mathf.Clamp(_orbited + degrees, -orbitRange, orbitRange);
+
+            if (Mathf.Abs(wanted - _orbited) < 1f)
+            {
+                return;
+            }
+
+            var step = wanted - _orbited;
+            _orbited = wanted;
+            _orbit = StartCoroutine(OrbitRoutine(step));
+        }
+
+        private IEnumerator OrbitRoutine(float degrees)
+        {
+            var pivot = dog.transform.position + Vector3.up * 0.45f;
+            var start = bathCamera.transform.position;
+            var startRotation = bathCamera.transform.rotation;
+
+            var end = pivot + Quaternion.Euler(0f, degrees, 0f) * (start - pivot);
+
+            // La pièce fait cinq mètres et la baignoire n'est pas au centre : une orbite à
+            // rayon constant traverse le mur avant d'avoir fait un quart de tour. On tire
+            // donc un rayon du chien vers l'arrivée, et si quelque chose est plus près que
+            // la caméra, on la ramène en deçà. Elle se rapproche dans les angles étroits
+            // au lieu de passer au travers.
+            var flat = end - pivot;
+            flat.y = 0f;
+            var radius = flat.magnitude;
+
+            if (radius > 0.01f && Physics.Raycast(pivot, flat.normalized, out var hit, radius))
+            {
+                var safe = Mathf.Max(1.1f, hit.distance - wallMargin);
+                end = pivot + flat.normalized * safe + Vector3.up * (end.y - pivot.y);
+            }
+
+            var endRotation = Quaternion.LookRotation(pivot - end, Vector3.up);
+
+            // Un quart de tour posé d'un coup se lit comme un saut de caméra. Trois
+            // dixièmes de seconde suffisent à comprendre qu'on a tourné autour du chien.
+            const float duration = 0.32f;
+            var elapsed = 0f;
+
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                var t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration));
+
+                bathCamera.transform.position = Vector3.Slerp(start - pivot, end - pivot, t) + pivot;
+                bathCamera.transform.rotation = Quaternion.Slerp(startRotation, endRotation, t);
+                yield return null;
+            }
+
+            bathCamera.transform.position = end;
+            bathCamera.transform.rotation = endRotation;
+            _orbit = null;
         }
 
         /// <summary>Prépare et démarre un bain sur le chien assigné.</summary>
@@ -114,6 +212,11 @@ namespace PensionRoyale.Interactions
                 animator.Update(0f);
             }
 
+            // Mémorisé avant la première rotation : c'est le centre de l'arc que la
+            // caméra peut parcourir, donc la référence pour savoir quelle face du chien
+            // restera atteignable.
+            _viewAxis = bathCamera != null ? bathCamera.transform.position : transform.position;
+
             // L'avancement est dimensionné sur le nombre de taches **réellement** posées :
             // certaines facettes sont écartées, et une case fantôme empêcherait le bain
             // de se terminer.
@@ -121,6 +224,31 @@ namespace PensionRoyale.Interactions
             Progress = new ScrubProgress(placed, start);
 
             Phase = BathPhase.Soaping;
+            _fidget = StartCoroutine(FidgetRoutine());
+        }
+
+        /// <summary>
+        /// Fait bouger le chien pendant qu'on le savonne.
+        ///
+        /// L'animation de repos ne remue que la queue : le corps ne bouge pas d'un poil et
+        /// le chien a l'air posé là, éteint. On alterne donc avec la posture assise toutes
+        /// les quelques secondes. Le changement de silhouette suffit à le rendre vivant,
+        /// et les taches sont accrochées aux os : elles suivent le mouvement au lieu de
+        /// glisser sur le pelage.
+        /// </summary>
+        private IEnumerator FidgetRoutine()
+        {
+            while (Phase == BathPhase.Soaping)
+            {
+                yield return new WaitForSeconds(Random.Range(3.5f, 6.5f));
+
+                if (Phase != BathPhase.Soaping || dog == null || !dog.IsBound)
+                {
+                    yield break;
+                }
+
+                dog.PlayReaction(Random.Range(1.6f, 2.6f));
+            }
         }
 
         private void Update()
@@ -371,6 +499,34 @@ namespace PensionRoyale.Interactions
                 // ventre n'est ni visible ni atteignable au doigt, elle donne juste
                 // l'impression que le chien n'est pas sale.
                 if (worldNormal.y < -0.15f)
+                {
+                    continue;
+                }
+
+                // Rien sous le rebord de la baignoire, mesuré à 0,74 m. La paroi cache
+                // tout ce qui est en dessous : la tache existe, compte dans l'avancement,
+                // et ne peut jamais être frottée. Le bain devient alors impossible à
+                // terminer sans qu'on comprenne pourquoi.
+                if (worldCentre.y < reachableHeight)
+                {
+                    continue;
+                }
+
+                // Rien non plus sur le flanc opposé à l'arc que la caméra peut atteindre.
+                // La rotation ouvre 85° de part et d'autre du cadrage d'origine, pas le
+                // tour complet : au-delà, la facette est derrière le chien pour toujours.
+                var toStart = _viewAxis - worldCentre;
+                toStart.y = 0f;
+
+                var facing = worldNormal;
+                facing.y = 0f;
+
+                // Seuil positif, et non « pas trop de dos » : une facette perpendiculaire
+                // au regard est déjà rasante, on la frotte de profil sans jamais la voir
+                // franchement. Mesuré à -0,25, la moitié des taches restaient hors
+                // d'atteinte ; il faut exiger qu'elles regardent vraiment vers l'arc.
+                if (toStart.sqrMagnitude > 0.0001f && facing.sqrMagnitude > 0.0001f
+                    && Vector3.Dot(facing.normalized, toStart.normalized) < 0.15f)
                 {
                     continue;
                 }
