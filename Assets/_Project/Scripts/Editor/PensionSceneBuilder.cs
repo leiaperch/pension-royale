@@ -101,33 +101,82 @@ namespace PensionRoyale.EditorTools
             ground.transform.position = new Vector3(0f, -0.05f, 0f);
 
             var groundMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "M_Terrain" };
-            groundMaterial.SetColor("_BaseColor", new Color(0.38f, 0.57f, 0.30f));
+            // Kaki désaturé et non plus vert prairie. Mesuré sur la référence : la palette
+            // est faite de bois, de crèmes et de kakis, et aucune couleur vive n'y couvre
+            // plus de 3 % de l'image. Un vert à 47 % de saturation qui occupe la moitié du
+            // cadre est à lui seul hors sujet.
+            groundMaterial.SetColor("_BaseColor", new Color(0.42f, 0.45f, 0.30f));
             ground.GetComponent<Renderer>().sharedMaterial = groundMaterial;
 
-            // Sol, chambres plus couloir devant.
-            var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            floor.name = "Sol";
-            floor.transform.SetParent(building, false);
             // Couloir de trois mètres, pas cinq. À cinq, c'est la plus grande surface de
             // l'écran et rien ne s'y passe : le vide venait d'abord de là.
             const float corridorDepth = 3f;
             const float kennelDepth = 5f;
 
-            // Le parquet s'arrête au mur du fond : le chenil est dehors, sur l'herbe.
-            // Prolonger le sol jusque-là faisait flotter les deux enclos au milieu d'une
-            // grande étendue beige vide, et un chenil sur parquet n'a aucun sens.
-            floor.transform.localScale = new Vector3((totalWidth + roomSize * 2f) / 10f,
-                1f, (roomSize + corridorDepth) / 10f);
-            floor.transform.position = new Vector3(0f, 0f, (roomSize - corridorDepth) * 0.5f);
+            // ----------------------------------------------------------------
+            // Le sol, en dalles du kit et non plus en Plane à aplat beige. Un aplat
+            // n'a ni joint, ni matière, ni échelle : c'est lui qui faisait « pas
+            // propre » autant que les murs nus.
+            //
+            // Mesuré : « SM_Bld_House_Interior_Floor_01 » fait 2,50 × 2,50, **pivot
+            // dans un coin**, la dalle s'étendant vers -X et -Z (min (-2,50 ; -2,50),
+            // max (0 ; 0)). On indexe donc par le coin haut-droit de chaque dalle.
+            //
+            // Elle reste posée à y = 0, exactement là où était le Plane : tout le
+            // mobilier déjà mesuré, salle de bain comprise, ne bouge pas d'un
+            // millimètre.
+            // ----------------------------------------------------------------
+            var floor = new GameObject("Sol").transform;
+            floor.SetParent(building, false);
 
-            var floorMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "M_SolPension" };
-            floorMaterial.SetColor("_BaseColor", new Color(0.80f, 0.69f, 0.53f));
-            floor.GetComponent<Renderer>().sharedMaterial = floorMaterial;
+            // Le bâti utile va de l'accueil à la salle de bain, soit x ∈ [-15 ; 15], et du
+            // muret de façade au mur du fond, soit z ∈ [-3 ; 5]. Trente mètres tombent
+            // juste sur douze dalles ; huit mètres, non.
+            var floorLeft = left - roomSize;
+            var floorRight = left + totalWidth + roomSize;
 
-            // Mur du fond, continu sur toute la largeur.
+            for (var x = floorLeft + panel; x < floorRight + 0.01f; x += panel)
+            {
+                // Trois rangées pleines couvrent z ∈ [-2,50 ; 5].
+                for (var z = 0f; z < roomSize + 0.01f; z += panel)
+                {
+                    Place("SM_Bld_House_Interior_Floor_01", new Vector3(x, 0f, z), 0f, floor);
+                }
+
+                // Reste une bande de 50 cm entre la dernière rangée et le muret de façade.
+                // Elle est **derrière** tous les points de vue des pièces, qui regardent
+                // vers +Z depuis z = -2,2 : personne ne la verra de près. On la comble donc
+                // par une dalle écrasée à 20 % en profondeur (2,50 × 0,20 = 0,50), plutôt
+                // que de laisser apparaître l'herbe au pied du muret dans la vue d'ensemble.
+                var strip = Place("SM_Bld_House_Interior_Floor_01",
+                    new Vector3(x, 0f, -panel), 0f, floor);
+
+                if (strip != null)
+                {
+                    strip.name = "Bande de façade";
+                    strip.transform.localScale = new Vector3(1f, 1f, 0.2f);
+                }
+            }
+
+            // Mur du fond, continu sur toute la largeur. Un panneau sur deux est percé
+            // d'une fenêtre : c'est ce que fait la référence, et c'est ce qui donne de la
+            // profondeur à une pièce filmée depuis l'intérieur. Voir PlaceWindowWall.
             for (var i = 0; i < roomCount * panelsPerRoom; i++)
             {
-                PlaceWall(building, left + panel * (i + 0.5f), roomSize, 0f);
+                var wallX = left + panel * (i + 0.5f);
+
+                // Le panneau de droite de chaque chambre, jamais celui de gauche : le
+                // meuble haut de chaque chambre est posé à centre - 1,70, soit en plein
+                // devant le panneau de gauche. Une fenêtre derrière une bibliothèque ne
+                // sert à rien.
+                if (i % panelsPerRoom == panelsPerRoom - 1)
+                {
+                    PlaceWindowWall(building, wallX, roomSize, 0f);
+                }
+                else
+                {
+                    PlaceWall(building, wallX, roomSize, 0f);
+                }
             }
 
             // Cloisons entre chambres, et les deux murs de bout.
@@ -168,6 +217,19 @@ namespace PensionRoyale.EditorTools
 
                 var room = new GameObject($"Chambre {pensionRooms[i].DisplayName}");
                 room.transform.SetParent(building, false);
+
+                // La coque et ses luminaires vont sous « Bâtiment », avec les cloisons, et
+                // non sous la chambre : la chambre ne contient que du mobilier, et le
+                // contrôleur s'appuie sur cette convention pour juger les gabarits (une
+                // plinthe de 2,50 m dans un objet « Chambre » lui paraît aberrante).
+                DressRoomShell(building, left + roomSize * i, roomSize, panel, panelsPerRoom);
+
+                // L'applique se pose sur le panneau **non percé**, donc celui de gauche, à
+                // 2,05 m : le cadre coupe le mur du fond à 2,34 m depuis le point de vue,
+                // elle est donc entièrement visible, et elle passe au-dessus du meuble haut
+                // qui monte à 1,80.
+                Place("SM_Prop_WallLight_01",
+                    new Vector3(centre.x - panel * 0.5f, 2.05f, roomSize), 180f, building);
 
                 // Chaque chambre est meublée différemment : quatre pièces identiques
                 // se voient tout de suite et donnent l'impression d'un décor bâclé.
@@ -340,8 +402,21 @@ namespace PensionRoyale.EditorTools
 
             for (var i = 0; i < panelsPerRoom; i++)
             {
-                PlaceWall(lobby, left - roomSize + panel * (i + 0.5f), roomSize, 0f);
+                var wallX = left - roomSize + panel * (i + 0.5f);
+
+                // Même règle que dans les chambres : la fenêtre sur le panneau de droite.
+                // Le panneau de gauche est occupé par le fauteuil de bureau et le comptoir.
+                if (i == panelsPerRoom - 1)
+                {
+                    PlaceWindowWall(lobby, wallX, roomSize, 0f);
+                }
+                else
+                {
+                    PlaceWall(lobby, wallX, roomSize, 0f);
+                }
             }
+
+            DressRoomShell(lobby, left - roomSize, roomSize, panel, panelsPerRoom);
 
             // Un bureau seul se lit comme un bureau administratif, pas comme un accueil.
             // Ce qui fait un accueil : un **comptoir** qu'on aborde de face, quelqu'un
@@ -417,6 +492,11 @@ namespace PensionRoyale.EditorTools
                 PlaceWall(bathroom, left + totalWidth + panel * (i + 0.5f), roomSize, 0f);
             }
 
+            // Pas de fenêtre ici, contrairement aux chambres et à l'accueil : le mur du fond
+            // de la salle de bain est déjà entièrement occupé par la douche (2,37 m de haut,
+            // dans l'angle gauche), l'évier de toilettage, l'étagère et l'horloge. Un
+            // percement tomberait derrière la douche ou derrière l'horloge.
+            DressRoomShell(bathroom, left + totalWidth, roomSize, panel, panelsPerRoom);
             BuildBathroom(bathroom, bathX, roomSize);
 
             // --- Le jardin, DEVANT la maison et à ciel ouvert. ---
@@ -545,6 +625,32 @@ namespace PensionRoyale.EditorTools
                 Place(backTrees[i], new Vector3(x, 0f, 15f + (i % 2) * 1.4f), i * 55f, backdrop);
             }
 
+            // Ce qu'on voit **par les fenêtres** du mur du fond, entre celui-ci (z = 5) et
+            // la haie (z = 12,5). Les deux chambres du milieu donnent sur les enclos, qui
+            // occupent x ∈ [-5 ; 5] ; l'accueil et les deux chambres de bout n'avaient que
+            // de l'herbe rase en face, et une fenêtre qui ouvre sur rien est pire qu'un mur
+            // plein. Les massifs sont donc posés face à ces percements-là.
+            Place("SM_Env_Tree_02", new Vector3(-7.4f, 0f, 9.2f), 25f, backdrop);
+            Place("SM_Env_Bush_01", new Vector3(-6.2f, 0f, 7.4f), 0f, backdrop);
+            Place("SM_Env_Bush_03", new Vector3(-8.6f, 0f, 7.1f), 60f, backdrop);
+            Place("SM_Env_FlowerPatch_02", new Vector3(-6.8f, 0f, 6.3f), 0f, backdrop);
+            Place("SM_Env_Tree_03", new Vector3(9.6f, 0f, 9.4f), 140f, backdrop);
+            Place("SM_Env_Bush_04", new Vector3(8.4f, 0f, 7.3f), 30f, backdrop);
+            Place("SM_Env_Bush_02", new Vector3(10.8f, 0f, 7f), 0f, backdrop);
+            Place("SM_Env_FlowerPatch_01", new Vector3(8.9f, 0f, 6.2f), 0f, backdrop);
+            Place("SM_Env_Tree_01", new Vector3(-12.4f, 0f, 8.6f), 70f, backdrop);
+            Place("SM_Env_Bush_04", new Vector3(-11f, 0f, 7f), 15f, backdrop);
+            Place("SM_Env_FlowerPatch_03", new Vector3(-12.2f, 0f, 6.4f), 0f, backdrop);
+
+            // Une seconde rangée de haie, décalée d'un mètre pour couvrir les joints de la
+            // première. Le rayon qui passe par le haut d'une fenêtre arrive à z = 12,5 vers
+            // 2,00 m de haut : au-dessus d'une haie isolée, il restait une bande de ciel, et
+            // c'est exactement là que le bleu du fond touchait le vert du sol.
+            for (var x = -18f; x <= 20f; x += 2f)
+            {
+                Place(hedges[index++ % hedges.Length], new Vector3(x, 0f, 14.2f), 0f, backdrop);
+            }
+
             // Les côtés, sinon le bâtiment se termine dans le vide à gauche et à droite.
             Place("SM_Env_Tree_Pine_02", new Vector3(-18.5f, 0f, 2f), 0f, backdrop);
             Place("SM_Env_Tree_03", new Vector3(18.5f, 0f, 2.5f), 120f, backdrop);
@@ -556,7 +662,12 @@ namespace PensionRoyale.EditorTools
             cameraObject.tag = "MainCamera";
             var camera = cameraObject.AddComponent<Camera>();
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.42f, 0.73f, 0.87f);
+            // Brume claire et à peine bleutée, plus un ciel de vacances saturé. Le fond
+            // n'apparaît qu'en liseré au-dessus des haies, par les fenêtres du mur du
+            // fond : un cyan à 52 % de saturation y créait une arête franche contre le
+            // vert du terrain, ce qui est précisément le raccord qu'on veut faire
+            // disparaître. À 10 % de saturation, la jonction se lit comme un lointain.
+            camera.backgroundColor = new Color(0.72f, 0.77f, 0.80f);
             camera.fieldOfView = 45f;
 
             // Cadrage **mesuré**, pas choisi à vue. À 45° d'inclinaison, la bande de sol
@@ -779,10 +890,14 @@ namespace PensionRoyale.EditorTools
 
             // Ambiant plus généreux que dehors : sans lui, tout ce qui n'est pas frappé
             // directement par le soleil devient illisible entre les cloisons.
+            // L'ambiant du haut était franchement bleu (0,55 / 0,60 / 0,66) et refroidissait
+            // tout ce que le soleil ne touchait pas, c'est-à-dire l'essentiel de l'intérieur
+            // entre les cloisons. Il est ramené vers le neutre chaud de la référence, sans
+            // baisser l'intensité : le problème n'était pas le niveau mais la teinte.
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.55f, 0.60f, 0.66f);
-            RenderSettings.ambientEquatorColor = new Color(0.48f, 0.47f, 0.44f);
-            RenderSettings.ambientGroundColor = new Color(0.33f, 0.30f, 0.26f);
+            RenderSettings.ambientSkyColor = new Color(0.61f, 0.62f, 0.62f);
+            RenderSettings.ambientEquatorColor = new Color(0.53f, 0.50f, 0.44f);
+            RenderSettings.ambientGroundColor = new Color(0.34f, 0.30f, 0.25f);
         }
 
         /// <summary>
@@ -905,6 +1020,102 @@ namespace PensionRoyale.EditorTools
             // fois : la symétrie parfaite se voit autant que le vide.
             Place("SM_Prop_PotPlant_03", P(-2f, 0f, 0.7f), 0f, bathroom);
             Place("SM_Prop_PotPlant_01", P(2.25f, 0f, 0.65f), 0f, bathroom);
+        }
+
+        /// <summary>
+        /// Habille la coque d'une pièce de 5 × 5 : les plinthes au pied des trois murs, et
+        /// le plafonnier. La pièce est ouverte sur le couloir, donc pas de plinthe en z = 0.
+        ///
+        /// **Pas de plafond, et c'est mesuré, pas oublié.** Les points de vue sont à
+        /// y = 2,60 et visent y = 0,40 à 4,80 m devant, soit 24,6° de plongée ; le champ
+        /// vertical fait 45°, donc le haut du cadre est encore 2,1° **sous** l'horizontale.
+        /// Une dalle de plafond posée à 2,90 m est donc au-dessus de la caméra et hors
+        /// cadre depuis **toutes** les pièces, quelle que soit la profondeur où on la pose.
+        /// En revanche elle boucherait la vue d'ensemble en maison de poupée et couperait
+        /// le soleil, qui est ce qui éclaire les pièces. Ce qui se voit réellement d'un
+        /// plafond depuis ce cadrage, c'est la suspension : c'est donc elle qu'on pose.
+        /// </summary>
+        private static void DressRoomShell(Transform parent, float roomLeftX, float roomSize,
+            float panel, int panelsPerRoom)
+        {
+            // Les axes des cloisons, et non leurs faces : la plinthe Synty est dessinée
+            // pour un mur du pack Generic, épais de 25,6 cm, et son corps est donc posé à
+            // 11 à 15 cm de son pivot. Calée sur l'axe de nos cloisons de 20 cm, elle
+            // déborde d'un à cinq centimètres dans la pièce, ce qui est exactement ce que
+            // fait une plinthe.
+            const float wallAxis = 0.1f;
+            const float wallThickness = 0.2f;
+
+            // La pièce n'est pas symétrique : l'épaisseur d'un panneau tourné à 90° part
+            // vers +X monde, donc la cloison de gauche mange 20 cm **dans** la pièce et
+            // celle de droite les rejette dehors (même constat que dans BuildBathroom).
+            // La plinthe du fond doit couvrir cette portée-là, 4,80 m et non 5,00 : à
+            // 5,00 m son extrémité s'enfonçait dans la cloison de gauche, ce que le
+            // contrôle « mur traversé » a relevé sur les six pièces.
+            var backSpan = roomSize - wallThickness;
+            var backSegment = backSpan / panelsPerRoom;
+
+            for (var d = 0; d < panelsPerRoom; d++)
+            {
+                PlaceTrim(parent, roomLeftX + wallThickness + backSegment * (d + 0.5f),
+                    roomSize + wallAxis, 180f, backSegment);
+                PlaceTrim(parent, roomLeftX + wallAxis, panel * (d + 0.5f), 90f, panel);
+                PlaceTrim(parent, roomLeftX + roomSize + wallAxis, panel * (d + 0.5f), 270f, panel);
+            }
+
+            // La suspension pend de 2,90 à 2,22 m. Posée à z = 1,50, soit 3,70 m devant la
+            // caméra, sa partie basse tombe sous le haut du cadre (2,46 m à cette distance)
+            // et se voit ; posée au fond de la pièce elle serait rognée à un liseré.
+            Place("SM_Prop_CeilingLight_01",
+                new Vector3(roomLeftX + roomSize * 0.5f, 2.9f, 1.5f), 0f, parent);
+        }
+
+        /// <summary>
+        /// Pose une plinthe le long d'un mur. Le point donné est le **centre du segment sur
+        /// l'axe du mur**, et rotationY oriente le +Z local vers l'intérieur de la pièce.
+        /// Même pivot de bord que les panneaux, d'où le décalage d'une demi-longueur.
+        ///
+        /// La longueur est un paramètre parce que toutes les portées ne font pas un module
+        /// entier : on met à l'échelle en X seulement, la section de la plinthe (23 cm de
+        /// haut, 4 cm d'épaisseur) restant intacte.
+        /// </summary>
+        private static void PlaceTrim(Transform parent, float centreX, float centreZ,
+            float rotationY, float length)
+        {
+            const float trimModule = 2.5f;   // longueur mesurée du modèle Synty
+
+            var rotation = Quaternion.Euler(0f, rotationY, 0f);
+            var offset = rotation * new Vector3(length * 0.5f, 0f, 0f);
+            var instance = Place("SM_Bld_Base_Wall_Trim_01",
+                new Vector3(centreX, 0f, centreZ) + offset, rotationY, parent);
+
+            if (instance != null)
+            {
+                instance.transform.localScale = new Vector3(length / trimModule, 1f, 1f);
+            }
+        }
+
+        /// <summary>
+        /// Pose un panneau de mur percé d'une fenêtre, avec sa vitre et ses rideaux.
+        ///
+        /// Mesuré : « SM_Bld_House_ExteriorWall_GroundFloor_Window_01 » a exactement le
+        /// gabarit et le pivot du panneau plein (2,50 × 2,90 × 0,20, pivot sur le bord),
+        /// et la vitre comme les rideaux sont dessinés dans **le même repère local** que
+        /// lui. Posés au même transform, les trois pièces s'emboîtent sans réglage, les
+        /// rideaux tombant du côté -Z, donc à l'intérieur.
+        ///
+        /// Seule différence : ce panneau descend à -1,04 m, il porte une amorce de
+        /// fondation. Elle est sous le sol et invisible ; le contrôle « objet enfoncé »
+        /// la signalera.
+        /// </summary>
+        private static void PlaceWindowWall(Transform parent, float centreX, float centreZ, float rotationY)
+        {
+            var rotation = Quaternion.Euler(0f, rotationY, 0f);
+            var position = new Vector3(centreX, 0f, centreZ) + rotation * new Vector3(1.25f, 0f, 0f);
+
+            Place("SM_Bld_House_ExteriorWall_GroundFloor_Window_01", position, rotationY, parent);
+            Place("SM_Bld_House_Window_01", position, rotationY, parent);
+            Place("SM_Bld_House_Window_Curtains_01", position, rotationY, parent);
         }
 
         /// <summary>
