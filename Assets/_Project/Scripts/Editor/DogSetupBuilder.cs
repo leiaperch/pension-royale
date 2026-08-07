@@ -56,6 +56,8 @@ namespace PensionRoyale.EditorTools
             var reaction = BuildLoopingController("_POLYGON_Dog_Action_Sitting_TailWag", "Dog_Caresse");
             var walk = BuildLoopingController("_POLYGON_Dog_Locomotion_Walking", "Dog_Marche");
             var eat = BuildLoopingController("_POLYGON_Dog_Action_Standing_Eat", "Dog_Mange");
+            var run = BuildLoopingController("_POLYGON_Dog_Locomotion_Running", "Dog_Course");
+            var play = BuildLoopingController("_POLYGON_Dog_Action_Standing_ShakeToy", "Dog_Jeu");
 
             if (idle != null)
             {
@@ -109,6 +111,8 @@ namespace PensionRoyale.EditorTools
             so.FindProperty("reactionController").objectReferenceValue = reaction;
             so.FindProperty("walkController").objectReferenceValue = walk;
             so.FindProperty("eatController").objectReferenceValue = eat;
+            so.FindProperty("runController").objectReferenceValue = run;
+            so.FindProperty("playController").objectReferenceValue = play;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             var saved = PrefabUtility.SaveAsPrefabAsset(instance, ShellPath);

@@ -17,6 +17,11 @@ namespace PensionRoyale.Interactions
     public class DogAgent : MonoBehaviour
     {
         [SerializeField] private float walkSpeed = 1.4f;
+
+        [SerializeField, Tooltip("Vitesse quand le chien court, après une balle. Un chien " +
+                                 "qui rapporte au pas de promenade n'a l'air de rien vouloir.")]
+        private float runSpeed = 3.6f;
+
         [SerializeField] private float turnSpeed = 540f;
 
         [SerializeField, Tooltip("Distance à laquelle le chien considère qu'il est arrivé.")]
@@ -39,14 +44,19 @@ namespace PensionRoyale.Interactions
         /// point d'usage est derrière l'objet, donc marcher vers lui, c'est lui tourner
         /// le dos.
         /// </param>
-        public void GoTo(Vector3 target, Action onArrive = null, Vector3? faceAfter = null)
+        /// <param name="running">
+        /// Course plutôt que marche. Le chien qui part chercher une balle doit détaler :
+        /// c'est ce qui distingue « il obéit » de « il en a envie ».
+        /// </param>
+        public void GoTo(Vector3 target, Action onArrive = null, Vector3? faceAfter = null,
+            bool running = false)
         {
             if (_routine != null)
             {
                 StopCoroutine(_routine);
             }
 
-            _routine = StartCoroutine(WalkRoutine(target, onArrive, faceAfter));
+            _routine = StartCoroutine(WalkRoutine(target, onArrive, faceAfter, running));
         }
 
         public void Stop()
@@ -61,12 +71,22 @@ namespace PensionRoyale.Interactions
             _view.PlayIdle();
         }
 
-        private IEnumerator WalkRoutine(Vector3 target, Action onArrive, Vector3? faceAfter)
+        private IEnumerator WalkRoutine(Vector3 target, Action onArrive, Vector3? faceAfter,
+            bool running)
         {
             IsMoving = true;
             target.y = transform.position.y;
 
-            _view.PlayWalk();
+            var speed = running ? runSpeed : walkSpeed;
+
+            if (running)
+            {
+                _view.PlayRun();
+            }
+            else
+            {
+                _view.PlayWalk();
+            }
 
             // Sécurité : un chien qui n'arrive jamais, parce qu'on lui a donné un point
             // inatteignable, doit finir par abandonner plutôt que marcher indéfiniment.
@@ -88,7 +108,7 @@ namespace PensionRoyale.Interactions
                 }
 
                 transform.position = Vector3.MoveTowards(
-                    transform.position, target, walkSpeed * Time.deltaTime);
+                    transform.position, target, speed * Time.deltaTime);
 
                 yield return null;
             }

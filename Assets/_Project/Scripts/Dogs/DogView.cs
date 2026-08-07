@@ -26,6 +26,13 @@ namespace PensionRoyale.Dogs
         [SerializeField] private RuntimeAnimatorController walkController;
         [SerializeField] private RuntimeAnimatorController eatController;
 
+        [SerializeField, Tooltip("Course, pour aller chercher une balle.")]
+        private RuntimeAnimatorController runController;
+
+        [SerializeField, Tooltip("Le chien secoue son jouet. C'est la récompense visuelle " +
+                                 "du rapport : sans elle, rapporter la balle ne se fête pas.")]
+        private RuntimeAnimatorController playController;
+
         private readonly Dictionary<string, SkinnedMeshRenderer> _parts =
             new Dictionary<string, SkinnedMeshRenderer>();
 
@@ -196,6 +203,29 @@ namespace PensionRoyale.Dogs
 
         public void PlayIdle() => Swap(idleController);
         public void PlayWalk() => Swap(walkController);
+
+        /// <summary>Court. Retombe sur la marche tant que le clip de course manque.</summary>
+        public void PlayRun() => Swap(runController != null ? runController : walkController);
+
+        /// <summary>
+        /// Le chien secoue son jouet, puis revient à son repos. Même contrat que le repas :
+        /// le rappel part même si la séquence est coupée, sinon la balle resterait
+        /// accrochée à sa gueule pour toujours.
+        /// </summary>
+        public void PlayWithToy(System.Action onDone = null)
+        {
+            if (animator == null || playController == null)
+            {
+                onDone?.Invoke();
+                return;
+            }
+
+            EndRoutine();
+
+            _pending = onDone;
+            _routine = StartCoroutine(TimedRoutine(playController,
+                GetClipLength(playController, 1.8f), onDone));
+        }
 
         /// <summary>
         /// Le chien mange, puis revient à son repos tout seul. Une durée nulle ou négative

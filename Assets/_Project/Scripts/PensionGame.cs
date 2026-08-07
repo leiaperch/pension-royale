@@ -40,6 +40,9 @@ namespace PensionRoyale
 
         private bool _warnedAboutTraits;
 
+        /// <summary>Lancers de balle réussis depuis le démarrage, par chien.</summary>
+        private readonly Dictionary<string, int> _playCounts = new Dictionary<string, int>();
+
         public PensionGame(SaveGame save, BreedDatabase breeds, TraitTable traits,
             NeedSettings needs, IEnumerable<RoomDefinition> roomDefinitions, IEnumerable<DecorItem> decor)
         {
@@ -287,6 +290,37 @@ namespace PensionRoyale
 
             dog.AddAffinity(0.02f);
             return StayTaskGenerator.Report(stay.Tasks, type);
+        }
+
+        /// <summary>
+        /// Un lancer de balle rapporté. Ticket J1-11.
+        ///
+        /// Le gain fond à chaque lancer de la même session : sans ça, relancer vingt fois
+        /// de suite remplit la jauge et le jeu se réduit à répéter un geste. La décroissance
+        /// est géométrique et plancher à un cinquième — jouer encore n'est jamais inutile,
+        /// mais ce n'est plus la façon la plus rapide de s'occuper d'un chien.
+        ///
+        /// Le compteur vit en mémoire et pas dans la sauvegarde : « la même session » veut
+        /// dire d'affilée. Reposer le téléphone et revenir, c'est un nouveau jeu.
+        /// </summary>
+        public bool ReportPlay(string dogId)
+        {
+            _playCounts.TryGetValue(dogId, out var already);
+            _playCounts[dogId] = already + 1;
+
+            var dog = FindDog(dogId);
+            var stay = Save.FindStay(dogId);
+
+            if (dog == null)
+            {
+                return false;
+            }
+
+            var yield = Mathf.Max(0.2f, Mathf.Pow(0.65f, already));
+            dog.AddNeed(NeedType.Play, 0.6f * yield);
+            dog.AddAffinity(0.02f);
+
+            return stay != null && StayTaskGenerator.Report(stay.Tasks, StayTaskType.Play);
         }
 
         /// <summary>Libellé court d'un soin, pour les boutons.</summary>

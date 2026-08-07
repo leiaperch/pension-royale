@@ -284,11 +284,18 @@ namespace PensionRoyale
                 return false;
             }
 
-            var expected = tool == Interactions.ToolKind.Croquettes
-                ? Interactions.FixtureKind.Gamelle
-                : Interactions.ToolKind.Eau == tool
-                    ? Interactions.FixtureKind.Ecuelle
-                    : Interactions.FixtureKind.Panier;
+            // Seuls les deux outils qui se versent ont un meuble. La brosse et la balle
+            // s'utilisent sur le chien : les faire tomber par défaut sur le panier les
+            // envoyait vers la séquence du repas, ce qui aurait fait manger un chien à qui
+            // on lançait la balle le jour où un panier existerait en scène.
+            Interactions.FixtureKind expected;
+
+            switch (tool)
+            {
+                case Interactions.ToolKind.Croquettes: expected = Interactions.FixtureKind.Gamelle; break;
+                case Interactions.ToolKind.Eau:        expected = Interactions.FixtureKind.Ecuelle; break;
+                default:                               return false;
+            }
 
             if (fixture.Kind != expected)
             {
@@ -442,14 +449,108 @@ namespace PensionRoyale
                     return true;
 
                 case Interactions.ToolKind.Balle:
-                    view.PlayReaction();
+                    // Poser la balle sur le chien plutôt que de la lancer : il la prend,
+                    // la secoue, et c'est tout. C'est le lot de consolation d'un geste
+                    // sans élan, pas le vrai jeu — celui-là passe par ThrowBall.
                     Select(view);
-                    Care(StayTaskType.Play);
+                    view.PlayWithToy(() => RewardPlay(view));
                     return true;
 
                 default:
                     return false;
             }
+        }
+
+        /// <summary>
+        /// Lance la balle et envoie le chien la chercher. Ticket J1-11.
+        ///
+        /// Le point d'arrivée est décidé par le geste, pas ici : c'est l'étagère qui
+        /// mesure la direction et la vitesse du doigt. Cette méthode ne s'occupe que de
+        /// ce qui suit l'atterrissage.
+        /// </summary>
+        public bool ThrowBall(Transform prop, Vector3 landing, float groundHeight)
+        {
+            var view = Selected;
+
+            if (prop == null || view == null || !view.IsBound)
+            {
+                return false;
+            }
+
+            var ball = prop.GetComponent<Interactions.ThrownBall>();
+
+            if (ball == null)
+            {
+                ball = prop.gameObject.AddComponent<Interactions.ThrownBall>();
+            }
+
+            ball.Configure(groundHeight);
+
+            // Détachée de l'étagère : elle vit dans le monde jusqu'à ce qu'on quitte la
+            // chambre. C'est ce qui permet de la relancer sans repasser par l'étagère.
+            prop.SetParent(null, true);
+
+            // Le chien rapporte là où il se tenait au lancer, pas au point de départ de
+            // la balle : il revient vers son maître, pas vers l'endroit du geste.
+            var home = view.transform.position;
+            ball.Throw(landing, () => Fetch(view, ball, home));
+            return true;
+        }
+
+        /// <summary>
+        /// La séquence du rapport : courir, prendre, secouer, revenir, lâcher.
+        ///
+        /// Chaque étape s'enchaîne sur le rappel de la précédente plutôt que sur une
+        /// machine à états : c'est le même patron que le repas, et il tient parce que
+        /// <see cref="DogView"/> garantit son rappel même quand la séquence est coupée.
+        /// </summary>
+        private void Fetch(DogView view, Interactions.ThrownBall ball, Vector3 home)
+        {
+            var agent = view.GetComponent<Interactions.DogAgent>();
+
+            if (agent == null || !view.IsBound)
+            {
+                return;
+            }
+
+            var wander = view.GetComponent<Interactions.DogWander>();
+            wander?.Pause();
+
+            agent.GoTo(ball.RestPosition, () =>
+            {
+                // La balle suit la gueule : accrochée au chien, devant lui et un peu
+                // haut. Le squelette Synty n'expose pas de point d'attache utilisable
+                // sans le mesurer os par os, et un décalage fixe se lit très bien à la
+                // distance où la caméra se tient.
+                ball.transform.SetParent(view.transform, true);
+                ball.transform.localPosition = new Vector3(0f, 0.24f, 0.44f);
+
+                view.PlayWithToy(() =>
+                    agent.GoTo(home, () =>
+                    {
+                        ball.transform.SetParent(null, true);
+                        ball.Settle();
+
+                        RewardPlay(view);
+                        wander?.Resume();
+                    }, null, true));
+            }, null, true);
+        }
+
+        /// <summary>
+        /// Compte un jeu réussi. Le rendement décroît sur la même session, sinon relancer
+        /// la balle vingt fois de suite remplirait la jauge sans que rien ne se passe.
+        /// </summary>
+        private void RewardPlay(DogView view)
+        {
+            if (!view.IsBound)
+            {
+                return;
+            }
+
+            Game.ReportPlay(view.Instance.Id);
+            Save();
+            Changed?.Invoke();
         }
 
         /// <summary>Caresse : un cœur, une réaction du chien, un peu d'affinité.</summary>

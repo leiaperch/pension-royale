@@ -42,11 +42,27 @@ namespace PensionRoyale.Interactions
         [SerializeField, Tooltip("Hauteur du plan de dépose, au niveau du sol des chambres.")]
         private float groundHeight;
 
+        [SerializeField, Tooltip("Mètres de lancer par mètre par seconde de geste. C'est " +
+                                 "le réglage qui décide si la balle part mollement ou " +
+                                 "traverse la pièce.")]
+        private float throwGain = 0.42f;
+
+        [SerializeField, Tooltip("Portée maximale d'un lancer. Une chambre fait cinq " +
+                                 "mètres : au-delà, la balle finit dans un mur.")]
+        private float throwRange = 4.5f;
+
         private readonly Dictionary<Transform, Vector3> _restPositions = new Dictionary<Transform, Vector3>();
         private Transform _dragged;
         private ToolKind _draggedKind;
         private bool _visible;
         private int _unlockCountdown;
+
+        // Position au sol et date de la dernière image du glisser, pour connaître la
+        // vitesse du geste au moment où le doigt se lève. Sans cet historique, un lancer
+        // n'a ni direction ni force : on ne saurait dire que « le doigt était là ».
+        private Vector3 _lastGround;
+        private Vector3 _groundVelocity;
+        private bool _hasLastGround;
 
         private void Awake()
         {
@@ -141,6 +157,7 @@ namespace PensionRoyale.Interactions
                     var target = world + Vector3.up * 0.35f;
                     var movement = target - _dragged.position;
                     _dragged.position = target;
+                    TrackGroundSpeed(world);
                     DragOver(screen, movement);
                 }
 
@@ -215,8 +232,66 @@ namespace PensionRoyale.Interactions
             }
         }
 
+        /// <summary>
+        /// Mémorise la vitesse du geste au sol, lissée sur deux images.
+        ///
+        /// Lissé parce qu'un doigt sur écran capacitif produit une image de bruit à
+        /// l'arrêt : prendre la dernière image telle quelle donne des lancers qui partent
+        /// de travers alors que le geste était droit.
+        /// </summary>
+        private void TrackGroundSpeed(Vector3 ground)
+        {
+            if (_hasLastGround && Time.deltaTime > 0f)
+            {
+                var instant = (ground - _lastGround) / Time.deltaTime;
+                _groundVelocity = Vector3.Lerp(_groundVelocity, instant, 0.5f);
+            }
+
+            _lastGround = ground;
+            _hasLastGround = true;
+        }
+
+        /// <summary>
+        /// Lâcher la balle, c'est la lancer. Le point d'arrivée vient du geste : sa
+        /// direction donne le cap, sa vitesse la distance. Un doigt immobile au moment du
+        /// relâchement pose donc la balle à ses pieds, ce qui est exactement ce qu'on
+        /// attend de quelqu'un qui ne lance pas.
+        /// </summary>
+        private bool TryThrow()
+        {
+            if (_draggedKind != ToolKind.Balle || runner == null || !_hasLastGround)
+            {
+                return false;
+            }
+
+            var flat = new Vector3(_groundVelocity.x, 0f, _groundVelocity.z);
+            var landing = _lastGround + Vector3.ClampMagnitude(flat * throwGain, throwRange);
+
+            if (!runner.ThrowBall(_dragged, landing, groundHeight))
+            {
+                return false;
+            }
+
+            // La balle redevient saisissable tout de suite : c'est ce qui fait la boucle.
+            // On la relance sans repasser par l'étagère, y compris pendant que le chien
+            // court — il changera de cap, comme un vrai chien à qui on relance trop tôt.
+            SetGrabbable(_dragged, true);
+            return true;
+        }
+
         private void Drop(Vector2 screen)
         {
+            // La balle part avant tout examen de ce qu'il y a dessous : un lancer se juge
+            // au geste, pas à ce qui se trouve sous le doigt au moment du relâchement.
+            if (TryThrow())
+            {
+                _dragged = null;
+                _hasLastGround = false;
+                _groundVelocity = Vector3.zero;
+                _unlockCountdown = 2;
+                return;
+            }
+
             var ray = worldCamera.ScreenPointToRay(screen);
             if (Physics.Raycast(ray, out var hit, 30f) && runner != null)
             {
@@ -240,6 +315,8 @@ namespace PensionRoyale.Interactions
             // Qu'on ait réussi ou non, l'objet revient à sa place : ne rien signaler dit
             // « pas ici » plus vite qu'un message d'erreur.
             ReturnToShelf();
+            _hasLastGround = false;
+            _groundVelocity = Vector3.zero;
             _unlockCountdown = 2;
         }
 
