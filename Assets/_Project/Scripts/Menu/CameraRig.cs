@@ -15,15 +15,33 @@ namespace PensionRoyale.Menu
     [RequireComponent(typeof(Camera))]
     public class CameraRig : MonoBehaviour
     {
-        [Header("Déplacement")]
-        [SerializeField] private float panSpeed = 0.012f;
-        [SerializeField] private Vector2 boundsX = new Vector2(-12f, 12f);
-        [SerializeField] private Vector2 boundsZ = new Vector2(-12f, 12f);
+        // Les bornes de déplacement de l'ancienne vue d'ensemble. La caméra ne se
+        // promène plus dans la pension, elle tourne autour de la pièce où elle est
+        // posée : ces champs ne sont gardés que parce que le constructeur de scène les
+        // écrit encore, et pour ne pas casser les scènes déjà enregistrées.
+        [SerializeField, HideInInspector] private Vector2 boundsX = new Vector2(-12f, 12f);
+        [SerializeField, HideInInspector] private Vector2 boundsZ = new Vector2(-12f, 12f);
+
+        [Header("Rotation")]
+        [SerializeField, Tooltip("Degrés de pivot par pixel de glissé horizontal.")]
+        private float orbitSpeed = 0.22f;
+
+        [SerializeField, Tooltip("Débattement de part et d'autre du cadrage de la pièce. " +
+                                 "Borné : la pièce n'a que trois murs, tourner au-delà " +
+                                 "montre le vide derrière la caméra.")]
+        private float orbitRange = 55f;
 
         [Header("Zoom")]
         [SerializeField] private float zoomSpeed = 0.02f;
-        [SerializeField] private float minHeight = 4f;
-        [SerializeField] private float maxHeight = 14f;
+
+        [SerializeField, Tooltip("Distance minimale au point regardé, en mètres.")]
+        private float minDistance = 1.6f;
+
+        [SerializeField, Tooltip("Distance maximale au point regardé.")]
+        private float maxDistance = 6.5f;
+
+        [SerializeField, Tooltip("Distance de repos, celle du cadrage d'origine d'une pièce.")]
+        private float defaultDistance = 3.4f;
 
         [Header("Tap")]
         [SerializeField, Tooltip("Au-delà de ce déplacement en pixels, le geste est un " +
@@ -54,8 +72,16 @@ namespace PensionRoyale.Menu
         private bool _focused;
         private Vector3 _focusPosition;
         private Quaternion _focusRotation;
-        private Vector3 _restPosition;
-        private Quaternion _restRotation;
+
+        // La vue de repos n'est plus une position figée mais une orbite : un point
+        // regardé, un cap, un piqué, une distance. C'est ce qui permet de tourner autour
+        // de la pièce sans sortir du décor, ce qu'un simple glissé de position ne
+        // pouvait pas faire — il emmenait la caméra à travers les murs.
+        private Vector3 _pivot;
+        private float _baseYaw;
+        private float _yaw;
+        private float _pitch;
+        private float _distance = 3.4f;
 
         /// <summary>Vrai tant que la caméra est posée sur une chambre.</summary>
         public bool IsFocused => _focused;
@@ -67,11 +93,16 @@ namespace PensionRoyale.Menu
         /// </summary>
         public bool InputLocked { get; set; }
 
+        /// <summary>Position de repos, recalculée depuis l'orbite.</summary>
+        private Vector3 RestPosition =>
+            _pivot - RestRotation * Vector3.forward * _distance;
+
+        private Quaternion RestRotation => Quaternion.Euler(_pitch, _yaw, 0f);
+
         private void Awake()
         {
             _camera = GetComponent<Camera>();
-            _restPosition = transform.position;
-            _restRotation = transform.rotation;
+            SetRestView(transform.position, transform.rotation);
         }
 
         /// <summary>
@@ -80,14 +111,16 @@ namespace PensionRoyale.Menu
         /// </summary>
         public void FocusOn(Vector3 target)
         {
-            if (!_focused)
-            {
-                _restPosition = transform.position;
-                _restRotation = transform.rotation;
-            }
-
+            // L'orbite courante est la vue de repos : elle survit à la mise au point sans
+            // qu'on ait à la mémoriser à part. On y revient en relâchant, exactement.
             _focused = true;
-            _focusPosition = target + new Vector3(0f, focusHeight, -focusDistance);
+
+            // Le recul se prend dans l'axe où la caméra regarde déjà, pas sur -Z du monde.
+            // En dur, plonger sur un chien du chenil, dont le point de vue regarde vers
+            // le fond, plaçait la caméra derrière lui et cadrait un mur.
+            var back = Quaternion.Euler(0f, _yaw, 0f) * Vector3.back * focusDistance;
+
+            _focusPosition = target + new Vector3(0f, focusHeight, 0f) + back;
             _focusRotation = Quaternion.LookRotation(
                 (target + Vector3.up * 0.5f) - _focusPosition, Vector3.up);
         }
@@ -108,8 +141,16 @@ namespace PensionRoyale.Menu
         /// </summary>
         public void SetRestView(Vector3 position, Quaternion rotation)
         {
-            _restPosition = position;
-            _restRotation = rotation;
+            var angles = rotation.eulerAngles;
+            _pitch = Mathf.DeltaAngle(0f, angles.x);
+            _baseYaw = angles.y;
+            _yaw = _baseYaw;
+            _distance = defaultDistance;
+
+            // Le point d'orbite est ce que le point de vue regarde, à sa distance de
+            // repos. Tourner autour de lui garde le sujet au centre de l'image, alors
+            // que pivoter sur soi-même le balaierait hors du cadre au premier geste.
+            _pivot = position + rotation * Vector3.forward * _distance;
 
             // Changer de pièce annule la mise au point sur un chien : sans ça la caméra
             // resterait accrochée à un chien qu'on ne regarde plus.
@@ -118,8 +159,8 @@ namespace PensionRoyale.Menu
 
         private void LateUpdate()
         {
-            var targetPosition = _focused ? _focusPosition : _restPosition;
-            var targetRotation = _focused ? _focusRotation : _restRotation;
+            var targetPosition = _focused ? _focusPosition : RestPosition;
+            var targetRotation = _focused ? _focusRotation : RestRotation;
 
             // Amorti indépendant du framerate : le même mouvement à 30 et à 60 images.
             var t = 1f - Mathf.Exp(-focusSpeed * Time.deltaTime);
@@ -182,7 +223,7 @@ namespace PensionRoyale.Menu
                     ClearFocus();
                 }
 
-                Pan(delta);
+                Orbit(delta);
                 return;
             }
 
@@ -198,19 +239,22 @@ namespace PensionRoyale.Menu
             }
         }
 
-        private void Pan(Vector2 delta)
+        /// <summary>
+        /// Tourne autour de la pièce. Le glissé horizontal fait pivoter, le vertical
+        /// relève ou abaisse le regard.
+        ///
+        /// Le débattement est borné de part et d'autre du cadrage d'origine : une pièce
+        /// n'a que trois murs, et une rotation libre finit toujours par montrer le vide
+        /// derrière la caméra. Le piqué est borné plus court encore — plonger à la
+        /// verticale sur un chien ne ressemble à rien, et remonter montre le plafond.
+        /// </summary>
+        private void Orbit(Vector2 delta)
         {
-            // On déplace dans le plan du sol, pas dans celui de l'écran : sinon la caméra
-            // s'enfonce dans le décor dès qu'elle est inclinée.
-            var forward = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
-            var right = Vector3.ProjectOnPlane(transform.right, Vector3.up).normalized;
+            _yaw = _baseYaw + Mathf.Clamp(
+                Mathf.DeltaAngle(_baseYaw, _yaw + delta.x * orbitSpeed),
+                -orbitRange, orbitRange);
 
-            var move = (-right * delta.x - forward * delta.y) * (panSpeed * _restPosition.y);
-            var target = _restPosition + move;
-
-            target.x = Mathf.Clamp(target.x, boundsX.x, boundsX.y);
-            target.z = Mathf.Clamp(target.z, boundsZ.x, boundsZ.y);
-            _restPosition = target;
+            _pitch = Mathf.Clamp(_pitch - delta.y * orbitSpeed * 0.6f, -5f, 38f);
         }
 
         private void HandlePinch(Touchscreen touches)
@@ -228,14 +272,17 @@ namespace PensionRoyale.Menu
             Zoom((previous - current) * zoomSpeed);
         }
 
-        /// <summary>Zoom, positif pour s'éloigner. Aussi appelé par la molette en éditeur.</summary>
+        /// <summary>
+        /// Zoom, positif pour s'éloigner. Aussi appelé par la molette en éditeur.
+        ///
+        /// C'est une distance au sujet, plus une altitude. L'ancienne version bornait la
+        /// hauteur entre 4 et 14 m alors que les points de vue sont à 2,6 : le premier
+        /// pincement arrachait donc la caméra hors de la pièce, par le plafond.
+        /// </summary>
         public void Zoom(float amount)
         {
             ClearFocus();
-
-            var position = _restPosition + _restRotation * Vector3.forward * -amount;
-            position.y = Mathf.Clamp(position.y, minHeight, maxHeight);
-            _restPosition = position;
+            _distance = Mathf.Clamp(_distance + amount, minDistance, maxDistance);
         }
 
         private Collider Pick(Vector2 screenPosition)

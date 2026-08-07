@@ -97,6 +97,7 @@ namespace PensionRoyale
             {
                 _nextServe = Time.time + 1f;
                 ServeWaitingFixtures();
+                FollowCameraSelection();
             }
         }
 
@@ -344,6 +345,54 @@ namespace PensionRoyale
                 {
                     _waitingFixtures.RemoveAt(i);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Choisit le chien de la pièce qu'on regarde, s'il n'y en a pas déjà un de choisi.
+        ///
+        /// Sans ça l'étagère d'outils n'apparaît jamais tant qu'on n'a pas tapoté
+        /// précisément sur un chien : on arrive dans une chambre, on voit le chien, et
+        /// rien ne permet de s'en occuper. La joueuse garde la main — tapoter un autre
+        /// chien le choisit — mais elle n'a plus à deviner qu'il faut le faire.
+        /// </summary>
+        private void FollowCameraSelection()
+        {
+            if (cameraRig == null || (Selected != null && Selected.IsBound))
+            {
+                return;
+            }
+
+            // Le point regardé, à hauteur de chien : c'est le centre de la pièce affichée.
+            var camera = cameraRig.transform;
+            var looked = camera.position + camera.forward * 4f;
+            looked.y = 0f;
+
+            DogView best = null;
+            var bestDistance = 6f * 6f;
+
+            foreach (var pair in _views)
+            {
+                var view = pair.Value;
+
+                if (view == null || !view.IsBound)
+                {
+                    continue;
+                }
+
+                var delta = view.transform.position - looked;
+                delta.y = 0f;
+
+                if (delta.sqrMagnitude < bestDistance)
+                {
+                    bestDistance = delta.sqrMagnitude;
+                    best = view;
+                }
+            }
+
+            if (best != null)
+            {
+                Select(best);
             }
         }
 

@@ -91,9 +91,15 @@ namespace PensionRoyale.Interactions
                 cameraRig.InputLocked = false;
             }
 
-            // L'étagère suit l'état de la caméra : visible dans un box, rangée dehors.
-            var shouldShow = cameraRig != null && cameraRig.IsFocused
-                             && runner != null && runner.Selected != null;
+            // L'étagère apparaît dès qu'un chien est choisi.
+            //
+            // Elle exigeait en plus que la caméra soit « focalisée », un état hérité de
+            // la vue d'ensemble : on survolait la pension et on plongeait sur un box. La
+            // caméra est maintenant **dans** la pièce en permanence, donc cette condition
+            // n'était plus jamais vraie qu'après un tapotement précis sur le chien, et
+            // les outils restaient introuvables — la balle et les croquettes existaient
+            // sans qu'on puisse jamais les attraper.
+            var shouldShow = runner != null && runner.Selected != null;
 
             if (shouldShow != _visible)
             {
