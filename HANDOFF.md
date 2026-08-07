@@ -1,6 +1,6 @@
 # Passation
 
-État au 2026-08-07, 44 commits. À lire avant de reprendre.
+État au 2026-08-07, 52 commits. À lire avant de reprendre.
 
 ## L'objectif tel qu'il est maintenant posé
 
@@ -20,28 +20,40 @@ accueil, quatre chambres, salle de bain, deux chenils, jardin. Toute la concepti
 précède cette découverte supposait une vue d'ensemble, donc **méfiance sur tout ce qui
 date d'avant**.
 
-## À FAIRE EN PREMIER : régénérer la scène
+## À FAIRE EN PREMIER : jouer une partie
 
-Trois écrans viennent d'être ajoutés au constructeur (`HudUI`, `StayEndUI`, `ShopUI`)
-mais **la scène n'a pas été régénérée depuis** : le pont coplay est tombé avant. Tant
-qu'on n'a pas relancé `Pension Royale > Tout reconstruire`, ils n'existent pas en jeu.
-Vérifié : `Pension.unity` ne contient ni « Bandeau », ni « Boutique », ni « Départs ».
+Tout ce qui suit **compile, est câblé, et n'a jamais été vu tourner**. Suite EditMode à
+135 réussis, 0 échec. C'est la seule chose qui manque : une session de jeu.
 
-Dans la foulée, la suite EditMode est restée bloquée sur « en cours » : son rapport
-n'a pas été écrit, et les 132 tests attendus **n'ont pas été revus** depuis les
-corrections. Les 129 précédents passaient.
+L'ordre qui couvre le plus de terrain en une fois :
+
+1. Taper les deux flèches de navigation, passer les neuf pièces.
+2. Ouvrir la boutique, acheter, regarder le bandeau de pièces bouger.
+3. Verser des croquettes dans une gamelle, **caresser le chien pendant qu'il mange** —
+   c'est exactement le geste qui figeait tout avant.
+4. Lancer la balle d'un vrai geste, la relancer pendant qu'il court.
+5. Envoyer un chien au bain et **en ressortir sans finir**, par le bouton « Revenir ».
+
+## Ce qui a été réparé le 2026-08-07, et pourquoi ça se voyait mal
+
+- **Le repas ne se terminait jamais.** `DogView` faisait un `StopAllCoroutines()`
+  partagé : une caresse pendant le repas avalait le rappel, et c'est ce rappel qui vide
+  la gamelle, compte le soin et relance la promenade. La gamelle restait pleine et
+  refusait toute nouvelle croquette, le chien restait en pause pour toujours.
+- **Aucun trait ne s'appliquait.** Mesuré en jeu : la table portait ses quinze traits et
+  en exposait zéro, cache vide gardé toute la session de l'éditeur. Aucun chien n'avait
+  de passé, et la console prenait un avertissement par chien et par image.
+- **Le bain était un cul-de-sac.** Sans frottage à 100 %, aucune sortie. Et la
+  progression forçait une tache fantôme quand aucune n'était posée, ce qui rendait la
+  fin mathématiquement inatteignable — piège garanti.
+- **La balle ne faisait rien.** Elle jouait une caresse et remplissait une jauge.
+  Voir J1-11 ci-dessous.
 
 ## À faire, par ordre d'importance
 
-1. **Naviguer entre les pièces — fait, mais pas vu en jeu.** `UI/RoomNavUI.cs` pose deux
-   chevrons et une plaque, et `PensionSceneBuilder` les câble sur `RoomTour`. La logique
-   est mesurée en mode édition (neuf pièces dans l'ordre, les bornes ne bouclent pas) et
-   l'interface a été capturée une fois, à l'ancienne taille de chevron. **Ce qui reste :
-   entrer en jeu une fois et taper les deux flèches.** Le clic lui-même n'a jamais été
-   exercé, et la taille de police du chevron a changé après la capture.
-   Le zoom au pincement, lui, est resté réglé pour la vue d'ensemble : `CameraRig` borne
-   la hauteur entre 4 et 14 m alors que les points de vue sont à 2,6 m. Pincer arrache
-   donc la caméra hors de la pièce. À reprendre juste après.
+1. **Le zoom arrache la caméra hors de la pièce.** `CameraRig` borne la hauteur entre 4
+   et 14 m alors que les points de vue sont à 2,6 m : pincer sort du décor. C'est le
+   dernier réglage resté calé sur la vue d'ensemble d'avant. Le plus rentable à reprendre.
 2. **Rapprocher la palette.** Mesurée sur la référence : bois chauds, crèmes, kakis,
    aucune couleur vive au-delà de 3 % de l'image. Nos aplats beige et vert saturés sont
    hors sujet. Voir [REFERENCE_DOGHOTEL.md](docs/REFERENCE_DOGHOTEL.md).
@@ -53,8 +65,15 @@ corrections. Les 129 précédents passaient.
    la main pour encaisser. Nous sommes en temps réel avec décroissance hors ligne. Ce
    n'est pas forcément un défaut, mais ça doit être une décision écrite dans
    `docs/DECISIONS.md`, pas une divergence subie.
-6. Tickets restants : J1-11 balle, J1-18 glisser-déposer de la décoration, J1-20 audio,
-   J1-21 build Android, puis le jalon 2.
+6. **J1-18, glisser-déposer de la décoration.** C'est le trou le plus large qui reste :
+   on peut acheter une décoration, elle a un effet réel sur le confort et le prestige,
+   mais **elle n'apparaît jamais dans la pièce**. `DecorItem.Prefab` n'est instancié nulle
+   part, et `RoomState` ne stocke qu'une liste d'identifiants, sans position ni rotation —
+   « l'agencement restauré à l'identique » est hors d'atteinte sans changer le format de
+   sauvegarde. Le glisser-déposer 3D existe déjà (`WorldToolTray`) et est réutilisable.
+7. Tickets restants ensuite : J1-20 audio, J1-21 build Android, puis le jalon 2.
+   J1-11 (balle) est fait : lancer au geste, course, rapport, boucle, rendement
+   décroissant.
 
 ## Les outils
 
@@ -116,12 +135,18 @@ La règle : corriger un seul écart à la fois, relancer, comparer. Voir
 
 - La suite EditMode (environ 135 tests) **n'a pas tourné** depuis les travaux sur le
   chenil et le chien de départ. À lancer en premier.
-- Les flèches de navigation n'ont **jamais été cliquées** en jeu, seulement construites et
-  capturées en mode édition.
-- **Aucun des trois nouveaux écrans n'a été vu**, ni le bandeau, ni le départ, ni la
-  boutique : ils compilent, ils sont câblés dans le constructeur, et c'est tout.
-- Le repas réparé n'a pas été rejoué. Ce qui est établi tient au raisonnement et à la
-  lecture du code, pas à l'observation.
+- **Rien de ce qui a été fait le 2026-08-07 n'a été vu tourner.** Ni les flèches, ni le
+  bandeau, ni la boutique, ni le départ, ni le lancer de balle, ni le bouton du bain.
+  Tout est vérifié par script — composants présents dans la scène, références câblées,
+  contrôleurs d'animation résolus vers de vrais clips, 135 tests au vert — mais aucune
+  image n'a été observée. Le mode Play tue le pont coplay, et une seule capture d'UI
+  passe par session.
+- Une réserve précise sur le rapport de balle : la balle est accrochée au chien par un
+  décalage fixe devant lui (0,24 en hauteur, 0,44 devant), et non à un os de la gueule.
+  Le squelette Synty n'expose pas de point d'attache utilisable sans le mesurer os par
+  os. À la distance où la caméra se tient ça devrait passer, mais c'est à regarder.
+- Les taches du bain sont posées par `BakeMesh` avant la première évaluation de
+  l'Animator, donc sur une autre pose que celle affichée. Un décalage est possible.
 - Les panneaux ne bloquent pas le doigt : `UIKit` pose ses images en `raycastTarget =
   false`, donc un tapotement dans la boutique traverse et va aussi parler à la caméra.
   Déjà vrai pour l'accueil avant ces écrans, mais ça se remarquera bien plus sur un
