@@ -1,6 +1,6 @@
 # Passation
 
-État au 2026-08-07, 62 commits. À lire avant de reprendre.
+État au 2026-08-08, 65 commits. À lire avant de reprendre.
 
 ## L'objectif tel qu'il est maintenant posé
 
@@ -97,6 +97,55 @@ Restent laids, et non traités :
   et les croquettes existaient sans qu'on puisse les attraper.
 - **La caméra ne tournait pas** et son zoom, borné en altitude entre 4 et 14 m pour des
   points de vue à 2,6 m, l'arrachait hors de la pièce par le plafond.
+
+## LA BOUTIQUE : ce qui est demandé, et où ça en est
+
+**Ce qui existe aujourd'hui n'est pas ce qui est demandé.** `UI/ShopUI.cs` est une liste
+avec un bouton « Acheter ». La demande, reformulée et validée le 2026-08-07 :
+
+> La boutique est un **écran d'aménagement plein écran**, avec deux onglets. Décoration :
+> on choisit un objet, **on le voit dans le box ou le bureau**, on le pose et on le tourne
+> comme dans les Sims. Accessoires : **on l'essaie sur le chien** avant d'acheter. Et on
+> repeint les murs et les sols.
+
+Deux arbitrages tranchés par l'utilisatrice, à ne pas rediscuter :
+- L'écran est un **mode plein écran dans la scène de la pension**, pas une scène séparée :
+  on décore sa vraie pièce, avec ses vrais murs.
+- La peinture s'applique **par pièce**, murs et sol.
+
+### Fait, et testé
+Le modèle de données, dont tout le reste dépend.
+- `Rooms/PensionRooms.cs` : `PlacedDecor` (itemId, position **locale à la pièce**, angle),
+  `RoomState.PlacedDecor`, `MoveDecor`, `Paint`, et couleurs mur/sol par pièce.
+  **La position est locale, et doit le rester** : en coordonnées monde, une pièce déplacée
+  par le constructeur emporterait ses meubles à l'ancien endroit.
+  Le canal alpha des couleurs sert de témoin « jamais repeint » — `JsonUtility` écrit une
+  couleur absente à zéro, et un défaut blanc serait indiscernable d'un choix réel.
+- `Dogs/DogInstance.cs` : `AccessoryIds`, les accessoires portés.
+- `Shop/DogAccessory.cs` : le catalogue, qui **reconstruit le nom du maillage à allumer**.
+- `Dogs/BreedDefinition.AccessoryFamily`, déduit du nom du maillage de la race.
+
+### La bonne nouvelle, mesurée
+La coque `Dog.prefab` porte **90 maillages d'accessoires** sous le même squelette :
+6 gilets par race (`SK_Chr_Attach_Vest_{Type}_{Famille}_01`), 4 accessoires de tête en
+3 tailles (`SK_Chr_Attach_Head_{Type}_{Taille}_01`), et un collier par race sous forme de
+variante de corps. **Rien à modéliser** : vendre un gilet revient à en allumer un, via
+`DogView.SetAttachment`, exactement comme changer de race allume un corps.
+
+`Tests/EditMode/AccessoryTests.cs` confronte chaque nom reconstruit à ce que la coque
+contient vraiment, pour les 4 races × 6 gilets et les 3 tailles × 4 accessoires de tête.
+Sans ces tests, un motif faux ne planterait pas : il vendrait un accessoire invisible.
+
+### Reste à faire, dans l'ordre
+1. **Faire apparaître les décos posées.** `DecorItem.Prefab` n'est instancié **nulle part**.
+   Il faut un composant qui lise les `PlacedDecor` d'une pièce et les instancie à leur
+   position locale, en suivant achats et déplacements. Sans ça, rien n'est visible même
+   acheté et posé.
+2. **L'écran à deux onglets**, avec la pose à la Sims (fantôme qui suit le doigt, rotation,
+   validation) et l'essayage sur le chien. Le glisser-déposer 3D existe déjà et est
+   réutilisable : `Interactions/WorldToolTray.cs`.
+3. **La peinture par pièce.** Les matériaux sont partagés entre pièces : il faut des
+   instances par pièce sans faire exploser le nombre de draw calls.
 
 ## À faire, par ordre d'importance
 
