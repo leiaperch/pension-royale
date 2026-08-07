@@ -44,7 +44,7 @@ supposait une vue d'ensemble, donc **méfiance sur tout ce qui date d'avant**.
 |---|---|
 | `Pension Royale > Tout reconstruire` | Refait la scène complète |
 | `Pension Royale > Gauntlet - prendre les vues` | Sept cadrages fixes dans `Gauntlet/<horodatage>/` |
-| `Pension Royale > Gauntlet - contrôler la scène` | Contrôles automatiques (en cours d'écriture) |
+| `Pension Royale > Gauntlet - contrôler la scène` | Contrôles automatiques, rapport dans `Gauntlet/` |
 | `Pension Royale > Lancer les tests` | Suite EditMode, rapport dans le cache temporaire |
 
 Le pilotage à distance passe par `execute_script` de coplay, sur un fichier contenant une
@@ -64,6 +64,23 @@ classe avec une méthode `public static Execute()`.
 - **`SM_Env_Grass_01` et `_02` ne sont pas des touffes** mais de grandes dalles d'herbe.
 - **L'API du Test Runner** est dans `UnityEditor.TestTools.TestRunner.Api`, et l'instance
   doit être gardée en statique sinon le ramasse-miettes l'emporte avant le rapport.
+
+## Les contrôles automatiques, et leur calibrage
+
+`GauntletChecks` compte 107 contrôles. Deuxième passe : 104 échecs, contre 152 à la
+première. Le rapport est actionnable, mais il reste à le calibrer avant de lui faire
+confiance :
+
+- **Il compte les neuf maillages de la coquille humaine comme des doublons.** Ils
+  partagent le même squelette par conception, un seul est allumé. Il faut ignorer les
+  renderers désactivés et les enfants d'un même parent.
+- Même chose pour les feuilles et la cabane d'un arbre, qui sont deux parties du même
+  prefab.
+- Restent **21 murs traversés** et **21 objets enfoncés** qui sont, eux, probablement
+  réels. C'est là qu'il faut chercher.
+
+La règle : corriger un seul écart à la fois, relancer, comparer. Voir
+[GAUNTLET.md](docs/GAUNTLET.md).
 
 ## Ce qui n'est pas vérifié
 

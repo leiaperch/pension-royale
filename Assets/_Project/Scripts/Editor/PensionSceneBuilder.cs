@@ -177,7 +177,7 @@ namespace PensionRoyale.EditorTools
 
                 MakeBowl("SM_Prop_Bowl_Green_01", "SM_Prop_Bowl_Water_01", FixtureKind.Ecuelle,
                     pensionRooms[i].RoomId, centre + new Vector3(-0.8f, 0f, -1f), room.transform);
-                Place("SM_Prop_Basket_01", centre + new Vector3(0.2f, 0f, 2.05f), 30f, room.transform);
+                Place("SM_Prop_Basket_01", centre + new Vector3(0.2f, 0f, 1.45f), 30f, room.transform);
                 Place("SM_Prop_BathroomRug_01", centre + new Vector3(0.4f, 0.01f, 0.1f), i * 25f, room.transform);
 
                 // Une chambre de cinq mètres sur cinq avec un panier et deux gamelles se
@@ -185,7 +185,7 @@ namespace PensionRoyale.EditorTools
                 // centre : c'est le bord du cadre qui donne l'impression de vide.
                 var backLeft = new[] { "SM_Prop_House_01", "SM_Prop_Bookshelf_01",
                                        "SM_Prop_House_01", "SM_Prop_Cabinet_01" };
-                Place(backLeft[i % backLeft.Length], centre + new Vector3(-1.7f, 0f, 1.9f), 180f, room.transform);
+                Place(backLeft[i % backLeft.Length], centre + new Vector3(-1.7f, 0f, 1.35f), 180f, room.transform);
 
                 var backRight = new[] { "SM_Prop_BedsideTable_01", "SM_Prop_Cabinet_01",
                                         "SM_Prop_Bookshelf_02", "SM_Prop_BedsideTable_01" };
@@ -245,8 +245,15 @@ namespace PensionRoyale.EditorTools
                 {
                     var z = kennelZ + panel * s;
                     PlaceFence(run.transform, xLeft, z, 90f);
-                    PlaceFence(run.transform, xRight, z, 90f);
                     PlaceFence(run.transform, xLeft + panel * s, kennelZ + kennelDepth, 0f);
+
+                    // Le côté droit n'est posé que par le dernier enclos : deux enclos
+                    // mitoyens partagent leur séparation, et la poser deux fois empilait
+                    // deux barrières exactement au même endroit.
+                    if (i == kennelRooms.Count - 1)
+                    {
+                        PlaceFence(run.transform, xRight, z, 90f);
+                    }
                 }
 
                 // Poteaux aux angles : sans eux les sections se terminent dans le vide et
@@ -256,7 +263,7 @@ namespace PensionRoyale.EditorTools
                 Place("SM_Env_Fence_White_Post_01", new Vector3(xLeft, 0f, kennelZ + kennelDepth), 0f, run.transform);
                 Place("SM_Env_Fence_White_Post_01", new Vector3(xRight, 0f, kennelZ + kennelDepth), 0f, run.transform);
 
-                Place("SM_Prop_House_01", centre + new Vector3(-1.4f, 0f, 1.5f), 160f, run.transform);
+                Place("SM_Prop_House_01", centre + new Vector3(-1.4f, 0f, 1.1f), 160f, run.transform);
                 Place("SM_Prop_Bed_01", centre + new Vector3(1.4f, 0f, 1.3f), 190f, run.transform);
 
                 MakeBowl("SM_Prop_Bowl_Red_01", "SM_Prop_Bowl_Food_01", FixtureKind.Gamelle,
