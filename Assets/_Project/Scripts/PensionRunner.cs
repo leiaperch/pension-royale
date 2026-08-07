@@ -275,16 +275,31 @@ namespace PensionRoyale
 
                 Select(view);
 
+                var wander = view.GetComponent<Interactions.DogWander>();
+
+                if (wander != null)
+                {
+                    wander.Pause();
+                }
+
+                // Il se tourne vers sa gamelle en arrivant : le point d'usage est derrière
+                // elle, donc marcher jusque-là revient à lui tourner le dos.
                 agent.GoTo(fixture.UsePosition, () =>
                 {
                     view.PlayEat(2.4f, () =>
                     {
                         fixture.SetFilled(false);
                         Game.ReportCare(view.Instance.Id, StayTaskType.Feed);
+
+                        if (wander != null)
+                        {
+                            wander.Resume();
+                        }
+
                         Save();
                         Changed?.Invoke();
                     });
-                });
+                }, fixture.transform.position);
 
                 return true;
             }
@@ -369,7 +384,7 @@ namespace PensionRoyale
             }
 
             Interactions.PetEffect.Spawn(
-                view.transform.position + Vector3.up * 1.1f,
+                view.OverheadPoint,
                 view.Instance.Id.GetHashCode() % 100 / 100f);
 
             view.PlayReaction();
@@ -431,9 +446,21 @@ namespace PensionRoyale
                     anchor != null ? anchor.position : Vector3.zero,
                     anchor != null ? anchor.rotation : Quaternion.identity);
 
-                if (view != null)
+                if (view == null)
                 {
-                    _views.Add(dog.Id, view);
+                    continue;
+                }
+
+                _views.Add(dog.Id, view);
+
+                // Le chien se promène chez lui. Le rayon reste largement en deçà de la
+                // demi-chambre : le déplacement est en ligne droite et sans évitement, et
+                // viser un coin le ferait traverser le lit.
+                var wander = view.GetComponent<Interactions.DogWander>();
+
+                if (wander != null && anchor != null)
+                {
+                    wander.SetArea(anchor.position, 1.5f);
                 }
             }
 

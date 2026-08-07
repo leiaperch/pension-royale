@@ -33,14 +33,20 @@ namespace PensionRoyale.Interactions
         /// Appelle le chien. Il se tourne, marche, et prévient quand il est arrivé.
         /// Un nouvel appel annule le précédent : la joueuse a toujours le dernier mot.
         /// </summary>
-        public void GoTo(Vector3 target, Action onArrive = null)
+        /// <param name="faceAfter">
+        /// Point vers lequel se tourner une fois arrivé. Sans lui, le chien garde le cap
+        /// de sa marche et se retrouve **dos à sa gamelle** au moment de manger : le
+        /// point d'usage est derrière l'objet, donc marcher vers lui, c'est lui tourner
+        /// le dos.
+        /// </param>
+        public void GoTo(Vector3 target, Action onArrive = null, Vector3? faceAfter = null)
         {
             if (_routine != null)
             {
                 StopCoroutine(_routine);
             }
 
-            _routine = StartCoroutine(WalkRoutine(target, onArrive));
+            _routine = StartCoroutine(WalkRoutine(target, onArrive, faceAfter));
         }
 
         public void Stop()
@@ -55,7 +61,7 @@ namespace PensionRoyale.Interactions
             _view.PlayIdle();
         }
 
-        private IEnumerator WalkRoutine(Vector3 target, Action onArrive)
+        private IEnumerator WalkRoutine(Vector3 target, Action onArrive, Vector3? faceAfter)
         {
             IsMoving = true;
             target.y = transform.position.y;
@@ -88,9 +94,42 @@ namespace PensionRoyale.Interactions
             }
 
             IsMoving = false;
+
+            if (faceAfter.HasValue)
+            {
+                yield return TurnTowards(faceAfter.Value);
+            }
+
             _view.PlayIdle();
             _routine = null;
             onArrive?.Invoke();
+        }
+
+        /// <summary>
+        /// Pivote sur place. Le demi-tour se voit, contrairement à une orientation posée
+        /// d'un coup, et il occupe le temps qu'il faut pour que le chien ait l'air de
+        /// chercher sa gamelle plutôt que d'être téléporté face à elle.
+        /// </summary>
+        private IEnumerator TurnTowards(Vector3 point)
+        {
+            var direction = point - transform.position;
+            direction.y = 0f;
+
+            if (direction.sqrMagnitude < 0.0001f)
+            {
+                yield break;
+            }
+
+            var wanted = Quaternion.LookRotation(direction);
+
+            while (Quaternion.Angle(transform.rotation, wanted) > 2f)
+            {
+                transform.rotation = Quaternion.RotateTowards(
+                    transform.rotation, wanted, turnSpeed * Time.deltaTime);
+                yield return null;
+            }
+
+            transform.rotation = wanted;
         }
     }
 }

@@ -36,6 +36,27 @@ namespace PensionRoyale.Dogs
         public BreedDefinition Breed { get; private set; }
         public bool IsBound => Instance != null;
 
+        /// <summary>
+        /// Point juste au-dessus de la tête, où poser un effet visuel.
+        ///
+        /// Mesuré sur le maillage allumé plutôt que par une hauteur fixe : les races vont
+        /// du shiba au husky, et une valeur en dur laisse le cœur flotter très au-dessus
+        /// des petits chiens tout en le plantant dans le dos des grands.
+        /// </summary>
+        public Vector3 OverheadPoint
+        {
+            get
+            {
+                if (_activeBody == null)
+                {
+                    return transform.position + Vector3.up * 0.7f;
+                }
+
+                var bounds = _activeBody.bounds;
+                return new Vector3(bounds.center.x, bounds.max.y + 0.18f, bounds.center.z);
+            }
+        }
+
         private void Awake()
         {
             if (animator == null)

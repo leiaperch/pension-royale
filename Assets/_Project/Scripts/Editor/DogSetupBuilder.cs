@@ -84,6 +84,11 @@ namespace PensionRoyale.EditorTools
                 instance.AddComponent<PensionRoyale.Interactions.DogAgent>();
             }
 
+            if (instance.GetComponent<PensionRoyale.Interactions.DogWander>() == null)
+            {
+                instance.AddComponent<PensionRoyale.Interactions.DogWander>();
+            }
+
             // Volume de sélection au doigt. Volontairement plus généreux que le chien :
             // sur téléphone, viser un shiba au pixel près est impossible.
             var collider = instance.GetComponent<CapsuleCollider>();
