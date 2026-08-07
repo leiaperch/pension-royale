@@ -208,6 +208,42 @@ namespace PensionRoyale.Dogs
         public void PlayRun() => Swap(runController != null ? runController : walkController);
 
         /// <summary>
+        /// Vitesse au sol pour laquelle le clip de locomotion a été animé, en mètres par
+        /// seconde, à l'échelle de ce chien.
+        ///
+        /// C'est elle qui doit décider de la vitesse de déplacement, et non l'inverse.
+        /// Mesuré sur les clips du pack : la marche est animée pour 1,31 m/s et la course
+        /// pour 4,93. On déplaçait le chien à 1,4 et 3,6 : les pattes patinaient, de 7 %
+        /// au pas et de 27 % en course. Et comme tous les chiens partagent le squelette à
+        /// l'échelle près, un shiba doit avancer moins vite qu'un husky pour la même
+        /// foulée.
+        /// </summary>
+        public float GetStrideSpeed(bool running)
+        {
+            var controller = running && runController != null ? runController : walkController;
+
+            if (controller == null || controller.animationClips.Length == 0)
+            {
+                return 0f;
+            }
+
+            var authored = controller.animationClips[0].averageSpeed.magnitude;
+            return authored * transform.localScale.x;
+        }
+
+        /// <summary>
+        /// Cale la cadence de l'animation sur la vitesse réelle. Un chien qui ralentit
+        /// pour tourner doit ralentir ses pattes, sinon il patine dans le virage.
+        /// </summary>
+        public void SetStrideRate(float rate)
+        {
+            if (animator != null)
+            {
+                animator.speed = Mathf.Clamp(rate, 0.15f, 2.5f);
+            }
+        }
+
+        /// <summary>
         /// Le chien secoue son jouet, puis revient à son repos. Même contrat que le repas :
         /// le rappel part même si la séquence est coupée, sinon la balle resterait
         /// accrochée à sa gueule pour toujours.

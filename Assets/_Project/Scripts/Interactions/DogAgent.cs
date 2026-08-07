@@ -16,11 +16,14 @@ namespace PensionRoyale.Interactions
     [RequireComponent(typeof(DogView))]
     public class DogAgent : MonoBehaviour
     {
-        [SerializeField] private float walkSpeed = 1.4f;
+        [SerializeField, Tooltip("Vitesse de marche d'un chien de taille moyenne. La " +
+                                 "cadence des pattes se cale dessus, pas l'inverse.")]
+        private float walkSpeed = 1.3f;
 
-        [SerializeField, Tooltip("Vitesse quand le chien court, après une balle. Un chien " +
-                                 "qui rapporte au pas de promenade n'a l'air de rien vouloir.")]
-        private float runSpeed = 3.6f;
+        [SerializeField, Tooltip("Vitesse de course, après une balle. Volontairement en " +
+                                 "deçà du clip, animé pour 4,93 m/s : une chambre fait " +
+                                 "cinq mètres, et la traverser en une seconde ne se lit pas.")]
+        private float runSpeed = 3.2f;
 
         [SerializeField] private float turnSpeed = 540f;
 
@@ -68,6 +71,7 @@ namespace PensionRoyale.Interactions
             }
 
             IsMoving = false;
+            _view.SetStrideRate(1f);
             _view.PlayIdle();
         }
 
@@ -77,8 +81,6 @@ namespace PensionRoyale.Interactions
             IsMoving = true;
             target.y = transform.position.y;
 
-            var speed = running ? runSpeed : walkSpeed;
-
             if (running)
             {
                 _view.PlayRun();
@@ -87,6 +89,14 @@ namespace PensionRoyale.Interactions
             {
                 _view.PlayWalk();
             }
+
+            // Deux vitesses distinctes, et c'est tout l'intérêt. Celle du déplacement est
+            // choisie pour le jeu : le clip de course est animé pour 4,93 m/s, ce qui
+            // ferait traverser une chambre de cinq mètres en une seconde, illisible.
+            // Celle des pattes est ensuite calée sur la première, pour que le pas colle au
+            // sol quelle que soit l'allure retenue.
+            var cruise = (running ? runSpeed : walkSpeed) * transform.localScale.x;
+            var stride = _view.GetStrideSpeed(running);
 
             // Sécurité : un chien qui n'arrive jamais, parce qu'on lui a donné un point
             // inatteignable, doit finir par abandonner plutôt que marcher indéfiniment.
@@ -107,6 +117,20 @@ namespace PensionRoyale.Interactions
                         turnSpeed * Time.deltaTime);
                 }
 
+                // On n'avance qu'à proportion de l'alignement : de dos à sa cible, le
+                // chien pivote presque sur place, puis reprend de la vitesse en se
+                // redressant. Sans ça il partait en crabe, à pleine vitesse et de
+                // travers, ce qui est le geste que rien ne fait dans la nature.
+                var alignment = direction.sqrMagnitude > 0.0001f
+                    ? Mathf.Clamp01(Vector3.Dot(transform.forward, direction.normalized))
+                    : 1f;
+
+                var speed = cruise * alignment;
+
+                // Rapport entre la distance réellement parcourue et celle que le clip
+                // prétend parcourir : c'est lui qui supprime le patinage, virages compris.
+                _view.SetStrideRate(stride > 0.01f ? speed / stride : 1f);
+
                 transform.position = Vector3.MoveTowards(
                     transform.position, target, speed * Time.deltaTime);
 
@@ -114,6 +138,10 @@ namespace PensionRoyale.Interactions
             }
 
             IsMoving = false;
+
+            // La cadence revient à la normale avant le repos : sinon un chien arrêté au
+            // milieu d'un virage garderait des pattes au ralenti.
+            _view.SetStrideRate(1f);
 
             if (faceAfter.HasValue)
             {
