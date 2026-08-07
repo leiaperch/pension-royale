@@ -933,8 +933,12 @@ namespace PensionRoyale.EditorTools
             var material = new Material(atlas) { name = name };
             material.SetColor("_BaseColor", tint);
 
-            AssetDatabase.CreateAsset(material,
-                AssetDatabase.GenerateUniqueAssetPath($"Assets/_Project/Settings/{name}.mat"));
+            // On écrase toujours le même fichier. Passer par un chemin unique en semait un
+            // de plus à chaque reconstruction, et le constructeur est fait pour tourner en
+            // boucle : « M_SolPension 1 », « 2 », et ainsi de suite jusqu'à saturation.
+            var path = $"Assets/_Project/Settings/{name}.mat";
+            AssetDatabase.DeleteAsset(path);
+            AssetDatabase.CreateAsset(material, path);
 
             return material;
         }

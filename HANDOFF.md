@@ -1,6 +1,6 @@
 # Passation
 
-État au 2026-08-07, 52 commits. À lire avant de reprendre.
+État au 2026-08-07, 60 commits. À lire avant de reprendre.
 
 ## L'objectif tel qu'il est maintenant posé
 
@@ -23,16 +23,40 @@ date d'avant**.
 ## À FAIRE EN PREMIER : jouer une partie
 
 Tout ce qui suit **compile, est câblé, et n'a jamais été vu tourner**. Suite EditMode à
-135 réussis, 0 échec. C'est la seule chose qui manque : une session de jeu.
+135 réussis, 0 échec, scènes régénérées. C'est la seule chose qui manque : une session.
 
 L'ordre qui couvre le plus de terrain en une fois :
 
 1. Taper les deux flèches de navigation, passer les neuf pièces.
-2. Ouvrir la boutique, acheter, regarder le bandeau de pièces bouger.
-3. Verser des croquettes dans une gamelle, **caresser le chien pendant qu'il mange** —
+2. **Faire glisser un doigt horizontalement** : la caméra tourne maintenant autour de la
+   pièce au lieu de se déplacer à travers les murs. Pincer pour approcher.
+3. Ouvrir la boutique, acheter, regarder le bandeau de pièces bouger.
+4. Verser des croquettes dans une gamelle, **caresser le chien pendant qu'il mange** —
    c'est exactement le geste qui figeait tout avant.
-4. Lancer la balle d'un vrai geste, la relancer pendant qu'il court.
-5. Envoyer un chien au bain et **en ressortir sans finir**, par le bouton « Revenir ».
+5. Lancer la balle d'un vrai geste, la relancer pendant qu'il court.
+6. Envoyer un chien au bain et **en ressortir sans finir**, par le bouton « Revenir ».
+
+## Ce que le rendu est devenu, et ce qui reste laid
+
+La pension avait un sol en `Plane` primitif beige, aucun plafond, aucune plinthe, et une
+caméra qui effaçait le fond en bleu uni — au-delà de la pièce il n'y avait littéralement
+rien. Il y a maintenant 48 dalles du kit modulaire, des plinthes, une suspension et une
+applique par pièce, et un panneau de mur du fond sur deux percé d'une fenêtre à rideaux
+qui donne sur le jardin. **Pas de plafond, et c'est mesuré** : les points de vue sont à
+2,60 m et plongent de 24,6°, donc le haut du cadre reste 2,1° sous l'horizontale — une
+dalle à 2,90 m est hors champ depuis toutes les pièces, mais couperait le soleil.
+
+Le sol a été choisi par la mesure. Les douze atlas du pack ont été échantillonnés sur la
+zone d'UV de la dalle, en relevant couleur moyenne **et** écart-type, parce que la moyenne
+seule ne distingue pas une surface calme d'un damier. Le tableau complet est dans
+`PensionSceneBuilder.BuildFloorMaterial`. Ne pas refaire ce choix à l'œil.
+
+Restent laids, et non traités :
+- **Le tapis reste beige sur sol beige.** Le sol crème l'a même aggravé. C'est du
+  matériau, pas du placement.
+- **La cabine de douche de la salle de bain se lit comme un pavé gris uni** : son verre
+  est un maillage à part qu'URP rend opaque.
+- Les murs sont un bleu franc, jamais confronté à la référence.
 
 ## Ce qui a été réparé le 2026-08-07, et pourquoi ça se voyait mal
 
@@ -47,13 +71,26 @@ L'ordre qui couvre le plus de terrain en une fois :
   progression forçait une tache fantôme quand aucune n'était posée, ce qui rendait la
   fin mathématiquement inatteignable — piège garanti.
 - **La balle ne faisait rien.** Elle jouait une caresse et remplissait une jauge.
-  Voir J1-11 ci-dessous.
+  Il y a maintenant un lancer au geste, une course, un rapport, une boucle.
+- **Le chien était une statue, et ce n'était pas le rig.** Les 664 courbes du clip
+  retombent bien sur la hiérarchie, l'avatar est valide, le contrôleur assigné. La coque
+  porte 118 maillages sous un seul squelette et n'en allume qu'un : l'animator calculait
+  sa visibilité sur des renderers presque tous éteints, se croyait hors champ, et cessait
+  d'écrire les transforms. Mesuré : la queue parcourt 36° en 0,4 s en `AlwaysAnimate`
+  contre 0° en `CullUpdateTransforms`.
+- **Les outils étaient introuvables.** L'étagère exigeait que la caméra soit
+  « focalisée », un état hérité de la vue d'ensemble qui n'arrivait plus jamais. La balle
+  et les croquettes existaient sans qu'on puisse les attraper.
+- **La caméra ne tournait pas** et son zoom, borné en altitude entre 4 et 14 m pour des
+  points de vue à 2,6 m, l'arrachait hors de la pièce par le plafond.
 
 ## À faire, par ordre d'importance
 
-1. **Le zoom arrache la caméra hors de la pièce.** `CameraRig` borne la hauteur entre 4
-   et 14 m alors que les points de vue sont à 2,6 m : pincer sort du décor. C'est le
-   dernier réglage resté calé sur la vue d'ensemble d'avant. Le plus rentable à reprendre.
+1. **Vérifier en jeu que le déplacement du chien passe.** C'est le dernier reproche non
+   tranché. Deux causes ont été corrigées et mesurées : le chien était une **statue**
+   (culling, voir plus bas), et ses pattes patinaient de 27 % en course parce que la
+   vitesse de déplacement ne parlait pas au clip. Il faut regarder ce qu'il en reste.
+   La locomotion demeure une ligne droite sans navigation ni évitement.
 2. **Rapprocher la palette.** Mesurée sur la référence : bois chauds, crèmes, kakis,
    aucune couleur vive au-delà de 3 % de l'image. Nos aplats beige et vert saturés sont
    hors sujet. Voir [REFERENCE_DOGHOTEL.md](docs/REFERENCE_DOGHOTEL.md).
