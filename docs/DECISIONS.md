@@ -596,3 +596,31 @@ Deux vrais défauts trouvés en écrivant les tests, pas en jouant :
 Unity 6 + URP, Android d'abord. Tickets en markdown dans ce dossier, pas de GitHub
 Project tant que la spec bouge. Assets chiens achetés puis dérivés en variantes de robe,
 pas de modélisation maison par race.
+
+---
+
+## D-00X — L'échelle du monde reste stylisée, chien compris
+
+**Date** : 2026-08-07
+
+**Mesuré** : un golden ou un husky fait **2,05 m de long et 1,23 m de haut** à son échelle
+de jeu, en cuisant le maillage à la pose réelle. Un vrai golden fait environ 1,10 m et
+0,60 m au garrot. Nous sommes donc à peu près au double.
+
+**Décision : on ne change rien.** C'est un parti pris assumé, pas un défaut.
+
+Le raisonnement : les props Synty sont eux aussi surdimensionnés — la baignoire
+`SM_Prop_Bath_01` fait 2,51 m contre 1,70 m pour une vraie. Le monde entier est gros et
+cohérent avec lui-même. Réduire le chien seul le rendrait minuscule dans un décor géant,
+et réduire l'ensemble supposerait une passe de mesure sur tous les props déjà posés, ce
+qui décalerait la salle de bain et les chambres qu'on vient de construire.
+
+La référence va dans le même sens : Dog Hotel montre le chien très près et très grand à
+l'écran, occupant un bon tiers de l'image.
+
+**Conséquence à ne pas oublier** : toute pièce et tout meuble doivent être pensés pour un
+chien de deux mètres. Une baignoire de 2,51 m est donc à peine assez large — c'est
+mesuré, le plus grand chien y tient à 10 cm près de chaque bord.
+
+**Ne pas « corriger » `BreedDefinition.GetScale()`** (0,75 / 1,00 / 1,15) en croyant à un
+bug. C'en est la trace.
