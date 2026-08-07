@@ -53,6 +53,22 @@ namespace PensionRoyale.Interactions
         }
 
         /// <summary>
+        /// Sortie manuelle en cours de bain (bouton « Revenir » de <see cref="PensionRoyale.UI.BathUI"/>).
+        /// Passe par <see cref="BathController.Abort"/> puis par le même retour que la fin
+        /// normale : la propreté est déjà écrite dans <see cref="Dogs.DogInstance"/> à
+        /// chaque frottement, Abort() n'a donc rien à annuler.
+        /// </summary>
+        public void AbortAndReturn()
+        {
+            if (bath != null)
+            {
+                bath.Abort();
+            }
+
+            ReturnToPension();
+        }
+
+        /// <summary>
         /// Revient à la pension en emportant ce qui a été frotté. Sortir avant la fin
         /// n'annule rien : le progrès est acquis, comme le veut le ticket J1-09.
         /// </summary>

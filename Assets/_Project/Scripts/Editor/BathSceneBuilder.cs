@@ -1,11 +1,15 @@
 using System.IO;
 using PensionRoyale.Dogs;
 using PensionRoyale.Interactions;
+using PensionRoyale.UI;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.Rendering;
+using UnityEngine.UI;
 
 namespace PensionRoyale.EditorTools
 {
@@ -118,6 +122,32 @@ namespace PensionRoyale.EditorTools
             starterSo.FindProperty("dog").objectReferenceValue = view;
             starterSo.FindProperty("breeds").objectReferenceValue = database;
             starterSo.ApplyModifiedPropertiesWithoutUndo();
+
+            // Sans EventSystem, aucun bouton ne réagit au doigt : la scène du bain était
+            // un cul-de-sac justement parce que ni l'un ni l'autre n'existait ici.
+            if (Object.FindFirstObjectByType<EventSystem>() == null)
+            {
+                var es = new GameObject("EventSystem");
+                es.AddComponent<EventSystem>();
+                es.AddComponent<InputSystemUIInputModule>();
+            }
+
+            var canvasObject = new GameObject("Canvas");
+            var canvas = canvasObject.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = canvasObject.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+            canvasObject.AddComponent<GraphicRaycaster>();
+
+            var uiObject = new GameObject("Interface du bain");
+            uiObject.transform.SetParent(canvasObject.transform, false);
+            var bathUi = uiObject.AddComponent<BathUI>();
+            var uiSo = new SerializedObject(bathUi);
+            uiSo.FindProperty("bath").objectReferenceValue = bath;
+            uiSo.FindProperty("starter").objectReferenceValue = starter;
+            uiSo.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);

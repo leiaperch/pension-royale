@@ -9,6 +9,26 @@ namespace PensionRoyale.Tests
     /// </summary>
     public class ScrubProgressTests
     {
+        /// <summary>
+        /// Le piège le plus coûteux de la scène du bain, et le plus silencieux.
+        ///
+        /// La classe forçait une case minimale quand aucune tache n'était posée. Cette
+        /// tache fantôme n'existait sur aucun chien, donc aucun frottement ne pouvait
+        /// l'atteindre : le bain ne se terminait jamais. Et comme rien d'autre ne ramenait
+        /// à la pension, la joueuse restait enfermée dans la salle de bain.
+        /// </summary>
+        [Test]
+        public void Un_bain_sans_tache_est_un_bain_deja_termine()
+        {
+            var scrub = new ScrubProgress(0, 0.4f);
+
+            Assert.AreEqual(0, scrub.Count, "Zéro tache doit rester zéro tache.");
+            Assert.IsTrue(scrub.IsClean,
+                "Sans tache à frotter, le bain est fini d'avance. Le contraire enferme " +
+                "la joueuse dans la scène.");
+            Assert.AreEqual(1f, scrub.Cleanliness, 0.0001f);
+        }
+
         [Test]
         public void La_proprete_monte_progressivement_et_non_d_un_coup()
         {

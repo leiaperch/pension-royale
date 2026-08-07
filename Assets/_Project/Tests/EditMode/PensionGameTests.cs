@@ -104,6 +104,47 @@ namespace PensionRoyale.Tests
                 new[] { Decor("panier", 120, 3), Decor("lampe", 60, 2) });
         }
 
+        // -------------------------------------------------------------------- jeu
+
+        /// <summary>
+        /// Critère du ticket J1-11 : le rendement décroît sur la même session, sinon
+        /// relancer la balle en boucle remplit la jauge et le jeu se réduit à répéter
+        /// un geste.
+        /// </summary>
+        [Test]
+        public void Relancer_la_balle_rapporte_de_moins_en_moins()
+        {
+            var game = NewGame();
+            game.Queue.LastRefillUtc = Start;
+            game.Tick(Start.AddHours(2));
+
+            var candidate = game.Queue.Candidates[0];
+            Assert.AreEqual(AcceptResult.Ok,
+                game.Accept(candidate.CandidateId, Start.AddHours(2), out var dog));
+
+            var gains = new List<float>();
+
+            for (var lancer = 0; lancer < 3; lancer++)
+            {
+                // On repart du même creux à chaque fois : sans ça la jauge sature et on
+                // mesurerait le plafond au lieu du rendement.
+                dog.SetNeed(NeedType.Play, 0f);
+                game.ReportPlay(dog.Id);
+                gains.Add(dog.GetNeed(NeedType.Play));
+            }
+
+            Assert.Greater(gains[0], gains[1], "Le deuxième lancer doit rapporter moins.");
+            Assert.Greater(gains[1], gains[2], "Et le troisième encore moins.");
+            Assert.Greater(gains[2], 0f, "Jouer encore ne doit jamais être inutile.");
+        }
+
+        [Test]
+        public void Un_chien_inconnu_ne_fait_pas_planter_le_jeu_de_balle()
+        {
+            var game = NewGame();
+            Assert.IsFalse(game.ReportPlay("chien_qui_n_existe_pas"));
+        }
+
         // ------------------------------------------------------------------ boucle
 
         [Test]

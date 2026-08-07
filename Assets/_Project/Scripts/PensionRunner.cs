@@ -202,9 +202,23 @@ namespace PensionRoyale
                 return;
             }
 
-            dog.SetNeed(NeedType.Cleanliness, cleanliness);
-            Game.ReportCare(dogId, StayTaskType.Bath);
+            // La tâche n'est cochée que si le bain a vraiment été mené au bout. Passer par
+            // ReportCare dans tous les cas remettait la propreté à 1 juste après l'avoir
+            // posée, ce qui effaçait tout le travail de conservation du progrès partiel :
+            // s'arrêter à mi-bain rapportait autant qu'un bain complet.
+            const float completed = 0.995f;
+
+            if (cleanliness >= completed)
+            {
+                Game.ReportCare(dogId, StayTaskType.Bath);
+            }
+            else
+            {
+                dog.SetNeed(NeedType.Cleanliness, cleanliness);
+            }
+
             Save();
+            Changed?.Invoke();
         }
 
         public bool EndStay(string dogId)

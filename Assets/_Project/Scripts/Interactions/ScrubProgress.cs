@@ -17,7 +17,12 @@ namespace PensionRoyale.Interactions
 
         public ScrubProgress(int spotCount, float startCleanliness)
         {
-            _spots = new float[Mathf.Max(1, spotCount)];
+            // Zéro tache reste zéro tache. Forcer une case ici fabriquait une tache
+            // fantôme qu'aucun frottement ne pouvait atteindre, puisque la scène n'en
+            // avait posé aucune : le ratio restait bloqué à zéro, le bain ne se terminait
+            // jamais, et comme rien d'autre ne ramène à la pension, la joueuse y restait
+            // enfermée. Un bain sans tache est simplement un bain déjà propre.
+            _spots = new float[Mathf.Max(0, spotCount)];
             StartCleanliness = Mathf.Clamp01(startCleanliness);
         }
 
@@ -28,6 +33,11 @@ namespace PensionRoyale.Interactions
         {
             get
             {
+                if (_spots.Length == 0)
+                {
+                    return 1f;
+                }
+
                 var total = 0f;
 
                 for (var i = 0; i < _spots.Length; i++)
