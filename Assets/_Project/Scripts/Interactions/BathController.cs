@@ -290,6 +290,22 @@ namespace PensionRoyale.Interactions
         {
             StopAllCoroutines();
             ClearSpots();
+
+            // Le chien est figé à vitesse nulle pendant le savonnage. Sortir sans la
+            // remettre laissait une statue : seul le chemin du rinçage la restaurait, et
+            // c'est précisément celui qu'on ne prend pas ici.
+            var animator = dog != null ? dog.GetComponent<Animator>() : null;
+
+            if (animator != null)
+            {
+                animator.speed = 1f;
+
+                if (_previousController != null)
+                {
+                    animator.runtimeAnimatorController = _previousController;
+                }
+            }
+
             Phase = BathPhase.Idle;
         }
 

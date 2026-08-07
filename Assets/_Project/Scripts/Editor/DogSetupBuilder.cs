@@ -47,6 +47,14 @@ namespace PensionRoyale.EditorTools
 
             animator.applyRootMotion = false;
 
+            // Sans ça le chien est une statue. La coque porte 118 maillages sous un seul
+            // squelette et n'en allume qu'un ; l'animator calcule sa visibilité sur des
+            // renderers presque tous éteints, décide qu'il est hors champ, et cesse
+            // d'écrire les transforms — il évalue dans le vide. Mesuré : la queue parcourt
+            // 36° en 0,4 s en AlwaysAnimate, et 0° en CullUpdateTransforms.
+            // Le coût est nul à cette échelle, il y a moins de dix chiens à l'écran.
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+
             // Deux contrôleurs à état unique : le repos que le chien joue en boucle, et
             // la réaction à une caresse. Le contrôleur Synty d'origine est un graphe
             // complet dont on ne connaît pas les noms d'états, inutilisable tel quel.
