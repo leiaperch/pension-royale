@@ -55,3 +55,8 @@ desktop.ini
 
 # Rapport de tests genere
 TestResults.xml
+
+# Captures de la boucle de comparaison et references collectees.
+# Lourd, regenerable, et les references ne nous appartiennent pas.
+/Gauntlet/
+/refs/
