@@ -7484,6 +7484,9 @@ MonoBehaviour:
   scrubSpeed: 2.2
   brushRadius: 0.16
   rinseDuration: 1.4
+  orbitRange: 85
+  reachableHeight: 0.78
+  wallMargin: 0.55
 --- !u!4 &1021007237
 Transform:
   m_ObjectHideFlags: 0

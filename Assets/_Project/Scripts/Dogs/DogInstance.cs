@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace PensionRoyale.Dogs
@@ -35,12 +36,20 @@ namespace PensionRoyale.Dogs
                                  "et le temps passé application fermée par le même chemin de code.")]
         private long lastEvaluatedUtcTicks;
 
+        /// <summary>
+        /// Accessoires portés, par identifiant. Un seul par emplacement — on ne met pas
+        /// deux gilets — mais l'arbitrage est fait par le catalogue, pas ici : cette
+        /// classe ne connaît rien aux emplacements et n'a pas à les connaître.
+        /// </summary>
+        [SerializeField] private List<string> accessoryIds = new List<string>();
+
         public string Id => id;
         public string BreedId => breedId;
         public string DisplayName => displayName;
         public int CoatIndex => coatIndex;
         public DogStatus Status => status;
         public float Affinity => affinity;
+        public List<string> AccessoryIds => accessoryIds;
 
         public DateTime LastEvaluatedUtc
         {

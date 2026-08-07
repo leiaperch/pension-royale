@@ -83,6 +83,29 @@ namespace PensionRoyale.Dogs
         public DogRarity Rarity => rarity;
         public GameObject ModelPrefab => modelPrefab;
         public string MeshObjectName => meshObjectName;
+
+        /// <summary>
+        /// Nom de famille de la race dans les noms d'accessoires du pack, par exemple
+        /// « GoldenRetriever » pour `SK_Animal_Dog_GoldenRetriever_01`.
+        ///
+        /// Déduit du maillage plutôt que saisi à part : c'est la même valeur, et un champ
+        /// de plus à remplir sur chaque race serait un champ de plus à oublier. Les gilets
+        /// s'appellent `SK_Chr_Attach_Vest_{Type}_{Famille}_01` et sont cousus sur un corps
+        /// précis, d'où le besoin.
+        /// </summary>
+        public string AccessoryFamily
+        {
+            get
+            {
+                if (string.IsNullOrEmpty(meshObjectName))
+                {
+                    return string.Empty;
+                }
+
+                var parts = meshObjectName.Split('_');
+                return parts.Length >= 4 ? parts[3] : string.Empty;
+            }
+        }
         public IReadOnlyList<Material> CoatVariants => coatVariants;
         public Temperament Temperament => temperament;
         public string PreferredFoodId => preferredFoodId;

@@ -23,6 +23,41 @@ namespace PensionRoyale.Rooms
         MauvaiseCategorie
     }
 
+    /// <summary>
+    /// Une décoration posée dans une pièce : quoi, où, et dans quel sens.
+    ///
+    /// La position est **locale à la pièce**, pas au monde. Une chambre déplacée par le
+    /// constructeur de scène — ce qui arrive à chaque reconstruction — emporterait sinon
+    /// ses meubles à l'ancien endroit, et l'agencement de la joueuse se retrouverait dans
+    /// le couloir.
+    /// </summary>
+    [Serializable]
+    public class PlacedDecor
+    {
+        [SerializeField] private string itemId;
+        [SerializeField] private Vector3 localPosition;
+        [SerializeField] private float rotationY;
+
+        public PlacedDecor() { }
+
+        public PlacedDecor(string itemId, Vector3 localPosition, float rotationY)
+        {
+            this.itemId = itemId;
+            this.localPosition = localPosition;
+            this.rotationY = rotationY;
+        }
+
+        public string ItemId => itemId;
+        public Vector3 LocalPosition => localPosition;
+        public float RotationY => rotationY;
+
+        public void MoveTo(Vector3 position, float rotation)
+        {
+            localPosition = position;
+            rotationY = rotation;
+        }
+    }
+
     /// <summary>État persistant d'une chambre. Ticket J1-14.</summary>
     [Serializable]
     public class RoomState
@@ -31,6 +66,13 @@ namespace PensionRoyale.Rooms
         [SerializeField] private bool unlocked;
         [SerializeField] private List<string> occupantDogIds = new List<string>();
         [SerializeField] private List<string> decorItemIds = new List<string>();
+        [SerializeField] private List<PlacedDecor> placedDecor = new List<PlacedDecor>();
+
+        // Noir signifie « jamais repeint », et non « repeint en noir » : JsonUtility écrit
+        // une couleur absente à (0,0,0,0), et un défaut blanc serait indiscernable d'un
+        // choix de la joueuse. La lecture passe donc par HasWallColour.
+        [SerializeField] private Color wallColour;
+        [SerializeField] private Color floorColour;
 
         public RoomState() { }
 
@@ -43,7 +85,28 @@ namespace PensionRoyale.Rooms
         public string RoomId => roomId;
         public bool Unlocked => unlocked;
         public List<string> OccupantDogIds => occupantDogIds;
+
+        /// <summary>
+        /// Les décorations possédées et affectées à cette pièce, sans notion de place.
+        /// C'est cette liste que lisent le confort et le prestige : une décoration compte
+        /// dès qu'elle est dans la pièce, qu'on l'ait ou non déjà posée au sol.
+        /// </summary>
         public List<string> DecorItemIds => decorItemIds;
+
+        /// <summary>Où chaque décoration a été posée. Voir <see cref="PlacedDecor"/>.</summary>
+        public List<PlacedDecor> PlacedDecor => placedDecor;
+
+        public bool HasWallColour => wallColour.a > 0.001f;
+        public bool HasFloorColour => floorColour.a > 0.001f;
+
+        public Color WallColour => wallColour;
+        public Color FloorColour => floorColour;
+
+        public void Paint(Color walls, Color floor)
+        {
+            wallColour = walls;
+            floorColour = floor;
+        }
 
         public void Unlock() => unlocked = true;
     }
@@ -317,8 +380,14 @@ namespace PensionRoyale.Rooms
             return DecorPlacementResult.Ok;
         }
 
+        /// <param name="localPosition">
+        /// Où l'objet est posé, **dans le repère de la pièce**. C'est ce qui permet de
+        /// restaurer un agencement à l'identique, et c'est ce qui manquait pour que le
+        /// ticket J1-18 soit seulement réalisable.
+        /// </param>
         public DecorPlacementResult PlaceDecor(string roomId, string itemId,
-            DecorInventory inventory, DecorShop shop)
+            DecorInventory inventory, DecorShop shop,
+            Vector3 localPosition = default, float rotationY = 0f)
         {
             var result = CanPlaceDecor(roomId, itemId, inventory, shop);
 
@@ -329,8 +398,50 @@ namespace PensionRoyale.Rooms
 
             // Un objet possédé est unique : le poser ici le retire d'où il était.
             RemoveDecor(itemId);
-            FindState(roomId).DecorItemIds.Add(itemId);
+
+            var state = FindState(roomId);
+            state.DecorItemIds.Add(itemId);
+            state.PlacedDecor.Add(new PlacedDecor(itemId, localPosition, rotationY));
             return DecorPlacementResult.Ok;
+        }
+
+        /// <summary>
+        /// Déplace une décoration déjà posée, sans la faire changer de pièce. Renvoie faux
+        /// si elle n'y est pas.
+        /// </summary>
+        public bool MoveDecor(string roomId, string itemId, Vector3 localPosition, float rotationY)
+        {
+            var state = FindState(roomId);
+
+            if (state == null)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < state.PlacedDecor.Count; i++)
+            {
+                if (state.PlacedDecor[i].ItemId == itemId)
+                {
+                    state.PlacedDecor[i].MoveTo(localPosition, rotationY);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Repeint une pièce. Les deux couleurs sont posées ensemble.</summary>
+        public bool Paint(string roomId, Color walls, Color floor)
+        {
+            var state = FindState(roomId);
+
+            if (state == null)
+            {
+                return false;
+            }
+
+            state.Paint(walls, floor);
+            return true;
         }
 
         public bool RemoveDecor(string itemId)
@@ -339,6 +450,9 @@ namespace PensionRoyale.Rooms
             {
                 if (_states[i].DecorItemIds.Remove(itemId))
                 {
+                    // La pose suit l'appartenance : laisser le repère derrière ferait
+                    // réapparaître l'objet à son ancienne place au prochain chargement.
+                    _states[i].PlacedDecor.RemoveAll(placed => placed.ItemId == itemId);
                     return true;
                 }
             }
