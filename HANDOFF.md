@@ -1,6 +1,6 @@
 # Passation
 
-État au 2026-08-08, 84 commits. À lire avant de reprendre.
+État au 2026-08-08, 86 commits. À lire avant de reprendre.
 
 ## En un coup d'œil
 
@@ -13,15 +13,15 @@ le séjour, on encaisse, on décore, on agrandit, on accouple deux résidents.
 
 ### Les trois premières choses à faire
 
-1. **Relancer la suite EditMode, fenêtre Unity au premier plan.** Elle ne progresse que
-   quand l'éditeur a le focus — le rapport reste sinon sur « en cours » indéfiniment.
-   Dernier chiffre confirmé : **140 réussis, 0 échec**, avant l'ajout de
-   `AccessoryShopTests` (6) et `BreedingTests` (13). Ces 19 n'ont **jamais été exécutés**.
-2. **Jouer une partie.** Presque tout ce qui suit est vérifié par mesure et par script,
+1. **Jouer une partie.** Presque tout ce qui suit est vérifié par mesure et par script,
    très peu à l'image.
-3. **Regarder un chien se promener.** Il ne traverse plus rien — contrôlé sur quarante
+2. **Regarder un chien se promener.** Il ne traverse plus rien — contrôlé sur quarante
    trajets tirés, chambre et jardin — mais ça n'a **jamais été vu à l'image**, et le
    contournement est ce qui se voit le plus dans le jeu. Reste à savoir s'il est joli.
+3. **Relancer la suite EditMode dès qu'on touche à la logique**, fenêtre Unity au premier
+   plan : elle ne progresse que quand l'éditeur a le focus, et le rapport reste sinon sur
+   « en cours » indéfiniment. Dernier passage : **160 réussis, 0 échec en 2,3 s**, les 19
+   tests d'`AccessoryShopTests` et `BreedingTests` compris — ils n'avaient jamais tourné.
 
 ## Ce qui a été mesuré et ne doit pas se refaire à l'œil
 
