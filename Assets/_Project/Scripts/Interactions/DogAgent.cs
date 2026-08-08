@@ -25,10 +25,19 @@ namespace PensionRoyale.Interactions
                                  "cinq mètres, et la traverser en une seconde ne se lit pas.")]
         private float runSpeed = 3.2f;
 
-        [SerializeField] private float turnSpeed = 540f;
+        [SerializeField, Tooltip("Vitesse de rotation. 540°/s faisait pivoter le chien en " +
+                                 "un tiers de seconde, ce qui se lit comme un pivot de " +
+                                 "tourelle : à 240 le virage se voit.")]
+        private float turnSpeed = 240f;
 
         [SerializeField, Tooltip("Distance à laquelle le chien considère qu'il est arrivé.")]
         private float arriveDistance = 0.45f;
+
+        [SerializeField, Tooltip("Mètres par seconde carrée. À 4, le chien atteint son " +
+                                 "allure de croisière en un tiers de seconde : assez pour " +
+                                 "que le départ se voie, assez peu pour qu'il n'ait pas " +
+                                 "l'air de patiner au démarrage.")]
+        private float acceleration = 4f;
 
         private DogView _view;
         private Coroutine _routine;
@@ -98,6 +107,9 @@ namespace PensionRoyale.Interactions
             var cruise = (running ? runSpeed : walkSpeed) * transform.localScale.x;
             var stride = _view.GetStrideSpeed(running);
 
+            // Vitesse courante, qui monte et descend au lieu de sauter.
+            var speed = 0f;
+
             // Sécurité : un chien qui n'arrive jamais, parce qu'on lui a donné un point
             // inatteignable, doit finir par abandonner plutôt que marcher indéfiniment.
             var timeout = 12f;
@@ -125,7 +137,15 @@ namespace PensionRoyale.Interactions
                     ? Mathf.Clamp01(Vector3.Dot(transform.forward, direction.normalized))
                     : 1f;
 
-                var speed = cruise * alignment;
+                // L'alignement décide de l'allure, mais il ne descend jamais sous un
+                // tiers : à 0,15 le chien avançait au ralenti dans chaque virage, ce qui
+                // se lisait comme un à-coup et non comme un tournant.
+                var wanted = cruise * Mathf.Max(0.35f, alignment);
+
+                // Et la vitesse s'installe au lieu de s'imposer. Le chien démarrait à
+                // pleine allure sur une image et s'arrêtait net sur une autre : la marche
+                // n'avait ni départ ni arrivée, seulement un interrupteur.
+                speed = Mathf.MoveTowards(speed, wanted, acceleration * Time.deltaTime);
 
                 // Rapport entre la distance réellement parcourue et celle que le clip
                 // prétend parcourir : c'est lui qui supprime le patinage, virages compris.

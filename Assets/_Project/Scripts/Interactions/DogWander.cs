@@ -22,6 +22,11 @@ namespace PensionRoyale.Interactions
         [SerializeField, Tooltip("Temps d'arrêt entre deux déplacements, en secondes.")]
         private Vector2 pauseRange = new Vector2(2.5f, 7f);
 
+        [SerializeField, Range(0f, 1f), Tooltip("Part des trajets faits en courant. Zéro " +
+                                                "dans une chambre, où il n'y a pas la place ; " +
+                                                "le jardin le relève.")]
+        private float runChance;
+
         private DogAgent _agent;
         private Vector3 _home;
         private float _radius;
@@ -37,10 +42,19 @@ namespace PensionRoyale.Interactions
         /// déplacement est en ligne droite et sans évitement, un chien qui vise le coin
         /// finirait dans le lit.
         /// </summary>
-        public void SetArea(Vector3 home, float radius)
+        public void SetArea(Vector3 home, float radius, float runChance = 0f, Vector2? pause = null)
         {
             _home = home;
             _radius = Mathf.Max(0.2f, radius);
+            this.runChance = Mathf.Clamp01(runChance);
+
+            // Dehors on s'arrête moins longtemps : un chien qui reste planté cinq secondes
+            // dans un jardin de vingt-quatre mètres a l'air abandonné, alors que le même
+            // temps d'arrêt dans un box de cinq mètres passe pour du repos.
+            if (pause.HasValue)
+            {
+                pauseRange = pause.Value;
+            }
 
             if (_routine == null && isActiveAndEnabled)
             {
@@ -74,8 +88,15 @@ namespace PensionRoyale.Interactions
                     continue;
                 }
 
-                var offset = Random.insideUnitCircle * _radius;
-                _agent.GoTo(_home + new Vector3(offset.x, 0f, offset.y));
+                // Racine du tirage : sans elle, les points se massent au centre du disque
+                // et le chien tourne en rond au même endroit au lieu d'occuper son
+                // territoire. C'est très visible dès que le territoire est grand.
+                var direction = Random.insideUnitCircle.normalized;
+                var distance = Mathf.Sqrt(Random.value) * _radius;
+                var offset = direction * distance;
+
+                _agent.GoTo(_home + new Vector3(offset.x, 0f, offset.y),
+                    running: Random.value < runChance);
             }
         }
     }

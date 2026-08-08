@@ -733,11 +733,22 @@ namespace PensionRoyale
         /// </summary>
         private void PlaceInGarden(DogView view)
         {
+            // Étalés sur la largeur du jardin, pas groupés au centre.
+            //
+            // Le jardin fait vingt-quatre mètres et se parcourt en trois vues : des chiens
+            // massés autour de l'ancrage n'étaient visibles que depuis celle du milieu, et
+            // les deux autres ne montraient qu'une pelouse. Ils sont donc répartis le long
+            // de l'axe, de façon qu'aucune vue ne soit vide tant qu'il y a un chien dehors.
             var rank = Game.Save.OutdoorDogIds.IndexOf(view.Instance.Id);
-            var angle = -60f + rank * 40f;
-            var offset = Quaternion.Euler(0f, angle, 0f) * Vector3.forward * 2.2f;
+            var lane = new[] { 0f, -7.5f, 7.5f, -3.5f, 3.5f };
+            var x = lane[rank % lane.Length];
 
-            MoveTo(view, gardenAnchor.position + offset, 2.2f);
+            var spot = gardenAnchor.position + new Vector3(x, 0f, 0f);
+
+            // Et un territoire large, où l'on court une fois sur trois. Un rayon de 2,2 m
+            // dans un jardin de cette taille donnait un chien qui piétine — c'est le seul
+            // endroit du jeu où il a la place de galoper, autant s'en servir.
+            MoveTo(view, spot, 4.5f, 0.35f, new Vector2(1.2f, 3.5f));
         }
 
         /// <summary>
@@ -747,7 +758,8 @@ namespace PensionRoyale
         /// et sans évitement, et traverser toute la pension depuis une chambre lui ferait
         /// franchir trois cloisons.
         /// </summary>
-        private void MoveTo(DogView view, Vector3 position, float radius)
+        private void MoveTo(DogView view, Vector3 position, float radius,
+            float runChance = 0f, Vector2? pause = null)
         {
             var agent = view.GetComponent<Interactions.DogAgent>();
             agent?.Stop();
@@ -758,7 +770,7 @@ namespace PensionRoyale
 
             if (wander != null)
             {
-                wander.SetArea(position, radius);
+                wander.SetArea(position, radius, runChance, pause);
                 wander.Resume();
             }
         }

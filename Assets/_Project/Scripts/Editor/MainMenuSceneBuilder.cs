@@ -192,10 +192,10 @@ namespace PensionRoyale.EditorTools
             // Décalage de phase pour que les trois chiens ne soient pas synchrones.
             state.cycleOffset = cycleOffset;
 
-            var loop = state.AddTransition(state);
-            loop.hasExitTime = true;
-            loop.exitTime = 1f;
-            loop.duration = 0.2f;
+            // Aucune transition vers soi-même : les clips bouclent déjà d'eux-mêmes, et
+            // en ajouter une relance l'état à chaque tour en le mélangeant avec lui-même.
+            // C'est un à-coup par cycle — toutes les 0,70 s sur le golden — et c'est
+            // exactement ce qui se voyait sur les chiens du menu.
 
             EditorUtility.SetDirty(controller);
             return controller;

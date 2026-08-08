@@ -2711,7 +2711,7 @@ Animator:
   m_GameObject: {fileID: 1261704950819547851}
   m_Enabled: 1
   m_Avatar: {fileID: 9000000, guid: c09f8524a6a9dee4a9fb53005c279541, type: 3}
-  m_Controller: {fileID: 9100000, guid: 3bc48d1574320f74093298514a60bfc2, type: 2}
+  m_Controller: {fileID: 9100000, guid: 857f11ba4ac6b8745a76cebb14004c45, type: 2}
   m_CullingMode: 0
   m_UpdateMode: 0
   m_ApplyRootMotion: 0
@@ -2736,12 +2736,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   animator: {fileID: 5442154710506468457}
-  idleController: {fileID: 9100000, guid: 3bc48d1574320f74093298514a60bfc2, type: 2}
-  reactionController: {fileID: 9100000, guid: 838a0aba250eb3243af21e4c95673c9c, type: 2}
-  walkController: {fileID: 9100000, guid: db4f38cfea6ba504eae15eaf2bf8fcae, type: 2}
-  eatController: {fileID: 9100000, guid: 4c1bba6682db166499b4b904d9eb9172, type: 2}
-  runController: {fileID: 9100000, guid: 60c4c1ff622ed1544a8f04c689ccba9b, type: 2}
-  playController: {fileID: 9100000, guid: 22e68d1c5b892ff42be1f5f4f04b3b23, type: 2}
 --- !u!114 &6285417559930683824
 MonoBehaviour:
   m_ObjectHideFlags: 0
