@@ -43,7 +43,39 @@ namespace PensionRoyale.Dogs
         /// </summary>
         [SerializeField] private List<string> accessoryIds = new List<string>();
 
+        [SerializeField, Tooltip("Sexe, nécessaire à l'accouplement (GDD §4.6).")]
+        private DogSex sex;
+
+        /// <summary>
+        /// Les deux gènes de robe, dominant en premier. Le GDD §4.6 demande deux gènes par
+        /// parent, dominant/récessif, pour que « je veux un chiot noir » devienne un
+        /// objectif sur plusieurs générations.
+        ///
+        /// La robe affichée reste <see cref="CoatIndex"/> : c'est le gène dominant qui
+        /// s'exprime, mais le récessif voyage et ressort chez un petit-enfant.
+        /// </summary>
+        [SerializeField] private int coatDominant = -1;
+        [SerializeField] private int coatRecessive = -1;
+
         public string Id => id;
+        public DogSex Sex => sex;
+
+        /// <summary>Gène dominant de robe. Vaut la robe affichée pour un chien d'origine.</summary>
+        public int CoatDominant => coatDominant >= 0 ? coatDominant : coatIndex;
+
+        /// <summary>Gène récessif, invisible mais transmissible.</summary>
+        public int CoatRecessive => coatRecessive >= 0 ? coatRecessive : coatIndex;
+
+        /// <summary>
+        /// Pose les deux gènes de robe d'un chiot. Réservé à la naissance : les changer
+        /// ensuite reviendrait à réécrire son ascendance.
+        /// </summary>
+        public void SetCoatGenes(int dominant, int recessive)
+        {
+            coatDominant = dominant;
+            coatRecessive = recessive;
+            coatIndex = dominant;
+        }
         public string BreedId => breedId;
         public string DisplayName => displayName;
         public int CoatIndex => coatIndex;
@@ -76,6 +108,16 @@ namespace PensionRoyale.Dogs
             this.coatIndex = coatIndex;
             this.status = status;
             affinity = 0f;
+
+            // Le sexe est tiré de l'identifiant plutôt qu'au hasard : deux exécutions du
+            // même scénario de test doivent donner le même chien, et un chien rechargé
+            // depuis une sauvegarde ancienne — sans ce champ — retrouve le même.
+            sex = (Math.Abs(id.GetHashCode()) % 2) == 0 ? DogSex.Femelle : DogSex.Male;
+
+            // Un chien d'origine est homozygote sur sa robe : il n'a rien de caché à
+            // transmettre. Tout le récessif du jeu vient donc des croisements.
+            coatDominant = coatIndex;
+            coatRecessive = coatIndex;
 
             EnsureNeeds();
 

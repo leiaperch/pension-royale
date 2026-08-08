@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using PensionRoyale.Arrivals;
+using PensionRoyale.Breeding;
 using PensionRoyale.Dogs;
 using PensionRoyale.Economy;
 using PensionRoyale.Rooms;
@@ -325,6 +326,139 @@ namespace PensionRoyale
             dog.AddAffinity(0.02f);
 
             return stay != null && StayTaskGenerator.Report(stay.Tasks, StayTaskType.Play);
+        }
+
+        // ---------------------------------------------------------------- élevage
+
+        /// <summary>Levé quand une portée arrive à terme, pour que l'écran le signale.</summary>
+        public event Action<Litter> LitterReady;
+
+        /// <summary>Le profil de compatibilité d'un chien, tel que la station le lit.</summary>
+        public DogCompatibility.Profile ProfileOf(DogInstance dog)
+        {
+            _breeds.TryGet(dog.BreedId, out var breed);
+
+            return new DogCompatibility.Profile
+            {
+                temperament = breed != null ? breed.Temperament : new Temperament(0.5f, 0.5f, 0.5f),
+                size = breed != null ? breed.Size : DogSize.Medium,
+                background = GetBackground(dog.Id)
+            };
+        }
+
+        public PairingResult CanPair(string motherId, string fatherId)
+        {
+            var mother = FindDog(motherId);
+            var father = FindDog(fatherId);
+
+            if (mother == null || father == null)
+            {
+                return PairingResult.MemeChien;
+            }
+
+            var engaged = IsExpecting(motherId) || IsExpecting(fatherId);
+
+            return BreedingRules.CanPair(mother, father,
+                ProfileOf(mother), ProfileOf(father), engaged);
+        }
+
+        public bool IsExpecting(string dogId)
+        {
+            for (var i = 0; i < Save.Litters.Count; i++)
+            {
+                if (Save.Litters[i].Involves(dogId))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Engage une portée. L'échéance est tirée entre 12 et 24 h comme le veut le GDD,
+        /// à partir de la graine : deux parties identiques attendent le même temps.
+        /// </summary>
+        public PairingResult StartLitter(string motherId, string fatherId, DateTime nowUtc)
+        {
+            var check = CanPair(motherId, fatherId);
+
+            if (check != PairingResult.Ok)
+            {
+                return check;
+            }
+
+            var seed = (motherId + fatherId).GetHashCode();
+            var random = new System.Random(seed);
+            var hours = 12f + (float)random.NextDouble() * 12f;
+
+            // La mère est celle des deux qui est femelle : l'interface laisse choisir dans
+            // n'importe quel ordre, et l'ascendance ne doit pas dépendre de ce hasard-là.
+            var first = FindDog(motherId);
+            var mother = first.Sex == DogSex.Femelle ? motherId : fatherId;
+            var father = mother == motherId ? fatherId : motherId;
+
+            Save.Litters.Add(new Litter(mother, father, nowUtc.AddHours(hours), seed));
+            return PairingResult.Ok;
+        }
+
+        /// <summary>
+        /// Fait naître les portées arrivées à terme. Appelé par la boucle de jeu, donc
+        /// aussi au retour d'une absence : c'est là que se rattrapent les douze heures
+        /// passées application fermée.
+        /// </summary>
+        public int DeliverLitters(DateTime nowUtc)
+        {
+            var born = 0;
+
+            for (var i = Save.Litters.Count - 1; i >= 0; i--)
+            {
+                var litter = Save.Litters[i];
+
+                if (!litter.IsReady(nowUtc))
+                {
+                    continue;
+                }
+
+                var mother = FindDog(litter.MotherId);
+                var father = FindDog(litter.FatherId);
+
+                // Un parent parti entre-temps annule la portée plutôt que de laisser une
+                // entrée qui ne pourra jamais aboutir.
+                if (mother == null || father == null)
+                {
+                    Save.Litters.RemoveAt(i);
+                    continue;
+                }
+
+                born += Deliver(litter, mother, father);
+                Save.Litters.RemoveAt(i);
+                LitterReady?.Invoke(litter);
+            }
+
+            return born;
+        }
+
+        private int Deliver(Litter litter, DogInstance mother, DogInstance father)
+        {
+            // Même race des deux côtés = la race. Sinon celle de la mère, faute de table
+            // de croisements : le bâtard unique du GDD viendra avec elle.
+            var breedId = mother.BreedId == father.BreedId ? mother.BreedId : mother.BreedId;
+
+            if (!_breeds.TryGet(breedId, out var breed))
+            {
+                return 0;
+            }
+
+            var count = PuppyFactory.LitterSize(litter.Seed);
+
+            for (var i = 0; i < count; i++)
+            {
+                var name = PuppyNames.Pick(litter.Seed, i);
+                Save.Dogs.Add(PuppyFactory.Create(mother, father, breed, litter.Seed, i, name));
+            }
+
+            return count;
         }
 
         // ------------------------------------------------------------- accessoires

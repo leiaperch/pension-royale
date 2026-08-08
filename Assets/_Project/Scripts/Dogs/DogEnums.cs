@@ -35,6 +35,16 @@ namespace PensionRoyale.Dogs
     }
 
     /// <summary>
+    /// Sexe d'un chien. Il ne sert qu'à l'accouplement (GDD §4.6), et n'a aucun autre
+    /// effet de jeu : ni sur les besoins, ni sur le prix, ni sur le caractère.
+    /// </summary>
+    public enum DogSex
+    {
+        Femelle,
+        Male
+    }
+
+    /// <summary>
     /// Besoins gérés au jalon 1. Sortie et Social arrivent au jalon 2, voir GDD §4.1.
     /// L'ordre de cette énumération est aussi l'ordre d'affichage des jauges : il ne
     /// doit jamais changer, sinon la joueuse perd son repère visuel.

@@ -40,6 +40,10 @@ namespace PensionRoyale.Saves
                                  "après avoir reposé le téléphone.")]
         private List<string> outdoorDogIds = new List<string>();
 
+        [SerializeField, Tooltip("Les portées en cours. Une gestation dure des heures " +
+                                 "réelles : elle doit survivre à la fermeture du jeu.")]
+        private List<Breeding.Litter> litters = new List<Breeding.Litter>();
+
         public int Version
         {
             get => version;
@@ -71,6 +75,9 @@ namespace PensionRoyale.Saves
         /// dehors est de l'avoir écrit ici.
         /// </summary>
         public List<string> OutdoorDogIds => outdoorDogIds;
+
+        /// <summary>Les portées en cours de gestation.</summary>
+        public List<Breeding.Litter> Litters => litters;
 
         public StayRecord FindStay(string dogId)
         {

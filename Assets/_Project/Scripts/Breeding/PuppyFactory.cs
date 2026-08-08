@@ -1,0 +1,99 @@
+using System;
+using PensionRoyale.Dogs;
+using UnityEngine;
+
+namespace PensionRoyale.Breeding
+{
+    /// <summary>
+    /// Fabrique un chiot à partir de ses deux parents. GDD §4.6.
+    ///
+    /// Trois héritages, volontairement lisibles — le GDD insiste sur ce point, une
+    /// génétique qu'on ne peut pas raconter ne donne envie de rien :
+    ///
+    /// - **Race** : même race × même race = la race. Races différentes = croisement, qui
+    ///   prend pour l'instant la race de la mère faute de table de croisements ; le
+    ///   bâtard unique du GDD viendra avec elle.
+    /// - **Robe** : deux gènes par parent, un tiré de chacun. Le premier tiré s'exprime,
+    ///   l'autre voyage. C'est ce qui fait qu'une robe peut sauter une génération et
+    ///   ressortir chez un petit-enfant, et donc qu'on ait envie de plusieurs portées.
+    /// - **Tempérament** : moyenne des parents plus une variation. `Temperament.Average`
+    ///   attendait ça depuis le début sans avoir jamais été appelé.
+    ///
+    /// Tout est tiré d'une graine : la même portée, rechargée, redonne les mêmes chiots.
+    /// Sans ça, fermer et rouvrir l'application relancerait les dés jusqu'à obtenir le
+    /// chiot voulu, et toute la génétique ne vaudrait plus rien.
+    /// </summary>
+    public static class PuppyFactory
+    {
+        public const int MinLitter = 1;
+        public const int MaxLitter = 5;
+
+        /// <summary>Variation de tempérament autour de la moyenne des parents.</summary>
+        private const float TemperamentDrift = 0.15f;
+
+        /// <summary>Combien de chiots, pour une graine donnée.</summary>
+        public static int LitterSize(int seed)
+        {
+            var random = new System.Random(seed);
+            return MinLitter + random.Next(MaxLitter - MinLitter + 1);
+        }
+
+        /// <summary>
+        /// Le chiot numéro <paramref name="index"/> d'une portée.
+        ///
+        /// La graine mélange celle de la portée et le rang du chiot : deux petits de la
+        /// même portée ne sont pas jumeaux, mais chacun reste reproductible.
+        /// </summary>
+        public static DogInstance Create(DogInstance mother, DogInstance father,
+            BreedDefinition breed, int litterSeed, int index, string name)
+        {
+            if (mother == null || father == null || breed == null)
+            {
+                throw new ArgumentNullException(nameof(breed));
+            }
+
+            var random = new System.Random(litterSeed * 397 + index);
+
+            // Un gène tiré de chaque parent. Celui de la mère s'exprime une fois sur deux :
+            // sans ce tirage, toutes les robes descendraient de la lignée maternelle.
+            var fromMother = random.Next(2) == 0 ? mother.CoatDominant : mother.CoatRecessive;
+            var fromFather = random.Next(2) == 0 ? father.CoatDominant : father.CoatRecessive;
+
+            var motherExpresses = random.Next(2) == 0;
+            var dominant = motherExpresses ? fromMother : fromFather;
+            var recessive = motherExpresses ? fromFather : fromMother;
+
+            var puppy = new DogInstance(breed, name, dominant, DogStatus.Resident);
+            puppy.SetCoatGenes(dominant, recessive);
+
+            return puppy;
+        }
+
+        /// <summary>
+        /// Le tempérament d'un chiot : la moyenne de ses parents, plus une dérive.
+        ///
+        /// Séparé de <see cref="Create"/> parce que le tempérament vit sur la race et non
+        /// sur l'individu — c'est une limite connue du modèle actuel, écrite noir sur
+        /// blanc dans la passation. Cette méthode calcule ce qu'il **devrait** être, pour
+        /// que le jour où `DogInstance` portera son propre caractère, il n'y ait qu'à le
+        /// brancher.
+        /// </summary>
+        public static Temperament Inherit(Temperament mother, Temperament father,
+            int litterSeed, int index)
+        {
+            var random = new System.Random(litterSeed * 691 + index);
+            var average = Temperament.Average(mother, father);
+
+            return new Temperament(
+                Drift(average.energy, random),
+                Drift(average.sociability, random),
+                Drift(average.dominance, random));
+        }
+
+        private static float Drift(float value, System.Random random)
+        {
+            var offset = ((float)random.NextDouble() * 2f - 1f) * TemperamentDrift;
+            return Mathf.Clamp01(value + offset);
+        }
+    }
+}
