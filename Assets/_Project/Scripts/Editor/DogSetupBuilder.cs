@@ -99,6 +99,14 @@ namespace PensionRoyale.EditorTools
                 instance.AddComponent<PensionRoyale.Interactions.DogWander>();
             }
 
+            // Le franchissement d'agrès, qui pilote la position sans passer par l'agent :
+            // celui-ci évite les obstacles, donc il contournerait la haie qu'on veut lui
+            // faire sauter.
+            if (instance.GetComponent<PensionRoyale.Interactions.ObstacleCrossing>() == null)
+            {
+                instance.AddComponent<PensionRoyale.Interactions.ObstacleCrossing>();
+            }
+
             // Volume de sélection au doigt. Volontairement plus généreux que le chien :
             // sur téléphone, viser un shiba au pixel près est impossible.
             var collider = instance.GetComponent<CapsuleCollider>();

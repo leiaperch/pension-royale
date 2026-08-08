@@ -644,23 +644,30 @@ namespace PensionRoyale.EditorTools
 
             // Le parcours d'agility, réparti en profondeur et non aligné sur une seule
             // rangée : une file d'obstacles à la même distance se lit comme une frise.
+            // La hauteur de saut dit ce qu'on fait de l'agrès : on saute une haie, on
+            // traverse un tunnel à plat, on gravit une rampe.
             MakePlaySpot("SM_Prop_Obstacle_Jump_01", "la haie",
-                new Vector3(-6.2f, 0f, gardenZ + 0.4f), 8f, garden);
+                new Vector3(-6.2f, 0f, gardenZ + 0.4f), 8f, garden, height: 0.95f);
             MakePlaySpot("SM_Prop_Obstacle_Poles_01", "le slalom",
-                new Vector3(-2.2f, 0f, gardenZ - 1.4f), 0f, garden);
+                new Vector3(-2.2f, 0f, gardenZ - 1.4f), 0f, garden, height: 0f, passes: 1);
             MakePlaySpot("SM_Prop_Obstacle_TubeJump_01", "le tunnel",
-                new Vector3(2.2f, 0f, gardenZ + 0.6f), -6f, garden, standoff: 0.4f);
+                new Vector3(2.2f, 0f, gardenZ + 0.6f), -6f, garden, standoff: 0.4f,
+                height: 0f);
             // Un mètre de recul, le double des autres : la rampe fait 1,60 m de long et
             // c'est le seul agrès qu'on aborde par le bout. À 0,50 le point d'arrêt
             // tombait encore dans son emprise, et aucune des cinq places du jardin n'y
             // menait en ligne droite. Mesuré, voir GardenPlayProbe.
             MakePlaySpot("SM_Prop_Obstacle_Ramp_01", "la rampe",
-                new Vector3(6.4f, 0f, gardenZ - 1.6f), 0f, garden, standoff: 1f);
+                new Vector3(6.4f, 0f, gardenZ - 1.6f), 0f, garden, standoff: 1f,
+                height: 0.55f);
             MakePlaySpot("SM_Prop_Obstacle_SeeSaw_01", "la bascule",
-                new Vector3(-9.6f, 0f, gardenZ - 1.8f), 0f, garden, standoff: 0.5f);
+                new Vector3(-9.6f, 0f, gardenZ - 1.8f), 0f, garden, standoff: 0.5f,
+                height: 0.4f);
             Place("SM_Prop_Obstacle_Pole_Single_01", new Vector3(9.8f, 0f, gardenZ + 0.5f), 0f, garden);
+            // Le lanceur ne se franchit pas : le chien vient le chercher, tourne autour
+            // et repart. Un seul passage, sans saut.
             MakePlaySpot("SM_Prop_Ball_Thrower_01", "le lanceur de balles",
-                new Vector3(-11.8f, 0f, gardenZ + 1.4f), 20f, garden);
+                new Vector3(-11.8f, 0f, gardenZ + 1.4f), 20f, garden, height: 0f, passes: 1);
 
             // Le coin repos du jardin, côté façade, où les chiens traînent entre deux jeux.
             Place("SM_Prop_House_01", new Vector3(12.2f, 0f, gardenZ + 1.6f), -20f, garden);
@@ -712,7 +719,8 @@ namespace PensionRoyale.EditorTools
             // d'herbe cassent l'uniformité du plan : c'est elle qui faisait « vide »,
             // bien plus que le manque de gros objets.
             MakePlaySpot("SM_Prop_Pool_Child_01", "la pataugeoire",
-                new Vector3(0f, 0f, gardenZ - 1.2f), 0f, garden, standoff: 0.6f);
+                new Vector3(0f, 0f, gardenZ - 1.2f), 0f, garden, standoff: 0.6f,
+                height: 0f);
             Place("SM_Prop_Outdoor_Table_01", new Vector3(-11.5f, 0f, gardenZ - 1.8f), 15f, garden);
 
             // L'allée part du bord de la maison et descend vers le parcours.
@@ -1752,7 +1760,8 @@ namespace PensionRoyale.EditorTools
         /// comme un mur, et ils refuseraient d'approcher l'agrès qu'on vient de désigner.
         /// </summary>
         private static void MakePlaySpot(string prefabName, string label, Vector3 position,
-            float rotationY, Transform parent, float standoff = 0f)
+            float rotationY, Transform parent, float standoff = 0f, float height = 0.9f,
+            int passes = 2)
         {
             var instance = Place(prefabName, position, rotationY, parent);
 
@@ -1766,7 +1775,7 @@ namespace PensionRoyale.EditorTools
             box.center = new Vector3(0f, 0.7f, 0f);
             box.isTrigger = true;
 
-            instance.AddComponent<GardenPlaySpot>().Configure(label, standoff);
+            instance.AddComponent<GardenPlaySpot>().Configure(label, standoff, height, passes);
         }
 
         /// <summary>

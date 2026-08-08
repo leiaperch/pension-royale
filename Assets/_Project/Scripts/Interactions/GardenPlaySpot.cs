@@ -24,14 +24,29 @@ namespace PensionRoyale.Interactions
                                  "qu'une balle.")]
         private float extraStandoff;
 
+        [SerializeField, Tooltip("Hauteur du saut pour franchir l'agrès. Zéro pour ce qui " +
+                                 "se traverse à plat : un tunnel, une pataugeoire.")]
+        private float crossHeight = 0.9f;
+
+        [SerializeField, Tooltip("Combien de fois le chien le refait de suite. Un seul " +
+                                 "passage se rate du regard, trois lassent.")]
+        private int repeats = 2;
+
         public string DisplayName => displayName;
 
         public float ExtraStandoff => extraStandoff;
 
-        public void Configure(string label, float standoff = 0f)
+        public float CrossHeight => crossHeight;
+
+        public int Repeats => Mathf.Max(1, repeats);
+
+        public void Configure(string label, float standoff = 0f, float height = 0.9f,
+            int passes = 2)
         {
             displayName = label;
             extraStandoff = standoff;
+            crossHeight = height;
+            repeats = passes;
         }
     }
 }

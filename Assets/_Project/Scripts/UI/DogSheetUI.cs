@@ -315,6 +315,12 @@ namespace PensionRoyale.UI
 
         // ------------------------------------------------------------- construction
 
+        /// <summary>
+        /// La bande du bas, réservée aux deux boutons de sortie. Leur hauteur (56), leur
+        /// marge au bord (8), et de quoi respirer entre eux et le texte.
+        /// </summary>
+        private const float FooterHeight = 82f;
+
         private void Build()
         {
             var canvas = GetComponentInParent<Canvas>();
@@ -329,7 +335,17 @@ namespace PensionRoyale.UI
             var inner = panelObject.GetComponent<RectTransform>();
             inner.anchorMin = Vector2.zero;
             inner.anchorMax = Vector2.one;
-            inner.offsetMin = Vector2.zero;
+
+            // Le carton s'arrête au-dessus des boutons du bas au lieu de descendre
+            // jusqu'au bord du cadre.
+            //
+            // Il le remplissait entièrement, et les deux boutons posés par-dessus
+            // recouvraient la dernière ligne de la liste des tâches : « Le brosser 4 fois »
+            // et son bouton disparaissaient derrière « Sortir au jardin ». Augmenter la
+            // marge basse du carton n'y aurait rien fait, ses enfants étant empilés depuis
+            // le haut — c'est la hauteur du carton qu'il faut réduire, pas son
+            // remplissage.
+            inner.offsetMin = new Vector2(0f, FooterHeight);
             inner.offsetMax = Vector2.zero;
 
             // Ancrée à droite : la moitié gauche reste libre pour voir le chien dont on
@@ -360,27 +376,27 @@ namespace PensionRoyale.UI
 
             // Le jardin, en bas du cadre extérieur pour la même raison que « Fermer » :
             // le carton empile ses enfants, le bouton s'y serait rangé au fil du texte.
-            _outdoor = UIKit.PillButton(outer, "Sortir au jardin", new Vector2(280f, 56f),
+            _outdoor = UIKit.PillButton(outer, "Sortir au jardin", new Vector2(262f, 56f),
                 UIKit.Teal, UIKit.TealDark, Color.white, ToggleOutdoor);
 
             var outdoorRect = _outdoor.GetComponent<RectTransform>();
             outdoorRect.anchorMin = new Vector2(0.5f, 0f);
             outdoorRect.anchorMax = new Vector2(0.5f, 0f);
             outdoorRect.pivot = new Vector2(0.5f, 0f);
-            outdoorRect.anchoredPosition = new Vector2(-148f, 8f);
+            outdoorRect.anchoredPosition = new Vector2(-138f, 14f);
             _outdoorLabel = _outdoor.GetComponentInChildren<Text>();
 
             // Le concours, à côté du jardin : les deux sont des sorties, et c'est la seule
             // porte vers le parcours d'agility. En or, parce que c'est l'action qui
             // rapporte le plus sur cet écran — et la seule qui rapporte du prestige.
-            var contest = UIKit.PillButton(outer, "Concours", new Vector2(280f, 56f),
+            var contest = UIKit.PillButton(outer, "Concours", new Vector2(262f, 56f),
                 UIKit.Gold, UIKit.GoldDark, UIKit.Ink, SendToAgility);
 
             var contestRect = contest.GetComponent<RectTransform>();
             contestRect.anchorMin = new Vector2(0.5f, 0f);
             contestRect.anchorMax = new Vector2(0.5f, 0f);
             contestRect.pivot = new Vector2(0.5f, 0f);
-            contestRect.anchoredPosition = new Vector2(148f, 8f);
+            contestRect.anchoredPosition = new Vector2(138f, 14f);
 
             var layout = panelObject.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(32, 32, 28, 28);

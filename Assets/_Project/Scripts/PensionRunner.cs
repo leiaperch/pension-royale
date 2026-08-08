@@ -631,15 +631,13 @@ namespace PensionRoyale
                 // Ils s'arrêtent à des distances légèrement différentes, sinon ceux qui
                 // arrivent du même côté finissent dans le même mètre carré.
                 var crowd = called * 0.45f;
+                var id = dogId;
 
-                agent.GoTo(spot.transform.position, () =>
-                {
-                    wander?.Resume();
-                }, spot.transform.position,
+                agent.GoTo(spot.transform.position, () => Train(view, spot, id),
+                    spot.transform.position,
                     running: true,
                     stopDistance: view.MuzzleDistance + spot.ExtraStandoff + crowd);
 
-                Game.ReportCare(dogId, StayTaskType.Play);
                 called++;
             }
 
@@ -649,9 +647,50 @@ namespace PensionRoyale
             }
 
             Debug.Log($"[Jardin] {called} chien(s) appelé(s) vers {spot.DisplayName}.");
+        }
 
-            Save();
-            Changed?.Invoke();
+        /// <summary>
+        /// Le chien est arrivé devant l'agrès : il le franchit, deux fois, puis reprend sa
+        /// promenade.
+        ///
+        /// C'est ici que le séjour se coche, et pas au moment de l'appel. Compter le jeu
+        /// au départ reviendrait à le compter pour un chien qui n'a fait que courir vers un
+        /// tunnel, et à le compter deux fois si on tape deux fois pendant qu'il y va.
+        ///
+        /// Le franchissement ne passe pas par l'agent : celui-ci évite les obstacles, donc
+        /// il contournerait la haie qu'on veut lui faire sauter.
+        /// </summary>
+        private void Train(DogView view, Interactions.GardenPlaySpot spot, string dogId)
+        {
+            var crossing = view.GetComponent<Interactions.ObstacleCrossing>();
+            var wander = view.GetComponent<Interactions.DogWander>();
+
+            if (crossing == null)
+            {
+                wander?.Resume();
+                return;
+            }
+
+            var left = spot.Repeats;
+
+            void Pass()
+            {
+                if (--left > 0)
+                {
+                    // Le chien repart de là où il vient d'atterrir : le passage suivant se
+                    // fait donc dans l'autre sens, ce qui donne des allers-retours plutôt
+                    // qu'une boucle invisible.
+                    crossing.Cross(spot.transform.position, spot.CrossHeight, Pass);
+                    return;
+                }
+
+                Game.ReportCare(dogId, StayTaskType.Play);
+                wander?.Resume();
+                Save();
+                Changed?.Invoke();
+            }
+
+            crossing.Cross(spot.transform.position, spot.CrossHeight, Pass);
         }
 
         private void OnTapped(Collider collider)
