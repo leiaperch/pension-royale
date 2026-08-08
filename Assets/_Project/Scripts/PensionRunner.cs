@@ -129,6 +129,7 @@ namespace PensionRoyale
             Game.Tick(_clock.UtcNow);
             ConsumeBathResult();
             ConsumeBreedingResult();
+            ConsumeAgilityResult();
             SyncViews();
         }
 
@@ -239,6 +240,77 @@ namespace PensionRoyale
                 dog.CoatIndex, dog.GetNeed(NeedType.Cleanliness));
 
             UnityEngine.SceneManagement.SceneManager.LoadScene(Interactions.BathHandoff.BathScene);
+        }
+
+        /// <summary>
+        /// Emmène un chien au parcours d'agility. Même dispositif que le bain, et pour la
+        /// même raison : la partie est sauvegardée avant de quitter la scène.
+        ///
+        /// Ce qu'on emporte est l'**énergie de son tempérament**, qui décide de son allure
+        /// et donc de la difficulté : une pile électrique court vite, ses fenêtres de tir
+        /// passent plus court, et le parcours rapporte davantage ; un pantouflard traîne et
+        /// se joue facilement. Choisir son concurrent devient une décision, et le
+        /// tempérament cesse d'être une ligne de fiche.
+        /// </summary>
+        public void SendToAgility(DogView view)
+        {
+            if (view == null || !view.IsBound)
+            {
+                return;
+            }
+
+            var dog = view.Instance;
+            Save();
+
+            // À défaut de race connue, on part sur un chien moyen plutôt que sur zéro :
+            // une allure nulle figerait le concurrent sur la ligne de départ.
+            var energy = view.Breed != null ? view.Breed.Temperament.energy : 0.5f;
+
+            Agility.AgilityHandoff.Request(dog.Id, dog.BreedId, dog.DisplayName,
+                dog.CoatIndex, energy);
+
+            UnityEngine.SceneManagement.SceneManager.LoadScene(
+                Agility.AgilityHandoff.AgilityScene);
+        }
+
+        /// <summary>
+        /// Reprend le résultat d'un parcours. Les tickets ne se stockent pas : chacun tire
+        /// une récompense de concours, ce qui rend enfin atteignable le trophée à six
+        /// points de prestige dont **aucune source n'existait**.
+        ///
+        /// Et courir compte comme la sortie du séjour : un parcours d'agility est une
+        /// promenade, et le refuser serait avare.
+        /// </summary>
+        private void ConsumeAgilityResult()
+        {
+            if (!Agility.AgilityHandoff.Consume(out var dogId, out var tickets, out var medal))
+            {
+                return;
+            }
+
+            var dog = Game.FindDog(dogId);
+
+            if (dog == null)
+            {
+                return;
+            }
+
+            Game.ReportCare(dogId, StayTaskType.Walk);
+
+            // Un parcours défoule : c'est une demi-heure de course, pas un lancer de balle.
+            dog.SetNeed(NeedType.Play, 1f);
+
+            for (var i = 0; i < tickets; i++)
+            {
+                // Graine distincte à chaque ticket : la même ferait tomber trois fois le
+                // même objet, et trois tickets ne vaudraient pas mieux qu'un.
+                Game.GrantContestReward(dogId.GetHashCode() + i);
+            }
+
+            Debug.Log($"[Agility] {dog.DisplayName} rapporte {medal}, {tickets} ticket(s).");
+
+            Save();
+            Changed?.Invoke();
         }
 
         /// <summary>

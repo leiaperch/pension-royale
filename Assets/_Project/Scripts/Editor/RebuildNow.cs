@@ -19,7 +19,8 @@ namespace PensionRoyale.EditorTools
             "Assets/_Project/Scenes/MainMenu.unity",
             "Assets/_Project/Scenes/Pension.unity",
             "Assets/_Project/Scenes/Bain.unity",
-            "Assets/_Project/Scenes/Elevage.unity"
+            "Assets/_Project/Scenes/Elevage.unity",
+            "Assets/_Project/Scenes/Agility.unity"
         };
 
         [MenuItem("Pension Royale/Tout reconstruire")]
@@ -33,6 +34,10 @@ namespace PensionRoyale.EditorTools
             // L'ordre compte : ce constructeur ouvre une scène vide, donc il doit passer
             // **après** celui de la pension, qui enregistre la sienne au passage.
             BreedingSceneBuilder.Run();
+
+            // Et le terrain de concours, pour la même raison : il est plus neuf encore que
+            // la nurserie, et son tracé est le seul endroit du jeu où l'on joue vraiment.
+            AgilitySceneBuilder.Run();
 
             // On rouvre la pension : le constructeur d'élevage laisse sa scène ouverte, et
             // appuyer sur Play juste après lancerait la partie **dans la nurserie**, sans

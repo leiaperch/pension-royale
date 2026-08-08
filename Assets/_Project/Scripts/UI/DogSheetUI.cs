@@ -136,6 +136,28 @@ namespace PensionRoyale.UI
             Refresh();
         }
 
+        /// <summary>
+        /// Emmène le chien au parcours d'agility. On le rentre d'abord s'il était dehors :
+        /// il reviendrait sinon du concours dans un jardin où la sauvegarde le croit
+        /// encore, et la pension le reposerait dans l'herbe sans que sa chambre le sache.
+        /// </summary>
+        private void SendToAgility()
+        {
+            var view = runner != null ? runner.Selected : null;
+
+            if (view == null || !view.IsBound)
+            {
+                return;
+            }
+
+            if (runner.IsOutside(view))
+            {
+                runner.BringBack(view);
+            }
+
+            runner.SendToAgility(view);
+        }
+
         private void Toggle()
         {
             _open = !_open;
@@ -345,8 +367,20 @@ namespace PensionRoyale.UI
             outdoorRect.anchorMin = new Vector2(0.5f, 0f);
             outdoorRect.anchorMax = new Vector2(0.5f, 0f);
             outdoorRect.pivot = new Vector2(0.5f, 0f);
-            outdoorRect.anchoredPosition = new Vector2(0f, 8f);
+            outdoorRect.anchoredPosition = new Vector2(-148f, 8f);
             _outdoorLabel = _outdoor.GetComponentInChildren<Text>();
+
+            // Le concours, à côté du jardin : les deux sont des sorties, et c'est la seule
+            // porte vers le parcours d'agility. En or, parce que c'est l'action qui
+            // rapporte le plus sur cet écran — et la seule qui rapporte du prestige.
+            var contest = UIKit.PillButton(outer, "Concours", new Vector2(280f, 56f),
+                UIKit.Gold, UIKit.GoldDark, UIKit.Ink, SendToAgility);
+
+            var contestRect = contest.GetComponent<RectTransform>();
+            contestRect.anchorMin = new Vector2(0.5f, 0f);
+            contestRect.anchorMax = new Vector2(0.5f, 0f);
+            contestRect.pivot = new Vector2(0.5f, 0f);
+            contestRect.anchoredPosition = new Vector2(148f, 8f);
 
             var layout = panelObject.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(32, 32, 28, 28);

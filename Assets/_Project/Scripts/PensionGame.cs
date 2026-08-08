@@ -605,6 +605,29 @@ namespace PensionRoyale
             return true;
         }
 
+        /// <summary>
+        /// Remet une récompense de concours, gagnée sur le parcours d'agility.
+        ///
+        /// C'est la seule source de cette catégorie, et elle manquait : le trophée valait
+        /// six points de prestige que **rien ne distribuait**, ce qui laissait le barème
+        /// des chambres sans marge. Un parcours réussi le rend atteignable.
+        ///
+        /// Renvoie l'objet remis, ou nul quand la joueuse les possède déjà tous — auquel
+        /// cas le ticket est perdu, ce qui est la règle des récompenses par tirage : elles
+        /// s'épuisent quand la collection est complète.
+        /// </summary>
+        public DecorItem GrantContestReward(int seed)
+        {
+            var reward = _shop.RollReward(DecorSource.RecompenseConcours, Save.Inventory, seed);
+
+            if (reward != null)
+            {
+                _shop.Grant(reward.ItemId, Save.Inventory);
+            }
+
+            return reward;
+        }
+
         // ------------------------------------------------------------- dépenses
 
         public PurchaseResult BuyDecor(string itemId) =>
