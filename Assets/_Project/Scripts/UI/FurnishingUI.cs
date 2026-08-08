@@ -637,9 +637,14 @@ namespace PensionRoyale.UI
         {
             if (!runner.Game.UnlockRoom(roomId))
             {
+                // Le refus s'entend. Sans lui, taper une chambre qu'on ne peut pas encore
+                // ouvrir ne produit rien du tout, et on tape trois fois avant de
+                // comprendre que ce n'est pas le doigt qui a raté.
+                Audio.GameAudio.Play(Audio.GameSound.Refus);
                 return;
             }
 
+            Audio.GameAudio.Play(Audio.GameSound.Pieces);
             runner.Save();
 
             for (var i = 0; i < rooms.Length; i++)

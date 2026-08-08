@@ -89,6 +89,13 @@ namespace PensionRoyale.UI
                 _ => "RATÉ"
             };
 
+            Audio.GameAudio.Play(judgement switch
+            {
+                AgilityJudgement.Parfait => Audio.GameSound.AgilityParfait,
+                AgilityJudgement.Bien => Audio.GameSound.AgilityBien,
+                _ => Audio.GameSound.AgilityRate
+            });
+
             _judgement.color = judgement switch
             {
                 AgilityJudgement.Parfait => UIKit.Gold,
@@ -109,6 +116,7 @@ namespace PensionRoyale.UI
             var run = course.Run;
 
             _summaryRoot.gameObject.SetActive(true);
+            Audio.GameAudio.Play(Audio.GameSound.Medaille);
 
             _summaryTitle.text = run.Medal switch
             {

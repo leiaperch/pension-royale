@@ -78,6 +78,14 @@ namespace PensionRoyale.Menu
             if (viewpoint != null)
             {
                 rig.SetRestView(viewpoint.position, viewpoint.rotation);
+
+                // Le jardin a sa musique, et il est le seul cas du jeu où le morceau
+                // change sans qu'on change de scène : c'est une pièce de la pension, pas
+                // une scène à part. On le reconnaît à son nom de point de vue, faute de
+                // mieux — les points de vue n'ont pas d'identité de pièce.
+                Audio.GameMusic.Play(viewpoint.name.StartsWith("Jardin")
+                    ? Audio.MusicTrack.Jardin
+                    : Audio.MusicTrack.Pension);
             }
 
             // Levé même quand l'index n'a pas bougé : marteler la flèche à l'extrémité

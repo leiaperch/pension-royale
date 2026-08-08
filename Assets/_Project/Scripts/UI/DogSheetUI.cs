@@ -109,6 +109,13 @@ namespace PensionRoyale.UI
         {
             if (view != null && view.IsBound)
             {
+                // Seulement à l'ouverture : la fiche se rafraîchit à chaque changement, et
+                // sonner à chaque fois donnerait un cliquetis permanent.
+                if (!_open)
+                {
+                    Audio.GameAudio.Play(Audio.GameSound.Ouverture);
+                }
+
                 _open = true;
                 Refresh();
             }
@@ -161,6 +168,11 @@ namespace PensionRoyale.UI
         private void Toggle()
         {
             _open = !_open;
+
+            Audio.GameAudio.Play(_open
+                ? Audio.GameSound.Ouverture
+                : Audio.GameSound.Fermeture);
+
             Refresh();
         }
 

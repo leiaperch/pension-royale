@@ -149,6 +149,7 @@ namespace PensionRoyale.Interactions
                 else if (jumping && travelled > jumpTo)
                 {
                     jumping = false;
+                    Audio.GameAudio.Play(Audio.GameSound.Reception, 0.8f);
                     _view.PlayRun();
                     _view.SetStrideRate(stride > 0.01f ? speed / stride : 1f);
                 }

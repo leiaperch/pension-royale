@@ -107,6 +107,9 @@ namespace PensionRoyale
 
         private float _nextServe;
         private string _brushedDogId;
+
+        /// <summary>Quand le prochain coup de brosse aura le droit de s'entendre.</summary>
+        private float _nextBrushSound;
         private string SavePath => string.IsNullOrEmpty(saveFileName)
             ? SaveSystem.DefaultPath
             : System.IO.Path.Combine(Application.persistentDataPath, saveFileName);
@@ -177,6 +180,23 @@ namespace PensionRoyale
 
         public void Save() => SaveSystem.Save(Game.Save, SavePath, _clock.UtcNow);
 
+        /// <summary>
+        /// Signale un soin, et le fait entendre quand il achève une ligne du séjour.
+        ///
+        /// Le son ne part qu'à l'achèvement, jamais à l'incrément : « Le nourrir 10 fois »
+        /// sonnerait dix fois pour une seule case cochée, et la récompense sonore ne
+        /// voudrait plus rien dire. C'est exactement ce que rend
+        /// <see cref="PensionGame.ReportCare"/>, qui vaut vrai à la dernière fois et pas
+        /// aux neuf précédentes.
+        /// </summary>
+        private void ReportCare(string dogId, StayTaskType type)
+        {
+            if (Game.ReportCare(dogId, type))
+            {
+                Audio.GameAudio.Play(Audio.GameSound.TacheCochee);
+            }
+        }
+
         // -------------------------------------------------------------- actions
 
         public bool Accept(string candidateId)
@@ -219,7 +239,7 @@ namespace PensionRoyale
                 return;
             }
 
-            Game.ReportCare(Selected.Instance.Id, type);
+            ReportCare(Selected.Instance.Id, type);
             Save();
             Changed?.Invoke();
         }
@@ -298,7 +318,7 @@ namespace PensionRoyale
                 return;
             }
 
-            Game.ReportCare(dogId, StayTaskType.Walk);
+            ReportCare(dogId, StayTaskType.Walk);
 
             // Un parcours défoule : c'est une demi-heure de course, pas un lancer de balle.
             dog.SetNeed(NeedType.Play, 1f);
@@ -342,7 +362,7 @@ namespace PensionRoyale
 
             if (cleanliness >= completed)
             {
-                Game.ReportCare(dogId, StayTaskType.Bath);
+                ReportCare(dogId, StayTaskType.Bath);
             }
             else
             {
@@ -402,6 +422,10 @@ namespace PensionRoyale
             {
                 return false;
             }
+
+            // Le seul son de pièces du jeu, et c'est voulu : c'est le seul moment où l'on
+            // en gagne vraiment. Le faire sonner aussi à l'achat brouillerait les deux.
+            Audio.GameAudio.Play(Audio.GameSound.Pieces);
 
             if (Selected != null && Selected.IsBound && Selected.Instance.Id == dogId)
             {
@@ -764,7 +788,7 @@ namespace PensionRoyale
                     }
                 }
 
-                Game.ReportCare(view.Instance.Id, StayTaskType.Play);
+                ReportCare(view.Instance.Id, StayTaskType.Play);
                 wander?.Resume();
             }
 
@@ -831,6 +855,7 @@ namespace PensionRoyale
             }
 
             fixture.SetFilled(true);
+            Audio.GameAudio.Play(Audio.GameSound.Gamelle);
 
             // Personne dans la chambre : la gamelle attend son chien. Sans cette file, elle
             // restait pleine pour toujours et refusait tout nouveau versement, parce que
@@ -961,7 +986,7 @@ namespace PensionRoyale
             Game.Save.OutdoorDogIds.Add(view.Instance.Id);
             PlaceInGarden(view);
 
-            Game.ReportCare(view.Instance.Id, StayTaskType.Walk);
+            ReportCare(view.Instance.Id, StayTaskType.Walk);
             Save();
             Changed?.Invoke();
             return true;
@@ -1170,7 +1195,7 @@ namespace PensionRoyale
                         // La coque a pu être rendue au pool pendant le repas.
                         if (view.IsBound)
                         {
-                            Game.ReportCare(view.Instance.Id, StayTaskType.Feed);
+                            ReportCare(view.Instance.Id, StayTaskType.Feed);
                         }
 
                         if (wander != null)
@@ -1213,6 +1238,11 @@ namespace PensionRoyale
                 return;
             }
 
+            // Un coup de brosse toutes les trois dixièmes au plus. Le glissé produit un
+            // évènement par image : sans ce frein, on entend un grésillement et non un
+            // brossage.
+            Audio.GameAudio.PlayThrottled(Audio.GameSound.Brosse, ref _nextBrushSound, 0.3f);
+
             Select(view);
 
             if (!_brush.IsDone)
@@ -1221,7 +1251,7 @@ namespace PensionRoyale
             }
 
             view.PlayReaction();
-            Game.ReportCare(view.Instance.Id, StayTaskType.Groom);
+            ReportCare(view.Instance.Id, StayTaskType.Groom);
             _brush.Reset();
             _brushedDogId = null;
             Save();

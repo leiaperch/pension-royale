@@ -195,6 +195,14 @@ namespace PensionRoyale.UI
             var button = root.gameObject.AddComponent<Button>();
             button.targetGraphic = hit;
             button.transition = Selectable.Transition.None;
+
+            // Le son de tape est posé ici et nulle part ailleurs : **tous** les boutons du
+            // jeu passent par cette fabrique, donc aucun ne peut être oublié. L'écrire à
+            // chaque appel aurait garanti l'inverse.
+            //
+            // Avant l'action, pas après : une action qui change de scène ne rendrait
+            // jamais la main, et le bouton du bain resterait muet.
+            button.onClick.AddListener(() => Audio.GameAudio.Play(Audio.GameSound.Tape));
             button.onClick.AddListener(action);
             return button;
         }
