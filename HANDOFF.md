@@ -169,10 +169,11 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
    slalom (le chien passe de l'autre côté de chaque piquet) et le contournement d'un refus
    (il freine, s'écarte de 1,7 m, repasse à côté). Les deux sont dans `AgilityController`,
    pas dans les règles.
-2. **Donner une règle aux agrès du jardin.** Une double tape y appelle désormais tous les
-   chiens sortis et leur coche un jeu, mais ça s'arrête là : ils courent, ils arrivent, et
-   rien ne se passe. Ni chronomètre, ni score, ni figure. C'est le premier endroit où
-   ajouter du jeu coûterait peu, l'appel et le déplacement étant faits.
+2. **Donner une règle aux agrès du jardin.** Une double tape y appelle tous les chiens
+   sortis, qui franchissent l'agrès deux fois avant de reprendre leur promenade, et ça leur
+   coche un jeu. Mais il n'y a toujours ni chronomètre, ni score, ni enchaînement : c'est
+   une figure, pas encore un jeu. Le déplacement et le franchissement étant faits, c'est
+   l'endroit où ajouter de la règle coûterait le moins.
 3. **Le dressage** (GDD §4.3), le second mini-jeu : une séquence assis / couché / pas
    bougé à reproduire sur quelques tours. Rien n'est commencé. Il n'a pas besoin de scène,
    contrairement au parcours : c'est un écran posé sur la chambre.
