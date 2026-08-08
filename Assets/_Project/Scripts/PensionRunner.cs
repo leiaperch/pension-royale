@@ -119,6 +119,7 @@ namespace PensionRoyale
             if (cameraRig != null)
             {
                 cameraRig.Tapped += OnTapped;
+                cameraRig.DoubleTapped += OnDoubleTapped;
             }
         }
 
@@ -138,6 +139,7 @@ namespace PensionRoyale
             if (cameraRig != null)
             {
                 cameraRig.Tapped -= OnTapped;
+                cameraRig.DoubleTapped -= OnDoubleTapped;
             }
         }
 
@@ -581,12 +583,81 @@ namespace PensionRoyale
 
         // ----------------------------------------------------------- sélection
 
+        /// <summary>
+        /// Double tape sur un agrès du jardin : tous les chiens dehors y courent, et ça
+        /// leur compte pour un jeu.
+        ///
+        /// C'est ce qui manquait au jardin. Il porte un parcours complet, une pataugeoire
+        /// et un lanceur de balles, et **rien n'y menait** : on sortait un chien, il se
+        /// promenait au hasard, et les agrès restaient du décor qu'on regarde. Les
+        /// désigner du doigt donne enfin une raison de sortir plusieurs chiens ensemble.
+        ///
+        /// Tous et pas seulement le sélectionné : quatre chiens qui accourent vers le
+        /// tunnel, c'est ce que la joueuse a en tête en tapant dessus. Envoyer le seul
+        /// chien courant serait une réponse plus pauvre que le geste.
+        /// </summary>
+        private void OnDoubleTapped(Collider collider)
+        {
+            var spot = collider != null
+                ? collider.GetComponentInParent<Interactions.GardenPlaySpot>()
+                : null;
+
+            if (spot == null)
+            {
+                return;
+            }
+
+            var called = 0;
+
+            foreach (var dogId in Game.Save.OutdoorDogIds)
+            {
+                if (!_views.TryGetValue(dogId, out var view) || view == null || !view.IsBound)
+                {
+                    continue;
+                }
+
+                var agent = view.GetComponent<Interactions.DogAgent>();
+
+                if (agent == null)
+                {
+                    continue;
+                }
+
+                // La promenade reprendra la main d'elle-même à l'arrivée : on la met en
+                // pause le temps du trajet, sinon elle repart en balade en cours de route.
+                var wander = view.GetComponent<Interactions.DogWander>();
+                wander?.Pause();
+
+                // Ils s'arrêtent à des distances légèrement différentes, sinon ceux qui
+                // arrivent du même côté finissent dans le même mètre carré.
+                var crowd = called * 0.45f;
+
+                agent.GoTo(spot.transform.position, () =>
+                {
+                    wander?.Resume();
+                }, spot.transform.position,
+                    running: true,
+                    stopDistance: view.MuzzleDistance + spot.ExtraStandoff + crowd);
+
+                Game.ReportCare(dogId, StayTaskType.Play);
+                called++;
+            }
+
+            if (called == 0)
+            {
+                return;
+            }
+
+            Debug.Log($"[Jardin] {called} chien(s) appelé(s) vers {spot.DisplayName}.");
+
+            Save();
+            Changed?.Invoke();
+        }
+
         private void OnTapped(Collider collider)
         {
             var view = collider != null ? collider.GetComponentInParent<DogView>() : null;
 
-            // Toucher un chien, c'est le caresser. À chaque fois, même s'il est déjà
-            // sélectionné : c'est le geste le plus fréquent du jeu.
             // Toucher un chien, c'est le caresser. À chaque fois, même s'il est déjà
             // sélectionné : c'est le geste le plus fréquent du jeu.
             if (view != null && view.IsBound)

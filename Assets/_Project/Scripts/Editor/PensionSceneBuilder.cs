@@ -644,13 +644,19 @@ namespace PensionRoyale.EditorTools
 
             // Le parcours d'agility, réparti en profondeur et non aligné sur une seule
             // rangée : une file d'obstacles à la même distance se lit comme une frise.
-            Place("SM_Prop_Obstacle_Jump_01", new Vector3(-6.2f, 0f, gardenZ + 0.4f), 8f, garden);
-            Place("SM_Prop_Obstacle_Poles_01", new Vector3(-2.2f, 0f, gardenZ - 1.4f), 0f, garden);
-            Place("SM_Prop_Obstacle_TubeJump_01", new Vector3(2.2f, 0f, gardenZ + 0.6f), -6f, garden);
-            Place("SM_Prop_Obstacle_Ramp_01", new Vector3(6.4f, 0f, gardenZ - 1.6f), 0f, garden);
-            Place("SM_Prop_Obstacle_SeeSaw_01", new Vector3(-9.6f, 0f, gardenZ - 1.8f), 0f, garden);
+            MakePlaySpot("SM_Prop_Obstacle_Jump_01", "la haie",
+                new Vector3(-6.2f, 0f, gardenZ + 0.4f), 8f, garden);
+            MakePlaySpot("SM_Prop_Obstacle_Poles_01", "le slalom",
+                new Vector3(-2.2f, 0f, gardenZ - 1.4f), 0f, garden);
+            MakePlaySpot("SM_Prop_Obstacle_TubeJump_01", "le tunnel",
+                new Vector3(2.2f, 0f, gardenZ + 0.6f), -6f, garden, standoff: 0.4f);
+            MakePlaySpot("SM_Prop_Obstacle_Ramp_01", "la rampe",
+                new Vector3(6.4f, 0f, gardenZ - 1.6f), 0f, garden, standoff: 0.5f);
+            MakePlaySpot("SM_Prop_Obstacle_SeeSaw_01", "la bascule",
+                new Vector3(-9.6f, 0f, gardenZ - 1.8f), 0f, garden, standoff: 0.5f);
             Place("SM_Prop_Obstacle_Pole_Single_01", new Vector3(9.8f, 0f, gardenZ + 0.5f), 0f, garden);
-            Place("SM_Prop_Ball_Thrower_01", new Vector3(-11.8f, 0f, gardenZ + 1.4f), 20f, garden);
+            MakePlaySpot("SM_Prop_Ball_Thrower_01", "le lanceur de balles",
+                new Vector3(-11.8f, 0f, gardenZ + 1.4f), 20f, garden);
 
             // Le coin repos du jardin, côté façade, où les chiens traînent entre deux jeux.
             Place("SM_Prop_House_01", new Vector3(12.2f, 0f, gardenZ + 1.6f), -20f, garden);
@@ -701,7 +707,8 @@ namespace PensionRoyale.EditorTools
             // donne un point de mire, l'allée relie la maison au parcours, et les touffes
             // d'herbe cassent l'uniformité du plan : c'est elle qui faisait « vide »,
             // bien plus que le manque de gros objets.
-            Place("SM_Prop_Pool_Child_01", new Vector3(0f, 0f, gardenZ - 1.2f), 0f, garden);
+            MakePlaySpot("SM_Prop_Pool_Child_01", "la pataugeoire",
+                new Vector3(0f, 0f, gardenZ - 1.2f), 0f, garden, standoff: 0.6f);
             Place("SM_Prop_Outdoor_Table_01", new Vector3(-11.5f, 0f, gardenZ - 1.8f), 15f, garden);
 
             // L'allée part du bord de la maison et descend vers le parcours.
@@ -1728,6 +1735,34 @@ namespace PensionRoyale.EditorTools
             // longtemps pourquoi, alors qu'il suffisait de lire un nom mal orthographié.
             Debug.LogWarning($"[Pension] Prefab introuvable : {prefabName}");
             return null;
+        }
+
+        /// <summary>
+        /// Pose un agrès du jardin sur lequel on peut envoyer les chiens en le tapant deux
+        /// fois.
+        ///
+        /// Le volume de désignation est ajouté par-dessus le maillage et il est large,
+        /// pour la même raison que celui d'une gamelle : viser une barre de haie au doigt
+        /// sur un téléphone est impossible. Et **déclencheur**, toujours pour la même
+        /// raison — un volume solide de cette taille serait vu par l'évitement des chiens
+        /// comme un mur, et ils refuseraient d'approcher l'agrès qu'on vient de désigner.
+        /// </summary>
+        private static void MakePlaySpot(string prefabName, string label, Vector3 position,
+            float rotationY, Transform parent, float standoff = 0f)
+        {
+            var instance = Place(prefabName, position, rotationY, parent);
+
+            if (instance == null)
+            {
+                return;
+            }
+
+            var box = instance.AddComponent<BoxCollider>();
+            box.size = new Vector3(1.6f, 1.4f, 1.6f);
+            box.center = new Vector3(0f, 0.7f, 0f);
+            box.isTrigger = true;
+
+            instance.AddComponent<GardenPlaySpot>().Configure(label, standoff);
         }
 
         /// <summary>

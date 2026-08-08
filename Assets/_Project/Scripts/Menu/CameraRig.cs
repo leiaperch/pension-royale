@@ -48,11 +48,31 @@ namespace PensionRoyale.Menu
                                  "glissé et ne sélectionne rien. Critère du ticket J1-05.")]
         private float tapThresholdPixels = 20f;
 
+        [SerializeField, Tooltip("Délai maximum entre deux tapes pour qu'elles comptent " +
+                                 "pour une double. 0,35 s est la valeur des systèmes " +
+                                 "tactiles : plus court, on rate la double tape ; plus " +
+                                 "long, deux gestes distincts finissent par se coller.")]
+        private float doubleTapSeconds = 0.35f;
+
         [SerializeField] private LayerMask selectableLayers = ~0;
         [SerializeField] private float maxPickDistance = 60f;
 
+        /// <summary>Le dernier objet tapé, et quand. Sert à reconnaître la double tape.</summary>
+        private Collider _lastTapped;
+        private float _lastTapTime;
+
         /// <summary>Levé sur un vrai tap, avec ce qui a été touché (null si le vide).</summary>
         public event Action<Collider> Tapped;
+
+        /// <summary>
+        /// Deux tapes rapprochées sur le même objet.
+        ///
+        /// La simple tape part quand même la première fois : la double tape s'ajoute à
+        /// l'action simple au lieu de la remplacer. Attendre le délai avant d'agir rendrait
+        /// **toutes** les tapes du jeu molles d'un quart de seconde, ce qui est le prix le
+        /// plus cher qu'on puisse payer sur un jeu au doigt, et pour une seule action.
+        /// </summary>
+        public event Action<Collider> DoubleTapped;
 
         [Header("Mise au point sur un chien")]
         [SerializeField, Tooltip("Hauteur de la caméra au-dessus du chien qu'elle regarde. " +
@@ -250,7 +270,28 @@ namespace PensionRoyale.Menu
                 // Un glissé ne sélectionne jamais, même s'il se termine sur un chien.
                 if (!_movedTooFar)
                 {
-                    Tapped?.Invoke(Pick(position));
+                    var hit = Pick(position);
+
+                    // Deux tapes rapprochées sur le **même** objet valent une double tape.
+                    // Le même objet, et pas seulement le même endroit : taper deux fois de
+                    // suite au même pixel pendant qu'un chien passe dessous ne veut rien
+                    // dire, alors que taper deux fois un objet en veut un.
+                    var doubled = hit != null && hit == _lastTapped &&
+                                  Time.unscaledTime - _lastTapTime <= doubleTapSeconds;
+
+                    if (doubled)
+                    {
+                        // On oublie la trace : sans ça une troisième tape formerait une
+                        // seconde double tape avec la deuxième, et rester le doigt collé
+                        // à l'écran déclencherait en rafale.
+                        _lastTapped = null;
+                        DoubleTapped?.Invoke(hit);
+                        return;
+                    }
+
+                    _lastTapped = hit;
+                    _lastTapTime = Time.unscaledTime;
+                    Tapped?.Invoke(hit);
                 }
             }
         }
