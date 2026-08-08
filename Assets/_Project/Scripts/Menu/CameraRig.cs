@@ -158,6 +158,19 @@ namespace PensionRoyale.Menu
             // Changer de pièce annule la mise au point sur un chien : sans ça la caméra
             // resterait accrochée à un chien qu'on ne regarde plus.
             _focused = false;
+
+            // Et on coupe, on ne voyage pas.
+            //
+            // L'amorti de LateUpdate amenait la caméra à sa nouvelle vue en glissant, donc
+            // en ligne droite d'un point de vue à l'autre. Mesuré sur la scène : de la
+            // salle d'élevage au chenil, ce segment fait 21,6 m et traverse **deux**
+            // cloisons ; du chenil au jardin, une. On voyait l'intérieur des murs défiler.
+            //
+            // Une pension ne se parcourt pas, elle se feuillette : chaque pièce est une
+            // vue fermée, et passer de l'une à l'autre est une coupe, comme on tourne une
+            // page. L'amorti garde tout son sens pour la mise au point sur un chien, qui
+            // se fait à l'intérieur d'une même pièce et ne traverse rien.
+            transform.SetPositionAndRotation(RestPosition, RestRotation);
         }
 
         private void LateUpdate()
