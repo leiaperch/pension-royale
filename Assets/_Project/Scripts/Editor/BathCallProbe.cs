@@ -42,7 +42,7 @@ namespace PensionRoyale.EditorTools
             var report = new StringBuilder();
             var trigger = spot.GetComponents<Collider>().FirstOrDefault(c => c.isTrigger);
 
-            report.AppendLine($"Douche en {spot.transform.position}, " +
+            report.AppendLine($"« {spot.name} » en {spot.transform.position}, " +
                               $"vue depuis {viewpoint.position}.");
             report.AppendLine($"Volume d'appel : " +
                               $"{(trigger != null ? trigger.bounds.size.ToString("0.0") : "ABSENT")}");
@@ -94,8 +94,27 @@ namespace PensionRoyale.EditorTools
 
             report.AppendLine();
             report.AppendLine(hits == 0
-                ? "AUCUNE VISÉE N'ATTEINT LA DOUCHE : l'appel est intapable."
-                : $"{hits}/{total} visées atteignent la douche.");
+                ? "AUCUNE VISÉE N'ATTEINT L'OBJET : l'appel est intapable."
+                : $"{hits}/{total} visées atteignent l'objet d'appel.");
+
+            // Et la durée du clip de saut, dont dépend la parabole du franchissement : si
+            // les deux ne durent pas le même temps, le chien retombe pattes tendues ou
+            // touche le sol avant d'avoir fini de sauter.
+            var shell = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Project/Prefabs/Dog.prefab");
+            var animator = shell != null ? shell.GetComponent<Animator>() : null;
+            var clips = animator != null && animator.runtimeAnimatorController != null
+                ? animator.runtimeAnimatorController.animationClips
+                : new AnimationClip[0];
+
+            report.AppendLine();
+
+            var jump = clips.FirstOrDefault(c => c != null && c.name.Contains("Jump"));
+
+            report.AppendLine(jump == null
+                ? "PAS DE CLIP DE SAUT dans le contrôleur : le franchissement restera en course."
+                : $"Clip de saut « {jump.name} », {jump.length:0.00} s. " +
+                  $"À 3,6 m/s le chien couvre {jump.length * 3.6f:0.0} m en l'air.");
 
             Debug.Log(report.ToString());
         }

@@ -40,6 +40,8 @@ namespace PensionRoyale.EditorTools
                 report.AppendLine();
             }
 
+            report.AppendLine(Airborne("_POLYGON_Dog_Locomotion_Jump_Running"));
+
             // Et surtout : ce que le contrôleur joue vraiment. Mesurer le bon clip pendant
             // que le jeu en joue un autre est le genre de vérification qui rassure à tort.
             report.AppendLine("=== Ce que le contrôleur du chien pointe ===");
@@ -62,6 +64,104 @@ namespace PensionRoyale.EditorTools
             }
 
             Debug.Log(report.ToString());
+        }
+
+        /// <summary>
+        /// Quelle part d'un clip de saut se passe en l'air ?
+        ///
+        /// La question n'est pas rhétorique : « Jump_Running » dure 1,43 s, ce qui à
+        /// 3,6 m/s ferait 5,20 m de vol — plus que la traversée entière d'une haie. Le clip
+        /// contient donc de l'élan et une réception, et prendre sa durée pour du temps en
+        /// l'air fait sauter le chien du départ à l'arrivée.
+        ///
+        /// On mesure la hauteur des pattes : elles quittent le sol, et c'est ça, sauter.
+        /// </summary>
+        public static string Airborne(string clipName)
+        {
+            var clip = FindClip(clipName);
+            var shell = AssetDatabase.LoadAssetAtPath<GameObject>(ShellPath);
+
+            if (clip == null || shell == null)
+            {
+                return $"{clipName} : introuvable";
+            }
+
+            var instance = Object.Instantiate(shell);
+            var animator = instance.GetComponent<Animator>();
+            animator.applyRootMotion = false;
+
+            var graph = PlayableGraph.Create("Sonde saut");
+
+            try
+            {
+                var playable = AnimationClipPlayable.Create(graph, clip);
+                var output = AnimationPlayableOutput.Create(graph, "Sortie", animator);
+                output.SetSourcePlayable(playable);
+
+                // Les pattes : les os les plus bas du squelette déformant.
+                var bones = instance.GetComponentsInChildren<SkinnedMeshRenderer>()
+                    .SelectMany(r => r.bones)
+                    .Where(b => b != null)
+                    .Distinct()
+                    .ToArray();
+
+                var step = 1f / Mathf.Max(1f, clip.frameRate);
+                var floor = float.MaxValue;
+                var samples = new System.Collections.Generic.List<(float time, float low)>();
+
+                for (var frame = 0; frame * step <= clip.length; frame++)
+                {
+                    var time = frame * step;
+                    playable.SetTime(time);
+                    graph.Evaluate();
+
+                    var low = float.MaxValue;
+
+                    foreach (var bone in bones)
+                    {
+                        low = Mathf.Min(low, bone.position.y - instance.transform.position.y);
+                    }
+
+                    samples.Add((time, low));
+                    floor = Mathf.Min(floor, low);
+                }
+
+                // « En l'air » : la patte la plus basse est à plus de dix centimètres du
+                // point le plus bas du cycle. En deçà, elle est posée ou elle l'effleure.
+                var first = -1f;
+                var last = -1f;
+
+                foreach (var sample in samples)
+                {
+                    if (sample.low - floor <= 0.10f)
+                    {
+                        continue;
+                    }
+
+                    if (first < 0f)
+                    {
+                        first = sample.time;
+                    }
+
+                    last = sample.time;
+                }
+
+                if (first < 0f)
+                {
+                    return $"{clipName} : les pattes ne quittent jamais le sol.";
+                }
+
+                var span = last - first;
+
+                return $"{clipName}  durée {clip.length:0.00} s\n" +
+                       $"    en l'air de {first:0.00} à {last:0.00} s, soit {span:0.00} s\n" +
+                       $"    à 3,6 m/s : {span * 3.6f:0.0} m de vol, sur {clip.length * 3.6f:0.0} m de clip";
+            }
+            finally
+            {
+                graph.Destroy();
+                Object.DestroyImmediate(instance);
+            }
         }
 
         public static string Measure(string clipName)

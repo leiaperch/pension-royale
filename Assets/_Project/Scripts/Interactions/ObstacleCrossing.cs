@@ -28,6 +28,10 @@ namespace PensionRoyale.Interactions
         [SerializeField, Tooltip("Vitesse de rotation pendant la mise en place.")]
         private float turnSpeed = 360f;
 
+        [SerializeField, Tooltip("Longueur de la portion sautée, en mètres. À 3,6 m/s, " +
+                                 "1,80 m font un demi-seconde en l'air.")]
+        private float airborneMeters = 1.8f;
+
         private DogView _view;
         private Coroutine _routine;
 
@@ -112,7 +116,7 @@ namespace PensionRoyale.Interactions
             // retombée. Le chien franchissait jusqu'ici en gardant sa foulée de course,
             // pattes au sol, pendant qu'un code le soulevait de terre : il n'avait pas
             // l'air de sauter, il avait l'air de léviter.
-            var jumpSpan = Mathf.Max(0.3f, _view.JumpLength) * speed;
+            var jumpSpan = airborneMeters;
             var jumpFrom = Mathf.Max(0f, total * 0.5f - jumpSpan * 0.5f);
             var jumpTo = Mathf.Min(total, jumpFrom + jumpSpan);
             var jumping = false;

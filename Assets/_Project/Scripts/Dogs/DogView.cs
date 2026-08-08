@@ -290,12 +290,6 @@ namespace PensionRoyale.Dogs
         /// </summary>
         public void PlayJump() => Swap(StateJump);
 
-        /// <summary>
-        /// La durée du clip de saut, pour caler la parabole dessus. Un saut dont la courbe
-        /// et l'animation ne durent pas le même temps se voit tout de suite : le chien
-        /// retombe pattes tendues, ou touche le sol avant d'avoir fini de sauter.
-        /// </summary>
-        public float JumpLength => GetClipLength(StateJump, 0.7f);
 
         /// <summary>Le chien s'ébroue, à la fin d'un bain.</summary>
         public void PlayShake(float duration, System.Action onDone = null) =>
