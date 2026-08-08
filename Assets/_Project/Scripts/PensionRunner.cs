@@ -754,9 +754,10 @@ namespace PensionRoyale
         /// <summary>
         /// Repose un chien ailleurs et lui redonne son périmètre de promenade.
         ///
-        /// On le pose plutôt que de l'y faire marcher : le déplacement est en ligne droite
-        /// et sans évitement, et traverser toute la pension depuis une chambre lui ferait
-        /// franchir trois cloisons.
+        /// On le pose plutôt que de l'y faire marcher, et ça ne change pas avec
+        /// l'évitement : il n'y a aucune porte entre une chambre et le jardin, donc rien
+        /// à contourner — il n'y a pas de chemin du tout. Un chien qu'on enverrait marcher
+        /// resterait le nez contre sa cloison jusqu'au temps mort.
         /// </summary>
         private void MoveTo(DogView view, Vector3 position, float radius,
             float runChance = 0f, Vector2? pause = null)
@@ -1178,14 +1179,16 @@ namespace PensionRoyale
                     continue;
                 }
 
-                // Le chien se promène chez lui. Le rayon reste largement en deçà de la
-                // demi-chambre : le déplacement est en ligne droite et sans évitement, et
-                // viser un coin le ferait traverser le lit.
+                // Le chien se promène chez lui, et sur toute sa chambre désormais : le
+                // rayon valait 1,5 m dans une pièce de cinq, faute d'évitement — viser un
+                // coin faisait traverser le lit. À 2 m, il occupe sa chambre au lieu de
+                // tourner autour de son ancrage. Contrôlé sur quarante trajets tirés :
+                // aucune traversée, aucun abandon.
                 var wander = view.GetComponent<Interactions.DogWander>();
 
                 if (wander != null && anchor != null)
                 {
-                    wander.SetArea(anchor.position, 1.5f);
+                    wander.SetArea(anchor.position, 2f);
                 }
             }
 

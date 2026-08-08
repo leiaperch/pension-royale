@@ -23,6 +23,7 @@ namespace PensionRoyale.EditorTools
     {
         private const float Dt = 1f / 60f;
         private const float WalkSpeed = 1.3f;
+        private const float RunSpeed = 3.2f;
         private const float TurnSpeed = 240f;
         private const float Acceleration = 4f;
         private const float ArriveDistance = 0.45f;
@@ -73,10 +74,31 @@ namespace PensionRoyale.EditorTools
                     report.AppendLine();
                     report.AppendLine($"=== {course.nom} " +
                                       $"(attendu : {(course.reachable ? "arrive" : "n'arrive pas")}) ===");
-                    report.AppendLine(Run(body.transform, course.from, course.to, obstacles,
-                        steered: false));
-                    report.AppendLine(Run(body.transform, course.from, course.to, obstacles,
-                        steered: true));
+                    report.AppendLine("  ligne droite   : " +
+                        Run(body.transform, course.from, course.to, obstacles, steered: false));
+                    report.AppendLine("  avec évitement : " +
+                        Run(body.transform, course.from, course.to, obstacles, steered: true));
+                }
+
+                report.AppendLine();
+                report.AppendLine(Wander(body.transform, "Chambre d'accueil",
+                    new Vector3(-7.4f, 0f, 2.1f), 2f, WalkSpeed, obstacles));
+
+                // Le jardin est le cas dur : le seul endroit où le chien galope, à 3,2 m/s
+                // au lieu de 1,3, et le seul qui porte un parcours d'agility semé de
+                // poteaux. Le rayon de braquage y triple.
+                var gardenAnchor = GameObject.Find("Ancrage jardin");
+
+                if (gardenAnchor != null)
+                {
+                    report.AppendLine();
+                    report.AppendLine(Wander(body.transform, "Jardin",
+                        gardenAnchor.transform.position, 4.5f, RunSpeed, obstacles));
+                }
+                else
+                {
+                    report.AppendLine();
+                    report.AppendLine("Pas d'« Ancrage jardin » : promenade extérieure non contrôlée.");
                 }
             }
             finally
@@ -88,11 +110,109 @@ namespace PensionRoyale.EditorTools
         }
 
         /// <summary>
+        /// Une promenade entière, telle que <see cref="DogWander"/> la mène : des points
+        /// tirés dans le territoire, écartés quand ils ne sont pas atteignables, et
+        /// parcourus l'un après l'autre.
+        ///
+        /// C'est le contrôle qui compte vraiment. Un trajet choisi à la main prouve qu'un
+        /// meuble se contourne ; celui-ci prouve qu'une soirée entière dans une chambre
+        /// meublée se passe sans traverser quoi que ce soit.
+        /// </summary>
+        private static string Wander(Transform body, string place, Vector3 home, float radius,
+            float speed, List<(Bounds bounds, string name)> obstacles)
+        {
+            // Tirage reproductible : un contrôle qui change de verdict d'une fois sur
+            // l'autre ne sert qu'à discuter.
+            Random.InitState(20260808);
+
+            const int Trips = 40;
+
+            var position = home;
+            var abandoned = 0;
+            var redrawn = 0;
+            var worst = 0f;
+            var culprit = "-";
+
+            for (var trip = 0; trip < Trips; trip++)
+            {
+                body.position = position;
+
+                var destination = home;
+
+                for (var attempt = 0; attempt < 4; attempt++)
+                {
+                    var direction = Random.insideUnitCircle.normalized;
+                    var distance = Mathf.Sqrt(Random.value) * radius;
+                    destination = home + new Vector3(direction.x, 0f, direction.y) * distance;
+
+                    if (DogNavigation.PathIsClear(body, position, destination))
+                    {
+                        break;
+                    }
+
+                    redrawn++;
+                }
+
+                var trial = Run(body, position, destination, obstacles, steered: true, speed);
+
+                if (!trial.Arrived)
+                {
+                    abandoned++;
+                }
+
+                if (trial.Penetration > worst)
+                {
+                    worst = trial.Penetration;
+                    culprit = trial.Culprit;
+                }
+
+                position = body.position;
+            }
+
+            var verdict = worst > 0.001f
+                ? $"PIRE ENFONCEMENT {worst:0.00} m dans « {culprit} »"
+                : "aucune traversée";
+
+            return $"=== Promenade {place}, {Trips} trajets, rayon {radius} m, " +
+                   $"{speed} m/s ===\r\n" +
+                   $"  {verdict}, {abandoned} abandon(s) sur temps mort, " +
+                   $"{redrawn} tirage(s) rejeté(s)";
+        }
+
+        /// <summary>Ce qu'un trajet rejoué apprend.</summary>
+        private readonly struct Trial
+        {
+            public Trial(bool arrived, float seconds, float penetration, string culprit)
+            {
+                Arrived = arrived;
+                Seconds = seconds;
+                Penetration = penetration;
+                Culprit = culprit;
+            }
+
+            public bool Arrived { get; }
+            public float Seconds { get; }
+            public float Penetration { get; }
+            public string Culprit { get; }
+
+            public override string ToString()
+            {
+                var verdict = Penetration > 0.001f
+                    ? $"TRAVERSE — {Penetration:0.00} m dans « {Culprit} »"
+                    : "propre";
+
+                return Arrived
+                    ? $"arrivé en {Seconds:0.0} s, {verdict}"
+                    : $"PAS ARRIVÉ en {Seconds:0.0} s, {verdict}";
+            }
+        }
+
+        /// <summary>
         /// Rejoue un trajet et rend son verdict : arrivée, durée, et pire enfoncement dans
         /// un obstacle.
         /// </summary>
-        private static string Run(Transform body, Vector3 from, Vector3 to,
-            List<(Bounds bounds, string name)> obstacles, bool steered)
+        private static Trial Run(Transform body, Vector3 from, Vector3 to,
+            List<(Bounds bounds, string name)> obstacles, bool steered, float cruise = WalkSpeed)
         {
             body.position = from;
             body.localScale = Vector3.one;
@@ -147,7 +267,7 @@ namespace PensionRoyale.EditorTools
                 }
 
                 var alignment = Mathf.Clamp01(Vector3.Dot(body.forward, wanted));
-                speed = Mathf.MoveTowards(speed, WalkSpeed * Mathf.Max(0.35f, alignment),
+                speed = Mathf.MoveTowards(speed, cruise * Mathf.Max(0.35f, alignment),
                     Acceleration * Dt);
 
                 var step = steered
@@ -169,13 +289,7 @@ namespace PensionRoyale.EditorTools
                 }
             }
 
-            var verdict = worstPenetration > 0.001f
-                ? $"TRAVERSE — {worstPenetration:0.00} m dans « {worstName} » à {worstTime:0.0} s"
-                : "propre";
-
-            var issue = arrived ? $"arrivé en {time:0.0} s" : $"PAS ARRIVÉ en {MaxSeconds} s";
-
-            return $"  {(steered ? "avec évitement " : "ligne droite   ")} : {issue}, {verdict}";
+            return new Trial(arrived, time, worstPenetration, worstName);
         }
 
         /// <summary>
