@@ -34,7 +34,6 @@ namespace PensionRoyale.Interactions
         [SerializeField] private ParticleSystem waterBurst;
         [SerializeField] private AudioSource audioSource;
         [SerializeField] private AudioClip shakeClip;
-        [SerializeField] private RuntimeAnimatorController shakeController;
 
         [SerializeField, Tooltip("Brosse tenue par la joueuse. Suit le doigt et se pose " +
                                  "sur le chien : sans objet visible, frotter revient à " +
@@ -83,7 +82,6 @@ namespace PensionRoyale.Interactions
                                  "rencontre en tournant. En deçà, elle rentre dans le mur.")]
         private float wallMargin = 0.55f;
 
-        private RuntimeAnimatorController _previousController;
         private Coroutine _orbit;
         private Coroutine _fidget;
         private float _orbited;
@@ -386,13 +384,13 @@ namespace PensionRoyale.Interactions
             if (animator != null)
             {
                 animator.speed = 1f;
-
-                if (shakeController != null)
-                {
-                    _previousController = animator.runtimeAnimatorController;
-                    animator.runtimeAnimatorController = shakeController;
-                }
             }
+
+            // Le chien s'ébroue, en fondu et non par un remplacement de contrôleur.
+            // Il n'y a plus qu'un contrôleur, avec un état par animation : l'échanger
+            // posait la nouvelle pose d'un coup, ce qui se voyait comme une coupure au
+            // moment précis où la scène veut être satisfaisante.
+            dog.PlayShake(1.6f);
 
             if (audioSource != null && shakeClip != null)
             {
@@ -405,11 +403,6 @@ namespace PensionRoyale.Interactions
             }
 
             yield return new WaitForSeconds(1.6f);
-
-            if (animator != null && _previousController != null)
-            {
-                animator.runtimeAnimatorController = _previousController;
-            }
 
             dog.Instance.SetNeed(NeedType.Cleanliness, 1f);
             CleanlinessChanged?.Invoke(1f);
@@ -437,10 +430,6 @@ namespace PensionRoyale.Interactions
             {
                 animator.speed = 1f;
 
-                if (_previousController != null)
-                {
-                    animator.runtimeAnimatorController = _previousController;
-                }
             }
 
             Phase = BathPhase.Idle;

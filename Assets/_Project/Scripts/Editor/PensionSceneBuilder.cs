@@ -1122,8 +1122,45 @@ namespace PensionRoyale.EditorTools
             var found = surfaces.TryGetValue(roomId, out var room) ? room : new RoomSurfaces();
             WriteArray(so.FindProperty("wallRenderers"), found.Walls.ToArray());
             WriteArray(so.FindProperty("floorRenderers"), found.Floor.ToArray());
+            WriteArray(so.FindProperty("lockedProps"), LockedProps());
             so.ApplyModifiedPropertiesWithoutUndo();
             return furnishing;
+        }
+
+        /// <summary>
+        /// De quoi condamner une pièce qu'on n'a pas encore ouverte.
+        ///
+        /// Le panneau vient en tête : <see cref="RoomFurnishing"/> pose le premier objet en
+        /// plein cadre, et « à vendre » est le seul de ces objets qui dise à lui seul que
+        /// la pièce est à prendre. Les cartons encombrent ensuite le devant, ce qui se lit
+        /// comme un passage barré. Les enclos du chenil n'ont ni mur ni dalle à assombrir,
+        /// donc pour eux ces objets sont le seul signe : ils ne sont pas décoratifs.
+        /// </summary>
+        private static Object[] LockedProps() => new Object[]
+        {
+            LoadPrefab("SM_Prop_ForSaleSign_01"),
+            LoadPrefab("SM_Prop_CardboardBox_01"),
+            LoadPrefab("SM_Prop_CardboardBox_03"),
+            LoadPrefab("SM_Prop_CardboardBox_05"),
+            LoadPrefab("SM_Prop_LaundryBox_01")
+        };
+
+        /// <summary>Charge un prefab sans l'instancier, à la différence de <c>Place</c>.</summary>
+        private static GameObject LoadPrefab(string prefabName)
+        {
+            foreach (var guid in AssetDatabase.FindAssets($"{prefabName} t:Prefab"))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+
+                if (Path.GetFileNameWithoutExtension(path) == prefabName &&
+                    path.EndsWith(".prefab", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    return AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                }
+            }
+
+            Debug.LogWarning($"[Pension] Prefab introuvable : {prefabName}");
+            return null;
         }
 
         private static void WriteArray(SerializedProperty property, Object[] values)

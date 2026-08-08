@@ -55,21 +55,21 @@ namespace PensionRoyale.EditorTools
             // Le coût est nul à cette échelle, il y a moins de dix chiens à l'écran.
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
-            // Deux contrôleurs à état unique : le repos que le chien joue en boucle, et
-            // la réaction à une caresse. Le contrôleur Synty d'origine est un graphe
-            // complet dont on ne connaît pas les noms d'états, inutilisable tel quel.
-            // Repos debout, réaction assise : le changement de posture se voit
-            // immédiatement. « Mendier » ne veut rien dire quand on caresse un chien.
-            var idle = BuildLoopingController("_POLYGON_Dog_Action_Standing_TailWag", "Dog_Idle");
-            var reaction = BuildLoopingController("_POLYGON_Dog_Action_Sitting_TailWag", "Dog_Caresse");
-            var walk = BuildLoopingController("_POLYGON_Dog_Locomotion_Walking", "Dog_Marche");
-            var eat = BuildLoopingController("_POLYGON_Dog_Action_Standing_Eat", "Dog_Mange");
-            var run = BuildLoopingController("_POLYGON_Dog_Locomotion_Running", "Dog_Course");
-            var play = BuildLoopingController("_POLYGON_Dog_Action_Standing_ShakeToy", "Dog_Jeu");
+            // Un seul contrôleur, sept états, aucune transition dessinée : c'est
+            // CrossFade qui fond, et les clips bouclent d'eux-mêmes. L'ordre suit
+            // DogView.StateOrder, dont dépend la recherche de durée par état.
+            var controller = BuildDogController(
+                (DogView.StateIdle, "_POLYGON_Dog_Action_Standing_TailWag"),
+                (DogView.StateWalk, "_POLYGON_Dog_Locomotion_Walking"),
+                (DogView.StateRun, "_POLYGON_Dog_Locomotion_Running"),
+                (DogView.StateEat, "_POLYGON_Dog_Action_Standing_Eat"),
+                (DogView.StateReaction, "_POLYGON_Dog_Action_Sitting_TailWag"),
+                (DogView.StatePlay, "_POLYGON_Dog_Action_Standing_ShakeToy"),
+                (DogView.StateShake, "_POLYGON_Dog_Action_Standing_Shake"));
 
-            if (idle != null)
+            if (controller != null)
             {
-                animator.runtimeAnimatorController = idle;
+                animator.runtimeAnimatorController = controller;
             }
 
             var view = instance.GetComponent<DogView>();
@@ -115,12 +115,6 @@ namespace PensionRoyale.EditorTools
 
             var so = new SerializedObject(view);
             so.FindProperty("animator").objectReferenceValue = animator;
-            so.FindProperty("idleController").objectReferenceValue = idle;
-            so.FindProperty("reactionController").objectReferenceValue = reaction;
-            so.FindProperty("walkController").objectReferenceValue = walk;
-            so.FindProperty("eatController").objectReferenceValue = eat;
-            so.FindProperty("runController").objectReferenceValue = run;
-            so.FindProperty("playController").objectReferenceValue = play;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             var saved = PrefabUtility.SaveAsPrefabAsset(instance, ShellPath);
@@ -237,14 +231,60 @@ namespace PensionRoyale.EditorTools
             return settings;
         }
 
-        /// <summary>Contrôleur à un état, bouclé par une transition sur lui-même.</summary>
-        private static AnimatorController BuildLoopingController(string clipFile, string assetName)
+        /// <summary>
+        /// **Un seul** contrôleur, un état par animation, et aucune transition écrite.
+        ///
+        /// Il y en avait sept, à un état chacun, et on passait de l'un à l'autre en
+        /// remplaçant le contrôleur de l'animator. Ça ne peut pas fondre : un
+        /// remplacement pose la nouvelle pose à l'image suivante, d'un coup. D'où « sans
+        /// transitions ».
+        ///
+        /// Et chaque état bouclait par une transition **vers lui-même**, sortie à 1,
+        /// fondu de 0,15 s. Sur un clip qui boucle déjà tout seul, ça relance l'état à
+        /// chaque tour en le mélangeant avec lui-même : un à-coup par cycle, soit toutes
+        /// les 0,47 s au galop. D'où « saccadé ».
+        ///
+        /// Les deux disparaissent avec un contrôleur unique : les clips bouclent seuls, et
+        /// <c>Animator.CrossFade</c> fond d'un état à l'autre sans qu'aucune transition
+        /// n'ait besoin d'être dessinée.
+        /// </summary>
+        private static AnimatorController BuildDogController(
+            params (string state, string clipFile)[] animations)
         {
-            var path = $"Assets/_Project/Settings/{assetName}.controller";
+            const string path = "Assets/_Project/Settings/Dog_Animations.controller";
             AssetDatabase.DeleteAsset(path);
 
-            AnimationClip clip = null;
+            var controller = AnimatorController.CreateAnimatorControllerAtPath(path);
+            var machine = controller.layers[0].stateMachine;
 
+            foreach (var (stateName, clipFile) in animations)
+            {
+                var clip = FindClip(clipFile);
+
+                if (clip == null)
+                {
+                    Debug.LogWarning($"[DogSetup] Animation introuvable : {clipFile}");
+                    continue;
+                }
+
+                var state = machine.AddState(stateName);
+                state.motion = clip;
+
+                // Le repos est l'état par défaut : c'est celui qu'un chien qu'on vient de
+                // sortir du pool doit jouer, avant même qu'on lui demande quoi que ce soit.
+                if (stateName == DogView.StateIdle)
+                {
+                    machine.defaultState = state;
+                }
+            }
+
+            EditorUtility.SetDirty(controller);
+            AssetDatabase.SaveAssets();
+            return controller;
+        }
+
+        private static AnimationClip FindClip(string clipFile)
+        {
             foreach (var guid in AssetDatabase.FindAssets($"{clipFile} t:Model"))
             {
                 var modelPath = AssetDatabase.GUIDToAssetPath(guid);
@@ -258,27 +298,12 @@ namespace PensionRoyale.EditorTools
                 {
                     if (asset is AnimationClip candidate && !candidate.name.StartsWith("__preview__"))
                     {
-                        clip = candidate;
-                        break;
+                        return candidate;
                     }
                 }
             }
 
-            if (clip == null)
-            {
-                Debug.LogWarning($"[DogSetup] Animation introuvable : {clipFile}");
-                return null;
-            }
-
-            var controller = AnimatorController.CreateAnimatorControllerAtPathWithClip(path, clip);
-            var state = controller.layers[0].stateMachine.defaultState;
-            var loop = state.AddTransition(state);
-            loop.hasExitTime = true;
-            loop.exitTime = 1f;
-            loop.duration = 0.15f;
-
-            EditorUtility.SetDirty(controller);
-            return controller;
+            return null;
         }
 
         private static GameObject FindPrefab(string assetName)

@@ -33,15 +33,47 @@ namespace PensionRoyale.Rooms
         [SerializeField, Tooltip("Dalles de sol que la peinture de la pièce colore.")]
         private Renderer[] floorRenderers = System.Array.Empty<Renderer>();
 
+        [SerializeField, Tooltip("Ce qu'on pose dans une pièce encore verrouillée : le " +
+                                 "panneau d'abord, puis des cartons. Câblé par le " +
+                                 "constructeur de scène.")]
+        private GameObject[] lockedProps = System.Array.Empty<GameObject>();
+
         /// <summary>
         /// Les matériaux Synty tournent sous « Synty/Generic_Basic », dont la teinte
         /// s'appelle « _BaseColor » comme dans URP/Lit. Mesuré, pas supposé.
         /// </summary>
         private static readonly int TintProperty = Shader.PropertyToID("_BaseColor");
 
+        /// <summary>
+        /// Teinte d'une pièce fermée : sombre, désaturée, plus froide que toute la gamme
+        /// de peinture. Une pièce verrouillée et une pièce ouverte étaient jusqu'ici
+        /// identiques à l'écran — le constructeur les meuble pareil — donc l'ouvrir ne se
+        /// voyait pas, et l'achat n'avait aucune récompense. C'est l'éclairage éteint des
+        /// travaux, appliqué aux mêmes surfaces que la peinture.
+        /// </summary>
+        private static readonly Color LockedTint = new Color(0.38f, 0.37f, 0.36f);
+
+        /// <summary>
+        /// Où se posent les objets de condamnation, en repère local à l'ancrage. Le +Z
+        /// local pointe vers le couloir, donc vers la caméra : le premier emplacement est
+        /// donc en plein cadre, et c'est là que va le panneau. Les suivants encombrent le
+        /// devant de la pièce, ce qui se lit comme un passage barré.
+        /// </summary>
+        private static readonly (Vector3 position, float rotationY)[] LockedLayout =
+        {
+            (new Vector3(0.15f, 0f, 1.35f), 0f),
+            (new Vector3(-1.05f, 0f, 1.05f), 25f),
+            (new Vector3(0.95f, 0f, 1.15f), -18f),
+            (new Vector3(-0.55f, 0f, 0.45f), 8f),
+            (new Vector3(1.30f, 0f, 0.35f), 40f),
+            (new Vector3(-1.35f, 0f, 0.15f), -35f)
+        };
+
         private const string DecorRootName = "Décorations";
+        private const string LockRootName = "Condamnation";
 
         private Transform _decorRoot;
+        private Transform _lockRoot;
         private MaterialPropertyBlock _block;
 
         /// <summary>
@@ -100,6 +132,7 @@ namespace PensionRoyale.Rooms
             _signature = signature;
 
             RebuildDecor(state);
+            RebuildLock(state);
             ApplyPaint(state);
         }
 
@@ -116,9 +149,12 @@ namespace PensionRoyale.Rooms
             }
 
             // Les couleurs entrent dans l'empreinte : sans elles, repeindre une pièce sans
-            // rien y déplacer ne déclencherait aucune mise à jour.
+            // rien y déplacer ne déclencherait aucune mise à jour. Le verrou aussi, sinon
+            // débloquer une pièce ne changerait rien à l'écran tant que la joueuse n'y a
+            // pas bougé un meuble.
             signature.Append(state.HasWallColour ? state.WallColour.ToString() : "-")
-                .Append(state.HasFloorColour ? state.FloorColour.ToString() : "-");
+                .Append(state.HasFloorColour ? state.FloorColour.ToString() : "-")
+                .Append(state.Unlocked ? "+" : "!");
 
             return signature.ToString();
         }
@@ -161,6 +197,42 @@ namespace PensionRoyale.Rooms
         }
 
         /// <summary>
+        /// Pose ou retire la condamnation d'une pièce, d'après <c>RoomState.Unlocked</c>
+        /// et rien d'autre : aucune liste de pièces fermées n'est écrite ici, sans quoi
+        /// ajouter une chambre au catalogue laisserait un panneau à vendre devant une
+        /// chambre ouverte, ou l'inverse.
+        /// </summary>
+        private void RebuildLock(RoomState state)
+        {
+            if (_lockRoot != null)
+            {
+                Destroy(_lockRoot.gameObject);
+                _lockRoot = null;
+            }
+
+            if (state.Unlocked || lockedProps == null || lockedProps.Length == 0)
+            {
+                return;
+            }
+
+            _lockRoot = new GameObject(LockRootName).transform;
+            _lockRoot.SetParent(anchor, false);
+
+            for (var i = 0; i < lockedProps.Length; i++)
+            {
+                if (lockedProps[i] == null)
+                {
+                    continue;
+                }
+
+                var pose = LockedLayout[i % LockedLayout.Length];
+                var instance = Instantiate(lockedProps[i], _lockRoot);
+                instance.transform.localPosition = pose.position;
+                instance.transform.localRotation = Quaternion.Euler(0f, pose.rotationY, 0f);
+            }
+        }
+
+        /// <summary>
         /// Applique la peinture de la pièce.
         ///
         /// Murs et dalles partagent leurs matériaux entre toutes les pièces : écrire dans
@@ -186,14 +258,49 @@ namespace PensionRoyale.Rooms
         /// </summary>
         private void ApplyPaint(RoomState state)
         {
+            if (!state.Unlocked)
+            {
+                // Une pièce fermée passe avant la peinture : la joueuse peut très bien
+                // avoir choisi ses teintes avant de l'ouvrir, et une pièce condamnée mais
+                // fraîchement repeinte n'aurait plus l'air fermée du tout.
+                Tint(wallRenderers, LockedTint);
+                Tint(floorRenderers, LockedTint);
+                return;
+            }
+
+            // Un bloc de propriétés survit à l'ouverture : sans cette remise à zéro, une
+            // pièce jamais repeinte garderait pour toujours le gris qu'on lui avait posé
+            // quand elle était fermée, et l'achat n'aurait rien changé à l'image.
             if (state.HasWallColour)
             {
                 Tint(wallRenderers, state.WallColour);
+            }
+            else
+            {
+                ClearTint(wallRenderers);
             }
 
             if (state.HasFloorColour)
             {
                 Tint(floorRenderers, state.FloorColour);
+            }
+            else
+            {
+                ClearTint(floorRenderers);
+            }
+        }
+
+        /// <summary>Rend leur matériau d'origine aux surfaces, sans teinte par-dessus.</summary>
+        private static void ClearTint(IReadOnlyList<Renderer> renderers)
+        {
+            for (var i = 0; i < renderers.Count; i++)
+            {
+                if (renderers[i] == null)
+                {
+                    continue;
+                }
+
+                renderers[i].SetPropertyBlock(null);
             }
         }
 

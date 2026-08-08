@@ -27,7 +27,6 @@ namespace PensionRoyale.EditorTools
         private const string ScenePath = "Assets/_Project/Scenes/Bain.unity";
         private const string SpotPrefabPath = "Assets/_Project/Prefabs/DirtSpot.prefab";
         private const string SpotMaterialPath = "Assets/_Project/Settings/M_Dirt.mat";
-        private const string ShakeControllerPath = "Assets/_Project/Settings/Dog_Shake.controller";
         private const string DogPrefabPath = "Assets/_Project/Prefabs/Dog.prefab";
         private const string DatabasePath = "Assets/_Project/ScriptableObjects/BreedDatabase.asset";
 
@@ -92,7 +91,6 @@ namespace PensionRoyale.EditorTools
         public static void Run()
         {
             var spotPrefab = BuildDirtSpotPrefab();
-            var shakeController = BuildShakeController();
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -100,7 +98,6 @@ namespace PensionRoyale.EditorTools
             var dogPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(DogPrefabPath);
             var database = AssetDatabase.LoadAssetAtPath<BreedDatabase>(DatabasePath);
             spotPrefab = AssetDatabase.LoadAssetAtPath<DirtSpot>(SpotPrefabPath);
-            shakeController = AssetDatabase.LoadAssetAtPath<AnimatorController>(ShakeControllerPath);
 
             if (dogPrefab == null || database == null || database.Count == 0)
             {
@@ -154,7 +151,6 @@ namespace PensionRoyale.EditorTools
             so.FindProperty("dirtSpotPrefab").objectReferenceValue = spotPrefab;
             so.FindProperty("waterBurst").objectReferenceValue = water;
             so.FindProperty("audioSource").objectReferenceValue = audio;
-            so.FindProperty("shakeController").objectReferenceValue = shakeController;
             so.FindProperty("brush").objectReferenceValue = brush != null ? brush.transform : null;
             so.ApplyModifiedPropertiesWithoutUndo();
 
@@ -672,48 +668,6 @@ namespace PensionRoyale.EditorTools
 
             AssetDatabase.SaveAssets();
             return shapes;
-        }
-
-        private static AnimatorController BuildShakeController()
-        {
-            AssetDatabase.DeleteAsset(ShakeControllerPath);
-
-            AnimationClip clip = null;
-
-            foreach (var guid in AssetDatabase.FindAssets("_POLYGON_Dog_Action_Standing_Shake t:Model"))
-            {
-                var path = AssetDatabase.GUIDToAssetPath(guid);
-
-                if (Path.GetFileNameWithoutExtension(path) != "_POLYGON_Dog_Action_Standing_Shake")
-                {
-                    continue;
-                }
-
-                foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(path))
-                {
-                    if (asset is AnimationClip candidate && !candidate.name.StartsWith("__preview__"))
-                    {
-                        clip = candidate;
-                        break;
-                    }
-                }
-            }
-
-            if (clip == null)
-            {
-                Debug.LogWarning("[Bain] Animation de secouage introuvable.");
-                return null;
-            }
-
-            var controller = AnimatorController.CreateAnimatorControllerAtPathWithClip(ShakeControllerPath, clip);
-            var state = controller.layers[0].stateMachine.defaultState;
-            var loop = state.AddTransition(state);
-            loop.hasExitTime = true;
-            loop.exitTime = 1f;
-            loop.duration = 0.1f;
-
-            EditorUtility.SetDirty(controller);
-            return controller;
         }
 
         /// <summary>

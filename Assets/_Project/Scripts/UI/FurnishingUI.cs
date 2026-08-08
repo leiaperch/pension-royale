@@ -10,7 +10,8 @@ using UnityEngine.UI;
 namespace PensionRoyale.UI
 {
     /// <summary>
-    /// L'écran d'aménagement : deux onglets, la décoration et les accessoires.
+    /// L'écran d'aménagement : trois onglets, la décoration, les accessoires et
+    /// l'agrandissement.
     ///
     /// Ce n'est pas une liste avec un bouton « Acheter », et ce n'est pas une scène à part.
     /// C'est un **mode plein écran posé sur la pension** : on garde sa vraie pièce, ses
@@ -40,10 +41,16 @@ namespace PensionRoyale.UI
             public RoomFurnishing furnishing;
         }
 
+        /// <summary>
+        /// Agrandir est un onglet d'ici, et pas un écran à part : c'est le même geste que
+        /// décorer — on regarde sa pension et on dépense pour l'améliorer — et c'est le
+        /// seul endroit où la joueuse a déjà son argent et son prestige en tête.
+        /// </summary>
         private enum Tab
         {
             Decoration,
-            Accessoires
+            Accessoires,
+            Agrandissement
         }
 
         [SerializeField] private PensionRunner runner;
@@ -88,6 +95,7 @@ namespace PensionRoyale.UI
         private Text _title;
         private Button _decorTab;
         private Button _accessoryTab;
+        private Button _expandTab;
 
         private readonly List<GameObject> _cards = new List<GameObject>();
         private readonly List<GameObject> _actions = new List<GameObject>();
@@ -454,6 +462,19 @@ namespace PensionRoyale.UI
                 return;
             }
 
+            if (_tab == Tab.Agrandissement)
+            {
+                // Pas de nom de pièce ici : on n'agrandit pas celle qu'on regarde, on
+                // ouvre celle qu'on veut, où qu'elle soit dans la pension.
+                _title.text = "AGRANDIR";
+                var offers = RoomUnlockOffer.Collect(runner.Game.Rooms, runner.Game.Prestige,
+                    runner.Game.Wallet.Coins);
+
+                BuildExpansionActions(offers);
+                BuildExpansionCards(offers);
+                return;
+            }
+
             _title.text = runner.Selected != null && runner.Selected.IsBound
                 ? runner.Selected.Instance.DisplayName.ToUpperInvariant()
                 : "";
@@ -546,6 +567,90 @@ namespace PensionRoyale.UI
                 TextAnchor.MiddleCenter);
             reason.rectTransform.sizeDelta = new Vector2(300f, 60f);
             _actions.Add(reason.gameObject);
+        }
+
+        /// <summary>
+        /// La phrase qui manquait le plus. Le prestige ne monte qu'en posant des
+        /// décorations dans les pièces : rien dans le jeu ne le dit, et une joueuse qui
+        /// voit « prestige 10 requis » suppose naturellement qu'il suffit d'attendre ou de
+        /// faire tourner des séjours. Elle attendrait pour toujours.
+        /// </summary>
+        private void BuildExpansionActions(List<RoomUnlockOffer> offers)
+        {
+            if (offers.Count == 0)
+            {
+                _actions.Add(Note("Toute la pension est ouverte. Il n'y a plus rien à agrandir."));
+                return;
+            }
+
+            _actions.Add(Note(RoomUnlockOffer.AnyWaitsOnPrestige(offers)
+                ? "Le prestige ne monte qu'en posant des décorations dans les pièces."
+                : "Ouvre une pièce : elle accueillera un chien de plus."));
+        }
+
+        private void BuildExpansionCards(List<RoomUnlockOffer> offers)
+        {
+            for (var i = 0; i < offers.Count; i++)
+            {
+                var offer = offers[i];
+                var definition = offer.Definition;
+
+                var kind = definition.Kind == RoomKind.Chenil
+                    ? "Chenil, pour tes résidents"
+                    : "Pension, pour tes clients";
+
+                var price = definition.UnlockPrice > 0
+                    ? $"{definition.UnlockPrice} pièces"
+                    : "Gratuite";
+
+                var content = BuildCard(definition.DisplayName,
+                    $"{kind}\n{definition.Capacity} place" +
+                    (definition.Capacity > 1 ? "s" : "") + $" · {price}");
+
+                if (!offer.Affordable)
+                {
+                    AddCardReason(content, offer.Refusal);
+                    continue;
+                }
+
+                // Bouton turquoise comme les achats du catalogue, et non doré : l'or reste
+                // l'action unique de la barre du bas, et une liste de six pastilles dorées
+                // ne désignerait plus rien.
+                var roomId = offer.RoomId;
+
+                AddCardButton(content,
+                    definition.UnlockPrice > 0 ? $"Ouvrir · {definition.UnlockPrice}" : "Ouvrir",
+                    UIKit.Teal, UIKit.TealDark, Color.white, () => Unlock(roomId));
+            }
+        }
+
+        /// <summary>
+        /// Ouvre une pièce et le fait voir tout de suite.
+        ///
+        /// <see cref="PensionRunner"/> n'a pas de passe-plat pour le déblocage : sa
+        /// sauvegarde est publique, mais son évènement <c>Changed</c> ne l'est pas. On
+        /// réveille donc à la main l'afficheur de la pièce concernée, seul à dépendre du
+        /// verrou — même geste que <see cref="ConfirmPose"/>. Le bandeau des pièces, lui,
+        /// se met à jour tout seul : il écoute la bourse, que le débit fait bouger.
+        /// </summary>
+        private void Unlock(string roomId)
+        {
+            if (!runner.Game.UnlockRoom(roomId))
+            {
+                return;
+            }
+
+            runner.Save();
+
+            for (var i = 0; i < rooms.Length; i++)
+            {
+                if (rooms[i] != null && rooms[i].roomId == roomId && rooms[i].furnishing != null)
+                {
+                    rooms[i].furnishing.Refresh();
+                }
+            }
+
+            Refresh();
         }
 
         private GameObject Note(string content)
@@ -870,13 +975,21 @@ namespace PensionRoyale.UI
             _title.rectTransform.sizeDelta = new Vector2(250f, 64f);
             _title.rectTransform.anchoredPosition = new Vector2(-251f, 0f);
 
-            _decorTab = UIKit.PillButton(content, "Décoration", new Vector2(280f, 64f),
+            // Trois onglets de 220 et non deux de 280, et la largeur est comptée : le
+            // contenu de la barre s'arrête à 579 du centre, et le troisième onglet posé à
+            // 446 finit à 556. Les garder à 280 l'aurait fait passer sous le bandeau des
+            // pièces, dans le coin haut droit.
+            _decorTab = UIKit.PillButton(content, "Décoration", new Vector2(220f, 64f),
                 UIKit.TealLight, UIKit.TealDark, UIKit.Ink, () => SelectTab(Tab.Decoration));
-            PlaceTab(_decorTab, 20f);
+            PlaceTab(_decorTab, -10f);
 
-            _accessoryTab = UIKit.PillButton(content, "Accessoires", new Vector2(280f, 64f),
+            _accessoryTab = UIKit.PillButton(content, "Accessoires", new Vector2(220f, 64f),
                 UIKit.TealLight, UIKit.TealDark, UIKit.Ink, () => SelectTab(Tab.Accessoires));
-            PlaceTab(_accessoryTab, 316f);
+            PlaceTab(_accessoryTab, 218f);
+
+            _expandTab = UIKit.PillButton(content, "Agrandir", new Vector2(220f, 64f),
+                UIKit.TealLight, UIKit.TealDark, UIKit.Ink, () => SelectTab(Tab.Agrandissement));
+            PlaceTab(_expandTab, 446f);
 
             PaintTabs();
         }
@@ -915,6 +1028,7 @@ namespace PensionRoyale.UI
         {
             TintPill(_decorTab, _tab == Tab.Decoration);
             TintPill(_accessoryTab, _tab == Tab.Accessoires);
+            TintPill(_expandTab, _tab == Tab.Agrandissement);
         }
 
         private static void TintPill(Button pill, bool active)

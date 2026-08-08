@@ -16,22 +16,37 @@ namespace PensionRoyale.Dogs
     {
         [SerializeField] private Animator animator;
 
-        [SerializeField, Tooltip("Animation de repos, jouée en boucle. Sans elle le chien " +
-                                 "est une statue et la pension a l'air morte.")]
-        private RuntimeAnimatorController idleController;
+        /// <summary>
+        /// Les noms d'états du contrôleur unique. Ils sont ici et pas dans le constructeur
+        /// de scène parce que c'est cette classe qui les joue : les écrire des deux côtés
+        /// est le meilleur moyen qu'ils divergent en silence, un état introuvable ne
+        /// produisant aucune erreur, juste un chien qui ne bouge plus.
+        /// </summary>
+        public const string StateIdle = "Repos";
+        public const string StateWalk = "Marche";
+        public const string StateRun = "Course";
+        public const string StateEat = "Mange";
+        public const string StateReaction = "Caresse";
+        public const string StatePlay = "Jeu";
+        public const string StateShake = "Secoue";
 
-        [SerializeField, Tooltip("Animation jouée quand on caresse le chien.")]
-        private RuntimeAnimatorController reactionController;
+        /// <summary>
+        /// Durée du fondu entre deux animations.
+        ///
+        /// 0,18 s : assez pour que le passage se voie comme un mouvement et non comme une
+        /// coupure, assez court pour qu'un ordre du doigt reste immédiat. Au-delà de 0,25
+        /// le chien a l'air de flotter entre deux poses.
+        /// </summary>
+        private const float Blend = 0.18f;
 
-        [SerializeField] private RuntimeAnimatorController walkController;
-        [SerializeField] private RuntimeAnimatorController eatController;
-
-        [SerializeField, Tooltip("Course, pour aller chercher une balle.")]
-        private RuntimeAnimatorController runController;
-
-        [SerializeField, Tooltip("Le chien secoue son jouet. C'est la récompense visuelle " +
-                                 "du rapport : sans elle, rapporter la balle ne se fête pas.")]
-        private RuntimeAnimatorController playController;
+        /// <summary>
+        /// L'ordre dans lequel le constructeur pose les états, donc l'ordre des clips du
+        /// contrôleur. Il sert à retrouver la durée d'un clip par son état.
+        /// </summary>
+        public static readonly string[] StateOrder =
+        {
+            StateIdle, StateWalk, StateRun, StateEat, StateReaction, StatePlay, StateShake
+        };
 
         private readonly Dictionary<string, SkinnedMeshRenderer> _parts =
             new Dictionary<string, SkinnedMeshRenderer>();
@@ -119,10 +134,14 @@ namespace PensionRoyale.Dogs
             name = $"Chien {instance.DisplayName} ({breed.BreedId})";
 
             // Une coque recyclée par le pool garderait sinon la pose du chien précédent.
-            if (animator != null && idleController != null)
+            if (animator != null && animator.runtimeAnimatorController != null)
             {
                 EndRoutine();
-                animator.runtimeAnimatorController = idleController;
+
+                // Sans fondu ici, exprès : la coque vient d'être recyclée, il n'y a aucune
+                // pose précédente avec laquelle mélanger, et fondre depuis celle du chien
+                // d'avant se verrait comme un fantôme.
+                animator.Play(StateIdle, 0, 0f);
             }
         }
 
@@ -224,19 +243,21 @@ namespace PensionRoyale.Dogs
         /// </summary>
         public void PlayReaction(float duration = 1.4f)
         {
-            if (animator == null || reactionController == null || IsBusy)
+            if (animator == null || IsBusy)
             {
                 return;
             }
 
-            _routine = StartCoroutine(TimedRoutine(reactionController, duration, null));
+            _routine = StartCoroutine(TimedRoutine(StateReaction, duration, null));
         }
 
-        public void PlayIdle() => Swap(idleController);
-        public void PlayWalk() => Swap(walkController);
+        public void PlayIdle() => Swap(StateIdle);
+        public void PlayWalk() => Swap(StateWalk);
+        public void PlayRun() => Swap(StateRun);
 
-        /// <summary>Court. Retombe sur la marche tant que le clip de course manque.</summary>
-        public void PlayRun() => Swap(runController != null ? runController : walkController);
+        /// <summary>Le chien s'ébroue, à la fin d'un bain.</summary>
+        public void PlayShake(float duration, System.Action onDone = null) =>
+            PlayTimed(StateShake, duration, onDone);
 
         /// <summary>
         /// Vitesse au sol pour laquelle le clip de locomotion a été animé, en mètres par
@@ -251,15 +272,20 @@ namespace PensionRoyale.Dogs
         /// </summary>
         public float GetStrideSpeed(bool running)
         {
-            var controller = running && runController != null ? runController : walkController;
-
-            if (controller == null || controller.animationClips.Length == 0)
+            if (animator == null || animator.runtimeAnimatorController == null)
             {
                 return 0f;
             }
 
-            var authored = controller.animationClips[0].averageSpeed.magnitude;
-            return authored * transform.localScale.x;
+            var clips = animator.runtimeAnimatorController.animationClips;
+            var index = System.Array.IndexOf(StateOrder, running ? StateRun : StateWalk);
+
+            if (index < 0 || clips == null || index >= clips.Length || clips[index] == null)
+            {
+                return 0f;
+            }
+
+            return clips[index].averageSpeed.magnitude * transform.localScale.x;
         }
 
         /// <summary>
@@ -279,29 +305,27 @@ namespace PensionRoyale.Dogs
         /// le rappel part même si la séquence est coupée, sinon la balle resterait
         /// accrochée à sa gueule pour toujours.
         /// </summary>
-        public void PlayWithToy(System.Action onDone = null)
-        {
-            if (animator == null || playController == null)
-            {
-                onDone?.Invoke();
-                return;
-            }
-
-            EndRoutine();
-
-            _pending = onDone;
-            _routine = StartCoroutine(TimedRoutine(playController,
-                GetClipLength(playController, 1.8f), onDone));
-        }
+        public void PlayWithToy(System.Action onDone = null) =>
+            PlayTimed(StatePlay, 0f, onDone);
 
         /// <summary>
         /// Le chien mange, puis revient à son repos tout seul. Une durée nulle ou négative
         /// fait durer le repas le temps du clip, ce qui vaut mieux qu'un chiffre en dur :
         /// à 2,4 s, l'animation de 170 images était coupée aux deux tiers.
         /// </summary>
-        public void PlayEat(float duration, System.Action onDone = null)
+        public void PlayEat(float duration, System.Action onDone = null) =>
+            PlayTimed(StateEat, duration, onDone);
+
+        /// <summary>
+        /// Joue une animation qui a une fin, puis revient au repos et prévient.
+        ///
+        /// Une durée nulle ou négative fait durer la séquence le temps du clip, ce qui
+        /// vaut mieux qu'un chiffre en dur : à 2,4 s, le repas de 5,67 s était coupé aux
+        /// deux tiers.
+        /// </summary>
+        private void PlayTimed(string state, float duration, System.Action onDone)
         {
-            if (animator == null || eatController == null)
+            if (animator == null || animator.runtimeAnimatorController == null)
             {
                 onDone?.Invoke();
                 return;
@@ -311,58 +335,62 @@ namespace PensionRoyale.Dogs
 
             if (duration <= 0f)
             {
-                duration = GetClipLength(eatController, 2.4f);
+                duration = GetClipLength(state, 2f);
             }
 
             _pending = onDone;
-            _routine = StartCoroutine(TimedRoutine(eatController, duration, onDone));
+            _routine = StartCoroutine(TimedRoutine(state, duration, onDone));
         }
 
         /// <summary>
-        /// Durée du premier clip d'un contrôleur, en secondes. Les contrôleurs du chien
-        /// n'ont qu'un état, donc qu'un clip : pas d'ambiguïté sur lequel mesurer.
+        /// Durée du clip d'un état, en secondes. Le contrôleur porte un clip par état, et
+        /// leurs noms coïncident avec le fichier source : c'est ce qui permet de retrouver
+        /// la durée sans la coder en dur nulle part.
         /// </summary>
-        private static float GetClipLength(RuntimeAnimatorController controller, float fallback)
+        private float GetClipLength(string state, float fallback)
         {
-            var clips = controller.animationClips;
-            return clips != null && clips.Length > 0 && clips[0] != null
-                ? clips[0].length
+            var clips = animator.runtimeAnimatorController.animationClips;
+            var index = System.Array.IndexOf(StateOrder, state);
+
+            return index >= 0 && clips != null && index < clips.Length && clips[index] != null
+                ? clips[index].length
                 : fallback;
         }
 
-        private void Swap(RuntimeAnimatorController controller)
+        /// <summary>
+        /// Passe à une animation qui dure, en fondu.
+        ///
+        /// `CrossFade` et non `Play` : `Play` coupe net sur la première image du nouvel
+        /// état, ce qui est exactement l'à-coup qu'on cherche à supprimer. Le fondu mélange
+        /// les deux poses pendant un cinquième de seconde et le passage se lit comme un
+        /// mouvement.
+        /// </summary>
+        private void Swap(string state)
         {
-            if (animator == null || controller == null)
+            if (animator == null || animator.runtimeAnimatorController == null)
             {
                 return;
             }
 
             EndRoutine();
-            animator.runtimeAnimatorController = controller;
+            animator.CrossFadeInFixedTime(state, Blend);
         }
 
         private System.Collections.IEnumerator TimedRoutine(
-            RuntimeAnimatorController controller, float duration, System.Action onDone)
+            string state, float duration, System.Action onDone)
         {
-            animator.runtimeAnimatorController = controller;
-            yield return new WaitForSeconds(duration);
+            animator.CrossFadeInFixedTime(state, Blend);
 
-            if (idleController != null)
-            {
-                animator.runtimeAnimatorController = idleController;
-            }
+            // Le retour au repos est amorcé **avant** la fin, pour que le fondu se termine
+            // pile quand la séquence s'achève. Sans ça le chien tient sa dernière pose le
+            // temps du mélange, et on voit un temps mort.
+            yield return new WaitForSeconds(Mathf.Max(0f, duration - Blend));
+
+            animator.CrossFadeInFixedTime(StateIdle, Blend);
 
             _routine = null;
             _pending = null;
             onDone?.Invoke();
-        }
-
-        public void PlayAnimation(int stateHash)
-        {
-            if (animator != null && animator.runtimeAnimatorController != null)
-            {
-                animator.Play(stateHash, 0, 0f);
-            }
         }
 
         /// <summary>
