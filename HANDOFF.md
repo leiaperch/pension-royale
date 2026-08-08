@@ -19,11 +19,17 @@ le séjour, on encaisse, on décore, on agrandit, on accouple deux résidents.
 2. **Regarder un chien se promener.** Il ne traverse plus rien — contrôlé sur quarante
    trajets tirés, chambre et jardin — mais ça n'a **jamais été vu à l'image**, et le
    contournement est ce qui se voit le plus dans le jeu. Reste à savoir s'il est joli.
-3. **Relancer la suite EditMode dès qu'on touche à la logique**, fenêtre Unity au premier
-   plan : elle ne progresse que quand l'éditeur a le focus, et le rapport reste sinon sur
-   « en cours » indéfiniment. C'est le piège le plus banal du projet et il coûte un aller-
-   retour à chaque fois. Dernier passage confirmé : **175 réussis, 0 échec en 0,6 s**, les
-   15 tests du parcours d'agility compris.
+3. **Relancer la suite EditMode dès qu'on touche à la logique.** Éditeur **fermé**, en
+   ligne de commande — c'est la fin d'une plaie qui a coûté une demi-douzaine d'allers-
+   retours, le lanceur en éditeur ne progressant que quand la fenêtre a le focus :
+
+   ```
+   Unity.exe -batchmode -runTests -testPlatform EditMode
+     -projectPath <projet> -testResults tests.xml -logFile tests.log
+   ```
+
+   Dernier passage : **178 réussis, 0 échec**. Le menu `Pension Royale > Lancer les tests`
+   reste pratique quand Unity est déjà ouvert, mais il exige toujours le focus.
 
 ## Ce qui a été mesuré et ne doit pas se refaire à l'œil
 
@@ -61,7 +67,23 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
 - **Modifier un fichier pendant le mode Play recompile et en sort sans rien dire.** Toute
   sonde en coroutine meurt là, et le compteur d'images repart de zéro. **Figer les sondes
   avant `play_game`.** Trois diagnostics perdus dessus.
-- **La suite EditMode ne progresse que si la fenêtre Unity a le focus.**
+- **La suite EditMode ne progresse que si la fenêtre Unity a le focus** — sauf en ligne de
+  commande, éditeur fermé, où elle tourne seule. Voir plus haut.
+- **Un écran monté par un constructeur paraît fini bien avant de l'être.** Les trois
+  boutons du menu ont vécu deux jours avec leur image, leur libellé et leur composant
+  `Button`, et **aucun `onClick`** : ils s'enfonçaient sous le doigt sans rien faire, sans
+  la moindre erreur dans les journaux, puisqu'il n'y a rien à signaler quand il n'y a rien
+  à faire. Une capture d'écran ne distingue pas un bouton branché d'un bouton mort.
+- **Quand rien n'apparaît dans les journaux, faire écrire au jeu ses propres captures.**
+  `StartupScreenshot` prend trois images au démarrage d'un build de développement, et
+  l'option `-autoplay` lui fait appuyer lui-même sur « Reprendre » : c'est ce qui a prouvé
+  que le menu lançait enfin la partie. Trois images valent mieux que trois hypothèses — la
+  panne du menu a été cherchée une demi-heure du côté d'Android alors qu'elle cassait
+  partout.
+- **Compter un composant d'interface par son nom dans le YAML d'une scène rend toujours
+  zéro.** `Button`, `Text` et `EventSystem` y sont des `MonoBehaviour` avec un GUID de
+  script, pas des composants natifs. Un `grep "^Button:"` a fait conclure à tort que le
+  menu était vide.
 - Une sonde en coroutine qui reste sur « en cours » ne signale pas un échec : elle signale
   que le temps ne s'écoule pas. Vérifier `Time.frameCount` avant de conclure.
 
