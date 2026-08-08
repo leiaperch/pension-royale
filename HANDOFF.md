@@ -1,6 +1,6 @@
 # Passation
 
-État au 2026-08-08, 86 commits. À lire avant de reprendre.
+État au 2026-08-08, 98 commits. À lire avant de reprendre.
 
 ## En un coup d'œil
 
@@ -21,8 +21,9 @@ le séjour, on encaisse, on décore, on agrandit, on accouple deux résidents.
    contournement est ce qui se voit le plus dans le jeu. Reste à savoir s'il est joli.
 3. **Relancer la suite EditMode dès qu'on touche à la logique**, fenêtre Unity au premier
    plan : elle ne progresse que quand l'éditeur a le focus, et le rapport reste sinon sur
-   « en cours » indéfiniment. Dernier passage : **160 réussis, 0 échec en 2,3 s**, les 19
-   tests d'`AccessoryShopTests` et `BreedingTests` compris — ils n'avaient jamais tourné.
+   « en cours » indéfiniment. C'est le piège le plus banal du projet et il coûte un aller-
+   retour à chaque fois. Dernier passage confirmé : **175 réussis, 0 échec en 0,6 s**, les
+   15 tests du parcours d'agility compris.
 
 ## Ce qui a été mesuré et ne doit pas se refaire à l'œil
 
@@ -168,21 +169,25 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
    slalom (le chien passe de l'autre côté de chaque piquet) et le contournement d'un refus
    (il freine, s'écarte de 1,7 m, repasse à côté). Les deux sont dans `AgilityController`,
    pas dans les règles.
-2. **Le dressage** (GDD §4.3), le second mini-jeu : une séquence assis / couché / pas
+2. **Donner une règle aux agrès du jardin.** Une double tape y appelle désormais tous les
+   chiens sortis et leur coche un jeu, mais ça s'arrête là : ils courent, ils arrivent, et
+   rien ne se passe. Ni chronomètre, ni score, ni figure. C'est le premier endroit où
+   ajouter du jeu coûterait peu, l'appel et le déplacement étant faits.
+3. **Le dressage** (GDD §4.3), le second mini-jeu : une séquence assis / couché / pas
    bougé à reproduire sur quelques tours. Rien n'est commencé. Il n'a pas besoin de scène,
    contrairement au parcours : c'est un écran posé sur la chambre.
-3. **Les stades de croissance des chiots** (GDD §4.6) : chiot, jeune, adulte. Aujourd'hui
+4. **Les stades de croissance des chiots** (GDD §4.6) : chiot, jeune, adulte. Aujourd'hui
    un chiot naît adulte.
-4. **Le barème du prestige**, à arbitrer : 14 points achetables pour un chenil agrandi qui
+5. **Le barème du prestige**, à arbitrer : 14 points achetables pour un chenil agrandi qui
    en demande 10, sans marge. Le trophée de concours (6 points) a désormais sa source —
    les tickets du parcours d'agility — donc la marge existe, mais elle se mérite. À
    revérifier une fois le parcours joué pour de vrai.
-5. **Les robes n'ont pas de nom** : l'écran d'élevage affiche « Robe 1, 2, 3 ». Un champ sur
+6. **Les robes n'ont pas de nom** : l'écran d'élevage affiche « Robe 1, 2, 3 ». Un champ sur
    `BreedDefinition` suffirait.
-6. **Le tempérament vit sur la race, pas sur l'individu.** Deux chiens de même race ont donc
+7. **Le tempérament vit sur la race, pas sur l'individu.** Deux chiens de même race ont donc
    exactement le même caractère, et l'héritage de portée ne peut rien transmettre.
    `PuppyFactory.Inherit` calcule déjà ce qu'il devrait être, prêt à brancher.
-7. Tickets restants : J1-20 audio, J1-21 build Android.
+8. Tickets restants : J1-20 audio, J1-21 build Android.
 
 ## Ce qui n'a jamais été vu à l'image
 

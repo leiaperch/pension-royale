@@ -650,8 +650,12 @@ namespace PensionRoyale.EditorTools
                 new Vector3(-2.2f, 0f, gardenZ - 1.4f), 0f, garden);
             MakePlaySpot("SM_Prop_Obstacle_TubeJump_01", "le tunnel",
                 new Vector3(2.2f, 0f, gardenZ + 0.6f), -6f, garden, standoff: 0.4f);
+            // Un mètre de recul, le double des autres : la rampe fait 1,60 m de long et
+            // c'est le seul agrès qu'on aborde par le bout. À 0,50 le point d'arrêt
+            // tombait encore dans son emprise, et aucune des cinq places du jardin n'y
+            // menait en ligne droite. Mesuré, voir GardenPlayProbe.
             MakePlaySpot("SM_Prop_Obstacle_Ramp_01", "la rampe",
-                new Vector3(6.4f, 0f, gardenZ - 1.6f), 0f, garden, standoff: 0.5f);
+                new Vector3(6.4f, 0f, gardenZ - 1.6f), 0f, garden, standoff: 1f);
             MakePlaySpot("SM_Prop_Obstacle_SeeSaw_01", "la bascule",
                 new Vector3(-9.6f, 0f, gardenZ - 1.8f), 0f, garden, standoff: 0.5f);
             Place("SM_Prop_Obstacle_Pole_Single_01", new Vector3(9.8f, 0f, gardenZ + 0.5f), 0f, garden);

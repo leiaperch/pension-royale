@@ -1,0 +1,121 @@
+using System.Linq;
+using System.Text;
+using PensionRoyale.Interactions;
+using UnityEngine;
+
+namespace PensionRoyale.EditorTools
+{
+    /// <summary>
+    /// Les agrès du jardin sont-ils désignables, et atteignables ?
+    ///
+    /// Deux questions distinctes, et rater l'une des deux donne le même symptôme vu du
+    /// canapé : « je tape et il ne se passe rien ». Ou bien le doigt ne touche pas
+    /// l'agrès, ou bien les chiens n'ont pas de chemin jusqu'à lui.
+    ///
+    /// La seconde est la plus sournoise depuis que les chiens évitent les obstacles : un
+    /// agrès posé contre la clôture ou derrière la niche est parfaitement visible, et
+    /// pourtant inatteignable.
+    /// </summary>
+    public static class GardenPlayProbe
+    {
+        /// <summary>Portée du museau, à l'échelle 1. Voir DogView.MuzzleReach.</summary>
+        private const float MuzzleReach = 0.76f;
+
+        public static void Execute()
+        {
+            Physics.SyncTransforms();
+
+            var spots = Object.FindObjectsByType<GardenPlaySpot>(FindObjectsSortMode.None)
+                .OrderBy(s => s.transform.position.x)
+                .ToArray();
+
+            if (spots.Length == 0)
+            {
+                Debug.LogError("[Jardin] Aucun agrès marqué. Reconstruire la pension.");
+                return;
+            }
+
+            var anchor = GameObject.Find("Ancrage jardin");
+
+            if (anchor == null)
+            {
+                Debug.LogError("[Jardin] Pas d'« Ancrage jardin ».");
+                return;
+            }
+
+            var report = new StringBuilder();
+            report.AppendLine($"{spots.Length} agrès marqués. Départ : l'ancrage du jardin, " +
+                              $"et les quatre places où les chiens se posent.");
+            report.AppendLine();
+
+            // Les mêmes places que celles où PensionRunner pose les chiens sortis.
+            var lanes = new[] { 0f, -7.5f, 7.5f, -3.5f, 3.5f };
+            var body = new GameObject("Sonde jardin");
+            body.transform.localScale = Vector3.one;
+
+            try
+            {
+                foreach (var spot in spots)
+                {
+                    // Le volume de désignation, et pas le premier collider venu : les
+                    // prefabs Synty portent déjà leur MeshCollider, qui colle au maillage
+                    // et qu'on ne vise pas au doigt. C'est le déclencheur large qu'on
+                    // ajoute par-dessus qui compte.
+                    var collider = spot.GetComponents<Collider>()
+                        .FirstOrDefault(c => c.isTrigger);
+
+                    var pickable = collider != null;
+
+                    var reachable = 0;
+
+                    foreach (var lane in lanes)
+                    {
+                        var from = anchor.transform.position + new Vector3(lane, 0f, 0f);
+                        body.transform.position = from;
+
+                        // Jusqu'au point d'arrêt, et non jusqu'au centre de l'agrès. Un
+                        // chien s'arrête à la portée de son museau : viser le centre
+                        // revient à demander s'il peut traverser l'objet, ce qu'on lui
+                        // interdit précisément. La première version de cette sonde
+                        // déclarait ainsi quatre agrès inatteignables alors qu'ils ne
+                        // l'étaient pas.
+                        var away = from - spot.transform.position;
+                        away.y = 0f;
+
+                        var stop = MuzzleReach + spot.ExtraStandoff;
+                        var target = spot.transform.position + away.normalized * stop;
+
+                        if (DogNavigation.PathIsClear(body.transform, from, target))
+                        {
+                            reachable++;
+                        }
+                    }
+
+                    var volume = collider != null
+                        ? $"{collider.bounds.size.x:0.0}×{collider.bounds.size.z:0.0} m"
+                        : "SANS VOLUME";
+
+                    var verdict = !pickable
+                        ? "PAS DÉSIGNABLE (volume absent ou solide)"
+                        : reachable == 0
+                            ? "AUCUNE PLACE N'Y MÈNE"
+                            : $"{reachable}/{lanes.Length} places y mènent en ligne droite";
+
+                    report.AppendLine($"  {spot.DisplayName,-22} volume {volume,-12} {verdict}");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(body);
+            }
+
+            report.AppendLine();
+            report.AppendLine("« En ligne droite » est un plancher, pas un plafond : les chiens " +
+                              "contournent, donc une place qui n'y mène pas tout droit peut " +
+                              "quand même arriver. Zéro sur cinq, en revanche, est un agrès " +
+                              "à déplacer.");
+
+            Debug.Log(report.ToString());
+        }
+    }
+}
