@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 
@@ -174,8 +175,18 @@ namespace PensionRoyale.EditorTools
                 return;
             }
 
-            var size = summary.totalSize / (1024f * 1024f);
-            report.AppendLine($"Taille : {size:0.0} Mo");
+            // La taille du **fichier**, et non celle que rend le rapport de build.
+            // `summary.totalSize` compte tout ce qui a été produit, intermédiaires de
+            // compilation compris : il annonçait 821 Mo pour un APK de 51, soit seize fois
+            // trop, et un budget mobile faussé d'autant. C'est le genre de chiffre qu'on
+            // recopie sans le vérifier.
+            var size = File.Exists(ApkPath)
+                ? new FileInfo(ApkPath).Length / (1024f * 1024f)
+                : 0f;
+
+            report.AppendLine($"Taille de l'APK : {size:0.0} Mo " +
+                              $"(le build a produit {summary.totalSize / (1024f * 1024f):0} Mo " +
+                              "en tout, intermédiaires compris)");
             report.AppendLine($"Chemin : {ApkPath}");
             report.AppendLine();
 

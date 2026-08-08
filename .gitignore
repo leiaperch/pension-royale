@@ -60,3 +60,6 @@ TestResults.xml
 # Lourd, regenerable, et les references ne nous appartiennent pas.
 /Gauntlet/
 /refs/
+
+# L APK et ses symboles : produits, jamais versionnes
+/Build/
