@@ -430,7 +430,7 @@ namespace PensionRoyale.UI
                 // Le catalogue s'efface pendant la pose : il occupe le bas de l'écran,
                 // c'est-à-dire exactement la zone où l'on traîne le meuble.
                 _shelf.gameObject.SetActive(false);
-                _title.text = $"POSER · {RoomLabel(room)}";
+                _title.text = $"POSER · {RoomLabel(room)}".ToUpperInvariant();
                 BuildPoseActions();
                 return;
             }
@@ -439,7 +439,7 @@ namespace PensionRoyale.UI
 
             if (_tab == Tab.Decoration)
             {
-                _title.text = $"AMÉNAGEMENT · {RoomLabel(room)}";
+                _title.text = RoomLabel(room).ToUpperInvariant();
                 BuildDecorActions();
 
                 if (_painting)
@@ -455,8 +455,8 @@ namespace PensionRoyale.UI
             }
 
             _title.text = runner.Selected != null && runner.Selected.IsBound
-                ? $"ACCESSOIRES · {runner.Selected.Instance.DisplayName}"
-                : "ACCESSOIRES";
+                ? runner.Selected.Instance.DisplayName.ToUpperInvariant()
+                : "";
 
             BuildAccessoryActions();
             BuildAccessoryCards();
@@ -836,7 +836,11 @@ namespace PensionRoyale.UI
 
         private void BuildTopBar()
         {
-            var content = UIKit.Surface(_panel, "Barre", new Vector2(1560f, 104f),
+            // 1180 et non 1560 : le bandeau pièces/prestige reste affiché pendant qu'on
+            // aménage — on achète, donc on doit voir son argent — et il occupe les 320
+            // unités du coin haut droit, soit tout ce qui dépasse 600 du centre. Une barre
+            // plus large passe dessous.
+            var content = UIKit.Surface(_panel, "Barre", new Vector2(1180f, 104f),
                 UIKit.Teal, UIKit.TealDark);
 
             _topBar = content.parent.GetComponent<RectTransform>();
@@ -846,27 +850,33 @@ namespace PensionRoyale.UI
             _topBar.anchoredPosition = new Vector2(0f, -24f);
             Block(_topBar);
 
-            _title = UIKit.Label(content, "AMÉNAGEMENT", 24, Color.white);
-            _title.rectTransform.anchorMin = new Vector2(0f, 0f);
-            _title.rectTransform.anchorMax = new Vector2(0.34f, 1f);
-            _title.rectTransform.offsetMin = new Vector2(12f, 0f);
-            _title.rectTransform.offsetMax = Vector2.zero;
+            // La sortie est à gauche, pas à droite : à droite elle disparaissait sous le
+            // bandeau des pièces, et un écran plein dont on ne voit pas la sortie est un
+            // piège. C'est aussi le coin que la pastille d'accueil libère en aménagement.
+            var close = UIKit.PillButton(content, "Terminer", new Vector2(200f, 64f),
+                UIKit.Coral, new Color(0.62f, 0.2f, 0.1f), Color.white, Toggle);
+            var closeRect = close.GetComponent<RectTransform>();
+            closeRect.anchorMin = new Vector2(0f, 0.5f);
+            closeRect.anchorMax = new Vector2(0f, 0.5f);
+            closeRect.pivot = new Vector2(0f, 0.5f);
+            closeRect.anchoredPosition = new Vector2(8f, 0f);
+
+            // Le titre tient dans les 262 unités laissées entre la sortie et le premier
+            // onglet. Il ne porte donc plus que la pièce ou le chien : le mode, les deux
+            // onglets le disent déjà.
+            _title = UIKit.Label(content, "", 22, Color.white, TextAnchor.MiddleCenter);
+            _title.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            _title.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            _title.rectTransform.sizeDelta = new Vector2(250f, 64f);
+            _title.rectTransform.anchoredPosition = new Vector2(-251f, 0f);
 
             _decorTab = UIKit.PillButton(content, "Décoration", new Vector2(280f, 64f),
                 UIKit.TealLight, UIKit.TealDark, UIKit.Ink, () => SelectTab(Tab.Decoration));
-            PlaceTab(_decorTab, -166f);
+            PlaceTab(_decorTab, 20f);
 
             _accessoryTab = UIKit.PillButton(content, "Accessoires", new Vector2(280f, 64f),
                 UIKit.TealLight, UIKit.TealDark, UIKit.Ink, () => SelectTab(Tab.Accessoires));
-            PlaceTab(_accessoryTab, 130f);
-
-            var close = UIKit.PillButton(content, "Fermer", new Vector2(180f, 64f),
-                UIKit.Coral, new Color(0.62f, 0.2f, 0.1f), Color.white, Toggle);
-            var closeRect = close.GetComponent<RectTransform>();
-            closeRect.anchorMin = new Vector2(1f, 0.5f);
-            closeRect.anchorMax = new Vector2(1f, 0.5f);
-            closeRect.pivot = new Vector2(1f, 0.5f);
-            closeRect.anchoredPosition = new Vector2(-4f, 0f);
+            PlaceTab(_accessoryTab, 316f);
 
             PaintTabs();
         }

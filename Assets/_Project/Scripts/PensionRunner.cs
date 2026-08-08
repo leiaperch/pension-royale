@@ -39,6 +39,9 @@ namespace PensionRoyale
                                  "les définitions. Le chien s'y tient.")]
         private Transform[] roomAnchors;
 
+        [SerializeField, Tooltip("Où se tient le chien qu'on a sorti au jardin.")]
+        private Transform gardenAnchor;
+
         [Header("Sauvegarde")]
         [SerializeField, Tooltip("Vide = chemin par défaut. Utile pour tester sans écraser sa partie.")]
         private string saveFileName = "";
@@ -442,20 +445,27 @@ namespace PensionRoyale
 
             // Toucher un chien, c'est le caresser. À chaque fois, même s'il est déjà
             // sélectionné : c'est le geste le plus fréquent du jeu.
+            // Toucher un chien, c'est le caresser. À chaque fois, même s'il est déjà
+            // sélectionné : c'est le geste le plus fréquent du jeu.
             if (view != null && view.IsBound)
             {
                 Pet(view);
-
-                // Levé **avant** Select, et volontairement séparé de SelectionChanged.
-                // La sélection ne dit pas d'où elle vient : la caméra choisit le chien de
-                // la pièce toute seule, et Select sort en tête quand c'est déjà le même.
-                // Taper un chien déjà courant ne levait donc rien du tout, alors que c'est
-                // le cas le plus fréquent — et c'est exactement le geste qui doit ouvrir
-                // sa fiche.
-                DogTapped?.Invoke(view);
             }
 
             Select(view);
+
+            // Levé **après** Select, et c'est tout l'enjeu. Avant, la fiche s'ouvrait sur
+            // un chien qui n'était pas encore le sélectionné, puis Select signalait le
+            // changement de sélection juste derrière — ce qui la refermait aussitôt. Elle
+            // ne s'ouvrait donc jamais, sauf sur un chien déjà courant.
+            //
+            // Il reste distinct de SelectionChanged : celui-ci ne dit pas d'où vient la
+            // sélection, et Select sort en tête quand le chien est déjà le bon, donc taper
+            // le chien courant — le cas le plus fréquent — ne lèverait rien du tout.
+            if (view != null && view.IsBound)
+            {
+                DogTapped?.Invoke(view);
+            }
         }
 
         /// <summary>
@@ -539,7 +549,12 @@ namespace PensionRoyale
             var looked = camera.position + camera.forward * 4f;
             looked.y = 0f;
 
-            var view = FindDogOfNearestRoom(looked);
+            // Le jardin n'est pas une chambre et n'a pas d'occupant : c'est le chien qu'on
+            // y a sorti qui compte, sinon on arrive dehors avec son chien devant soi et
+            // aucun outil pour jouer avec lui.
+            var view = IsNearGarden(looked) && OutdoorDog != null && OutdoorDog.IsBound
+                ? OutdoorDog
+                : FindDogOfNearestRoom(looked);
 
             // Aucune chambre ici : on lâche le chien précédent. Sans ça sa fiche et ses
             // croquettes le suivaient d'une pièce à l'autre, et on se retrouvait avec la
@@ -557,6 +572,104 @@ namespace PensionRoyale
             if (Selected != view)
             {
                 Select(view, false);
+            }
+        }
+
+        // ------------------------------------------------------------------ jardin
+
+        /// <summary>Le chien sorti au jardin, null si tout le monde est rentré.</summary>
+        public DogView OutdoorDog { get; private set; }
+
+        public bool CanGoOutside => gardenAnchor != null;
+
+        /// <summary>
+        /// Le point regardé tombe-t-il dans le jardin ? Large, parce que le jardin fait
+        /// toute la largeur de la pension : c'est la profondeur qui le distingue.
+        /// </summary>
+        private bool IsNearGarden(Vector3 point)
+        {
+            if (gardenAnchor == null)
+            {
+                return false;
+            }
+
+            return Mathf.Abs(point.z - gardenAnchor.position.z) < 4f;
+        }
+
+        /// <summary>
+        /// Sort un chien au jardin, ou l'y remplace.
+        ///
+        /// Un seul à la fois : le jardin est le seul endroit du jeu où l'on court après une
+        /// balle, et deux chiens dans le même espace se marcheraient dessus faute
+        /// d'évitement. C'est aussi ce qui rend la règle lisible — « le chien est dehors »
+        /// plutôt que « lesquels sont dehors ».
+        ///
+        /// La sortie compte comme une promenade : c'est exactement la tâche « Le sortir »
+        /// que le séjour réclame, et la faire sans la compter serait avare.
+        /// </summary>
+        public bool TakeOutside(DogView view)
+        {
+            if (view == null || !view.IsBound || gardenAnchor == null)
+            {
+                return false;
+            }
+
+            if (OutdoorDog != null && OutdoorDog != view)
+            {
+                BringBack();
+            }
+
+            OutdoorDog = view;
+            MoveTo(view, gardenAnchor.position, 2.6f);
+
+            Game.ReportCare(view.Instance.Id, StayTaskType.Walk);
+            Save();
+            Changed?.Invoke();
+            return true;
+        }
+
+        /// <summary>Ramène le chien du jardin dans sa chambre.</summary>
+        public bool BringBack()
+        {
+            var view = OutdoorDog;
+            OutdoorDog = null;
+
+            if (view == null || !view.IsBound)
+            {
+                return false;
+            }
+
+            var anchor = GetAnchorFor(view.Instance.Id);
+
+            if (anchor != null)
+            {
+                MoveTo(view, anchor.position, 1.5f);
+            }
+
+            Changed?.Invoke();
+            return true;
+        }
+
+        /// <summary>
+        /// Repose un chien ailleurs et lui redonne son périmètre de promenade.
+        ///
+        /// On le pose plutôt que de l'y faire marcher : le déplacement est en ligne droite
+        /// et sans évitement, et traverser toute la pension depuis une chambre lui ferait
+        /// franchir trois cloisons.
+        /// </summary>
+        private void MoveTo(DogView view, Vector3 position, float radius)
+        {
+            var agent = view.GetComponent<Interactions.DogAgent>();
+            agent?.Stop();
+
+            view.transform.position = position;
+
+            var wander = view.GetComponent<Interactions.DogWander>();
+
+            if (wander != null)
+            {
+                wander.SetArea(position, radius);
+                wander.Resume();
             }
         }
 

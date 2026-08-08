@@ -826,6 +826,13 @@ namespace PensionRoyale.EditorTools
             WriteArray(so.FindProperty("decorItems"), decor.ToArray());
             WriteArray(so.FindProperty("accessories"), accessories.ToArray());
             WriteArray(so.FindProperty("roomAnchors"), anchors.ToArray());
+
+            // Le point où se tient un chien sorti au jardin : devant les obstacles, assez
+            // en avant pour qu'on ait la place de lancer une balle derrière lui.
+            var gardenSpot = new GameObject("Ancrage jardin").transform;
+            gardenSpot.SetParent(garden, false);
+            gardenSpot.position = new Vector3(0f, 0f, gardenZ + 2.6f);
+            so.FindProperty("gardenAnchor").objectReferenceValue = gardenSpot;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             BuildToolShelf(camera, rig, runner);

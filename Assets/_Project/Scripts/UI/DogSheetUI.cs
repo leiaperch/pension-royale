@@ -47,6 +47,8 @@ namespace PensionRoyale.UI
         private Text _breed;
         private Text _story;
         private Text _temperament;
+        private Button _outdoor;
+        private Text _outdoorLabel;
         private RectTransform _taskList;
         private RectTransform _needList;
         private readonly List<Image> _needBars = new List<Image>();
@@ -110,6 +112,28 @@ namespace PensionRoyale.UI
                 _open = true;
                 Refresh();
             }
+        }
+
+        /// <summary>Sort le chien au jardin, ou l'y reprend.</summary>
+        private void ToggleOutdoor()
+        {
+            var view = runner != null ? runner.Selected : null;
+
+            if (view == null || !view.IsBound)
+            {
+                return;
+            }
+
+            if (runner.OutdoorDog == view)
+            {
+                runner.BringBack();
+            }
+            else
+            {
+                runner.TakeOutside(view);
+            }
+
+            Refresh();
         }
 
         private void Toggle()
@@ -179,6 +203,25 @@ namespace PensionRoyale.UI
                 : string.Empty;
 
             RebuildTasks(stay);
+            RefreshOutdoor(view);
+        }
+
+        /// <summary>
+        /// Le bouton du jardin. C'est le seul endroit du jeu où l'on court après une balle,
+        /// et rien n'y menait : le jardin est une pièce sans chambre, donc sans occupant,
+        /// donc sans outils. Sortir un chien lui donne aussi sa promenade.
+        /// </summary>
+        private void RefreshOutdoor(DogView view)
+        {
+            if (_outdoor == null)
+            {
+                return;
+            }
+
+            _outdoor.gameObject.SetActive(runner.CanGoOutside);
+
+            var outside = runner.OutdoorDog == view;
+            _outdoorLabel.text = outside ? "Rentrer" : "Sortir au jardin";
         }
 
         private void RefreshNeeds(DogInstance dog)
@@ -294,6 +337,18 @@ namespace PensionRoyale.UI
             closeRect.anchorMax = new Vector2(1f, 1f);
             closeRect.pivot = new Vector2(1f, 1f);
             closeRect.anchoredPosition = new Vector2(-4f, -4f);
+
+            // Le jardin, en bas du cadre extérieur pour la même raison que « Fermer » :
+            // le carton empile ses enfants, le bouton s'y serait rangé au fil du texte.
+            _outdoor = UIKit.PillButton(outer, "Sortir au jardin", new Vector2(280f, 56f),
+                UIKit.Teal, UIKit.TealDark, Color.white, ToggleOutdoor);
+
+            var outdoorRect = _outdoor.GetComponent<RectTransform>();
+            outdoorRect.anchorMin = new Vector2(0.5f, 0f);
+            outdoorRect.anchorMax = new Vector2(0.5f, 0f);
+            outdoorRect.pivot = new Vector2(0.5f, 0f);
+            outdoorRect.anchoredPosition = new Vector2(0f, 8f);
+            _outdoorLabel = _outdoor.GetComponentInChildren<Text>();
 
             var layout = panelObject.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(32, 32, 28, 28);
