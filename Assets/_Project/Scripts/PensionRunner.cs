@@ -599,9 +599,18 @@ namespace PensionRoyale
         /// </summary>
         private void OnDoubleTapped(Collider collider)
         {
-            var spot = collider != null
-                ? collider.GetComponentInParent<Interactions.GardenPlaySpot>()
-                : null;
+            if (collider == null)
+            {
+                return;
+            }
+
+            if (collider.GetComponentInParent<Interactions.BathCallSpot>() != null)
+            {
+                CallToBath();
+                return;
+            }
+
+            var spot = collider.GetComponentInParent<Interactions.GardenPlaySpot>();
 
             if (spot == null)
             {
@@ -640,6 +649,54 @@ namespace PensionRoyale
             StartCoroutine(TrainInTurn(spot, team));
 
             Debug.Log($"[Jardin] {team.Count} chien(s) appelé(s) vers {spot.DisplayName}.");
+        }
+
+        /// <summary>
+        /// Double tape sur la douche : le chien qui en a le plus besoin part au bain.
+        ///
+        /// **Le plus sale**, et pas le sélectionné. Il n'y a personne de sélectionné dans
+        /// une salle de bain, puisque personne n'y vit ; et demander « lequel ? » par une
+        /// liste ferait de la douche un menu, alors que le geste veut dire « lave-moi
+        /// celui qui en a besoin ».
+        ///
+        /// Il ne s'y rend pas à pied : il n'y a **aucune porte** entre une chambre et la
+        /// salle de bain, un chien envoyé marcher resterait le nez contre sa cloison
+        /// jusqu'au temps mort. Le bain est de toute façon une autre scène.
+        /// </summary>
+        private void CallToBath()
+        {
+            DogView dirtiest = null;
+            var worst = float.MaxValue;
+
+            foreach (var pair in _views)
+            {
+                var view = pair.Value;
+
+                if (view == null || !view.IsBound)
+                {
+                    continue;
+                }
+
+                var cleanliness = view.Instance.GetNeed(NeedType.Cleanliness);
+
+                if (cleanliness < worst)
+                {
+                    worst = cleanliness;
+                    dirtiest = view;
+                }
+            }
+
+            if (dirtiest == null)
+            {
+                Debug.Log("[Bain] Personne à laver : la pension est vide.");
+                return;
+            }
+
+            Debug.Log($"[Bain] {dirtiest.Instance.DisplayName} est appelé " +
+                      $"({worst:P0} de propreté).");
+
+            Select(dirtiest);
+            SendToBath(dirtiest);
         }
 
         /// <summary>
