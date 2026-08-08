@@ -1,6 +1,6 @@
 # Passation
 
-État au 2026-08-08, 74 commits. À lire avant de reprendre.
+État au 2026-08-08, 76 commits. À lire avant de reprendre.
 
 ## L'objectif tel qu'il est maintenant posé
 
@@ -47,7 +47,8 @@ L'ordre qui couvre le plus de terrain en une fois :
 3. Ouvrir la boutique, acheter, regarder le bandeau de pièces bouger.
 4. Verser des croquettes dans une gamelle, **caresser le chien pendant qu'il mange** —
    c'est exactement le geste qui figeait tout avant.
-5. Lancer la balle d'un vrai geste, la relancer pendant qu'il court.
+5. Sortir un chien au jardin depuis sa fiche, puis lui lancer la balle et la relancer
+   pendant qu'il court.
 6. Envoyer un chien au bain et **en ressortir sans finir**, par le bouton « Revenir ».
 
 ## L'interface, allégée le 2026-08-08
@@ -68,7 +69,23 @@ s'affichaient en permanence, se recouvraient, et recouvraient le bandeau et la p
 **Le piège à connaître avant de toucher à la sélection :** `SelectionChanged` ne dit pas
 d'où vient la sélection, et `Select` sort en tête quand le chien est déjà celui de la
 pièce — donc tapoter le chien courant, le cas le plus fréquent, ne levait **rien**. D'où
-`DogTapped`, levé dans `OnTapped` **avant** ce court-circuit.
+`DogTapped`.
+
+Et l'ordre compte, ça a coûté une passe : `DogTapped` doit partir **après** `Select`.
+Levé avant, la fiche s'ouvrait sur un chien qui n'était pas encore le sélectionné, et
+`Select` signalait le changement juste derrière, ce qui la refermait aussitôt.
+
+## Le jardin, et pourquoi il était mort
+
+Le jardin porte un parcours d'agility et un lanceur de balle, et **rien n'y menait** :
+c'est une pièce sans `RoomDefinition`, donc sans occupant, donc sans chien sélectionné,
+donc sans étagère d'outils. On y arrivait pour regarder une pelouse.
+
+`PensionRunner.TakeOutside` / `BringBack` y emmènent un chien, **un seul à la fois** — le
+déplacement est en ligne droite sans évitement, deux chiens dans le même espace se
+marcheraient dessus. Le chien est **posé** et non emmené à pied, pour la même raison :
+traverser la pension depuis une chambre lui ferait franchir trois cloisons. La sortie
+compte comme la tâche « Le sortir » du séjour.
 
 Seul coin libre restant : le bas gauche est pris par l'onglet de la fiche. Inventaire
 complet des ancrages : haut gauche pastille d'accueil, haut centre plaque de pièce, haut
