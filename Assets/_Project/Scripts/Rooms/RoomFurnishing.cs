@@ -74,7 +74,11 @@ namespace PensionRoyale.Rooms
 
         private Transform _decorRoot;
         private Transform _lockRoot;
-        private MaterialPropertyBlock _block;
+        /// <summary>Le matériau d'origine de chaque surface, avant toute peinture.</summary>
+        private readonly Dictionary<Renderer, Material> _originals = new();
+
+        /// <summary>Une instance peinte par matériau partagé rencontré.</summary>
+        private readonly Dictionary<Material, Material> _painted = new();
 
         /// <summary>
         /// Empreinte du dernier aménagement affiché. Reconstruire à chaque image coûterait
@@ -244,17 +248,24 @@ namespace PensionRoyale.Rooms
         ///   MaterialPropertyBlock            drawCalls 295  setPass 21  matériaux 14
         ///   une instance de matériau/pièce   drawCalls 294  setPass 13  matériaux 26
         ///
-        /// Le SRP Batcher est bien actif (mesuré sur l'asset URP). Contrairement à ce qu'on
-        /// lit, le bloc de propriétés ne fait pas exploser les appels de dessin ici : ils ne
-        /// bougent pas. Il coûte **huit changements d'état de plus**, et c'est tout, parce
-        /// que les renderers concernés sortent du lot groupé par matériau.
+        /// Le bloc de propriétés a gagné cet arbitrage pendant deux jours, sur ces chiffres
+        /// et sur ce raisonnement : huit changements d'état bornés une fois pour toutes
+        /// valaient mieux qu'une durée de vie d'asset à gérer.
         ///
-        /// L'instance de matériau ne coûte, elle, aucun changement d'état, mais douze
-        /// matériaux de plus à créer, à réassigner et à détruire à chaque changement de
-        /// couleur, sous peine de fuite. Huit setPass bornés une fois pour toutes contre
-        /// une durée de vie d'asset à gérer : c'est le bloc qui gagne. Et le témoin
-        /// « jamais repeint » fait le reste — une pièce non repeinte ne reçoit aucun bloc
-        /// et garde son matériau d'origine intact.
+        /// **Le téléphone a tranché autrement.** Sur l'appareil, les murs et les dalles —
+        /// et eux seuls, c'est-à-dire exactement les surfaces qui recevaient un bloc —
+        /// s'affichaient en mosaïque de fragments d'atlas, laissant voir le décor derrière,
+        /// pendant que chiens, meubles et jouets étaient impeccables. Le bloc de propriétés
+        /// est documenté comme incompatible avec le SRP Batcher : sur un pilote de bureau
+        /// ça passe, sur celui d'un téléphone non.
+        ///
+        /// On paie donc les douze matériaux. Une instance par matériau **partagé** et par
+        /// pièce, pas une par renderer : les murs d'une même pièce partagent leur matériau.
+        /// Elles sont détruites avec la pièce, sous peine de fuite à chaque rechargement.
+        ///
+        /// La mesure ci-dessus reste vraie, et c'est justement l'intérêt de l'avoir gardée :
+        /// elle dit ce que coûte le remède, pas ce qu'il faut choisir. Un banc d'essai sur
+        /// PC ne pouvait pas voir le seul argument qui comptait.
         /// </summary>
         private void ApplyPaint(RoomState state)
         {
@@ -291,7 +302,7 @@ namespace PensionRoyale.Rooms
         }
 
         /// <summary>Rend leur matériau d'origine aux surfaces, sans teinte par-dessus.</summary>
-        private static void ClearTint(IReadOnlyList<Renderer> renderers)
+        private void ClearTint(IReadOnlyList<Renderer> renderers)
         {
             for (var i = 0; i < renderers.Count; i++)
             {
@@ -300,14 +311,29 @@ namespace PensionRoyale.Rooms
                     continue;
                 }
 
-                renderers[i].SetPropertyBlock(null);
+                Restore(renderers[i]);
             }
         }
 
+        /// <summary>Rend à un renderer le matériau partagé qu'il avait avant peinture.</summary>
+        private void Restore(Renderer renderer)
+        {
+            if (_originals.TryGetValue(renderer, out var original) && original != null)
+            {
+                renderer.sharedMaterial = original;
+            }
+        }
+
+        /// <summary>
+        /// Peint des surfaces, par instance de matériau.
+        ///
+        /// Une instance par matériau partagé et par pièce, jamais une par renderer : les
+        /// murs d'une même pièce partagent leur matériau, il n'en faut donc qu'un pour
+        /// tous. C'est ce qui ramène le surcoût aux douze matériaux mesurés plus haut, et
+        /// non aux cinquante renderers.
+        /// </summary>
         private void Tint(IReadOnlyList<Renderer> renderers, Color colour)
         {
-            _block ??= new MaterialPropertyBlock();
-
             for (var i = 0; i < renderers.Count; i++)
             {
                 var renderer = renderers[i];
@@ -317,13 +343,49 @@ namespace PensionRoyale.Rooms
                     continue;
                 }
 
-                // Relire le bloc avant d'écrire : un renderer peut déjà en porter un, et
-                // GetPropertyBlock sur un renderer qui n'en a pas rend simplement un bloc
-                // vide.
-                renderer.GetPropertyBlock(_block);
-                _block.SetColor(TintProperty, colour);
-                renderer.SetPropertyBlock(_block);
+                // Le matériau d'origine se retient à la première peinture : après, le
+                // renderer porte une instance, et le relire donnerait l'instance.
+                if (!_originals.TryGetValue(renderer, out var original))
+                {
+                    original = renderer.sharedMaterial;
+                    _originals[renderer] = original;
+                }
+
+                if (original == null)
+                {
+                    continue;
+                }
+
+                if (!_painted.TryGetValue(original, out var instance) || instance == null)
+                {
+                    _painted[original] = instance = new Material(original)
+                    {
+                        name = $"{original.name} (peint)"
+                    };
+                }
+
+                instance.SetColor(TintProperty, colour);
+                renderer.sharedMaterial = instance;
             }
+        }
+
+        /// <summary>
+        /// Les instances créées meurent avec la pièce. Un matériau instancié qui n'est
+        /// jamais détruit fuit à chaque rechargement de scène, et la pension se reconstruit
+        /// à chaque démarrage.
+        /// </summary>
+        private void OnDestroy()
+        {
+            foreach (var instance in _painted.Values)
+            {
+                if (instance != null)
+                {
+                    Destroy(instance);
+                }
+            }
+
+            _painted.Clear();
+            _originals.Clear();
         }
     }
 }
