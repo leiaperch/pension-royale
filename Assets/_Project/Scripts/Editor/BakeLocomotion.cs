@@ -1,82 +1,133 @@
+using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
 namespace PensionRoyale.EditorTools
 {
     /// <summary>
-    /// Fige la position racine des clips de locomotion, pour qu'ils jouent **sur place**.
+    /// Fait jouer les clips de locomotion **sur place**, en copie.
     ///
-    /// Mesuré : la marche déplace sa racine à 1,31 m/s et la course à 4,93. Le mouvement
-    /// racine est désactivé sur l'animator — c'est notre code qui déplace le chien — donc
-    /// ce déplacement n'avance à rien, mais il n'est pas neutre pour autant : la racine
-    /// glisse en avant pendant le cycle puis revient d'un coup au bouclage. Un à-coup
-    /// toutes les 0,80 s au pas, toutes les 0,47 s au galop. C'est ce qui se voyait comme
-    /// un rechargement de la marche.
+    /// Le clip d'origine avance : mesuré à travers un vrai animator, le corps du chien
+    /// parcourt 101 cm en Z sur un cycle de marche et revient d'un bond au bouclage,
+    /// 214 cm au galop. C'est le « rechargement » qu'on voyait. Notre code déplaçant
+    /// lui-même le chien, ce déplacement-là n'avance à rien et ne fait que se voir.
     ///
-    /// « Bake Into Pose » sur la position XZ range ce déplacement dans la pose au lieu de
-    /// le laisser sur la racine : le clip joue sur place, et le bouclage devient invisible.
+    /// Ce n'est pas un réglage d'import. Les quatre combinaisons de « Root Motion Node » et
+    /// de « Bake Into Pose » ont été essayées et mesurées : **toutes les quatre rendent
+    /// exactement 101,1 cm**. La translation n'est pas portée par la racine que Unity
+    /// extrait, mais par un os du squelette, « root_joint », qui déforme le maillage comme
+    /// n'importe quel autre.
+    ///
+    /// On la retire donc nous-mêmes, dans une copie éditable — un FBX ne se modifie pas.
+    /// La courbe n'est pas supprimée mais aplatie sur sa valeur de départ : l'os garde son
+    /// décalage d'origine, il cesse seulement de voyager.
     /// </summary>
     public static class BakeLocomotion
     {
+        private const string OutputDir = "Assets/_Project/Animations";
+
+        /// <summary>L'os qui porte la translation, et le chemin où l'animator le cherche.</summary>
+        private const string TravellingBone = "base_joint/root_joint";
+
         private static readonly string[] Clips =
         {
             "_POLYGON_Dog_Locomotion_Walking",
             "_POLYGON_Dog_Locomotion_Running"
         };
 
+        /// <summary>Le nom d'une copie sur place, à partir du clip d'origine.</summary>
+        public static string CopyName(string clipName) => clipName + "_SurPlace";
+
+        public static string CopyPath(string clipName) =>
+            $"{OutputDir}/{CopyName(clipName)}.anim";
+
         [MenuItem("Pension Royale/Figer la racine des clips de marche")]
         public static string Execute()
         {
+            Directory.CreateDirectory(OutputDir);
+            AssetDatabase.Refresh();
+
             var report = new System.Text.StringBuilder();
 
             foreach (var name in Clips)
             {
-                var path = FindModel(name);
+                report.Append($"\n{Freeze(name)}");
+            }
 
-                if (path == null)
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            var text = report.ToString();
+            Debug.Log($"[Locomotion]{text}");
+            return text;
+        }
+
+        private static string Freeze(string clipName)
+        {
+            var source = FindClip(clipName);
+
+            if (source == null)
+            {
+                return $"{clipName} : introuvable";
+            }
+
+            var copy = Object.Instantiate(source);
+            copy.name = CopyName(clipName);
+
+            var flattened = 0;
+
+            foreach (var binding in AnimationUtility.GetCurveBindings(copy))
+            {
+                if (binding.path != TravellingBone ||
+                    !binding.propertyName.StartsWith("m_LocalPosition"))
                 {
-                    report.Append($"\n{name} : introuvable");
                     continue;
                 }
 
-                var importer = (ModelImporter)AssetImporter.GetAtPath(path);
+                var curve = AnimationUtility.GetEditorCurve(copy, binding);
 
-                // Le FBX n'a aucun réglage de clip explicite : on part de ceux que Unity
-                // déduit, sinon on efface la découpe existante en écrivant un tableau vide.
-                var clips = importer.clipAnimations.Length > 0
-                    ? importer.clipAnimations
-                    : importer.defaultClipAnimations;
-
-                for (var i = 0; i < clips.Length; i++)
+                if (curve == null || curve.length == 0)
                 {
-                    clips[i].lockRootPositionXZ = true;
-
-                    // La hauteur reste libre : le chien monte et descend en marchant, et
-                    // la figer écrase ce ballant.
-                    clips[i].loopTime = true;
+                    continue;
                 }
 
-                importer.clipAnimations = clips;
-                EditorUtility.SetDirty(importer);
-                importer.SaveAndReimport();
+                // Aplatie sur la valeur de départ : deux clés, même valeur, pour que la
+                // courbe existe encore et écrase proprement la pose du prefab.
+                var start = curve.Evaluate(0f);
+                var flat = new AnimationCurve(
+                    new Keyframe(0f, start),
+                    new Keyframe(copy.length, start));
 
-                report.Append($"\n{name} : {clips.Length} clip(s) figé(s) sur place");
+                AnimationUtility.SetEditorCurve(copy, binding, flat);
+                flattened++;
             }
 
-            AssetDatabase.Refresh();
-            return report.ToString();
+            var settings = AnimationUtility.GetAnimationClipSettings(copy);
+            settings.loopTime = true;
+            AnimationUtility.SetAnimationClipSettings(copy, settings);
+
+            var path = CopyPath(clipName);
+            AssetDatabase.DeleteAsset(path);
+            AssetDatabase.CreateAsset(copy, path);
+
+            return $"{clipName} : {flattened} courbe(s) aplatie(s) → {path}";
         }
 
-        private static string FindModel(string name)
+        private static AnimationClip FindClip(string clipName)
         {
-            foreach (var guid in AssetDatabase.FindAssets($"{name} t:Model"))
+            foreach (var guid in AssetDatabase.FindAssets($"{clipName} t:Model"))
             {
-                var path = AssetDatabase.GUIDToAssetPath(guid);
+                var modelPath = AssetDatabase.GUIDToAssetPath(guid);
 
-                if (System.IO.Path.GetFileNameWithoutExtension(path) == name)
+                if (Path.GetFileNameWithoutExtension(modelPath) != clipName)
                 {
-                    return path;
+                    continue;
                 }
+
+                return AssetDatabase.LoadAllAssetsAtPath(modelPath)
+                    .OfType<AnimationClip>()
+                    .FirstOrDefault(c => !c.name.StartsWith("__preview__"));
             }
 
             return null;

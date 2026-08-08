@@ -8,179 +8,145 @@ namespace PensionRoyale.EditorTools
     /// <summary>
     /// Quel réglage d'import fait jouer la marche **sur place** ?
     ///
-    /// Le raisonnement seul n'a pas suffi : « Bake Into Pose » a été posé pour supprimer un
-    /// à-coup, et il en a créé un autre. Ranger le déplacement dans la pose, c'est
-    /// justement le garder — le corps avance sur le cycle et revient d'un bond au
-    /// bouclage. L'inverse, l'extraire comme mouvement racine, le fait disparaître, notre
-    /// animator ayant le mouvement racine désactivé.
+    /// Deux erreurs ont précédé ce banc, et elles valent d'être écrites.
     ///
-    /// Encore faut-il l'extraire du bon nœud : Unity le prend sur celui qu'il croit être
-    /// la racine, et ici c'est « root_joint » qui porte la translation.
+    /// La première : « Bake Into Pose » avait été posé pour supprimer un à-coup, et c'est
+    /// le contraire de ce qu'il fallait. Ranger le déplacement dans la pose, c'est le
+    /// garder — le corps avance d'un mètre sur le cycle et revient d'un bond au bouclage.
+    /// L'extraire comme mouvement racine le fait disparaître, notre animator ayant le
+    /// mouvement racine désactivé.
     ///
-    /// On essaie donc, on mesure, on garde. Chaque essai réimporte le FBX et
-    /// ré-échantillonne le clip sur le vrai squelette.
+    /// La seconde : le nœud dont on extrait ce mouvement est une propriété de **l'avatar**,
+    /// donc du modèle qui porte le squelette, et pas des FBX d'animation. Le régler sur
+    /// chaque clip ne fait rien du tout, en silence.
+    ///
+    /// On essaie donc les quatre combinaisons, on mesure chacune à travers un vrai
+    /// animator, et on garde celle qui tient.
     /// </summary>
     public static class LocomotionExperiment
     {
-        private const string ShellPath = "Assets/_Project/Prefabs/Dog.prefab";
         private const string ClipName = "_POLYGON_Dog_Locomotion_Walking";
 
         public static void Execute()
         {
-            var path = FindModel(ClipName);
+            var skeleton = AvatarModel();
+            var animation = FindModelByClip(ClipName);
 
-            if (path == null)
+            if (skeleton == null || animation == null)
             {
-                Debug.LogError($"[Essai] Modèle introuvable pour {ClipName}");
+                Debug.LogError("[Essai] Modèle de squelette ou d'animation introuvable.");
                 return;
             }
 
             var report = new StringBuilder();
-            report.AppendLine($"Modèle : {path}");
-            report.AppendLine(Hierarchy());
+            report.AppendLine($"Squelette : {skeleton}");
+            report.AppendLine($"Animation : {animation}");
             report.AppendLine();
 
             var trials = new[]
             {
-                (node: "", bake: true,  nom: "nœud par défaut, rangé dans la pose (actuel)"),
-                (node: "", bake: false, nom: "nœud par défaut, extrait"),
-                (node: "root_joint", bake: true,  nom: "root_joint, rangé dans la pose"),
-                (node: "root_joint", bake: false, nom: "root_joint, extrait")
+                (node: "", bake: true, nom: "avatar par défaut, rangé dans la pose"),
+                (node: "", bake: false, nom: "avatar par défaut, extrait"),
+                (node: "root_joint", bake: true, nom: "avatar sur root_joint, rangé dans la pose"),
+                (node: "root_joint", bake: false, nom: "avatar sur root_joint, extrait")
             };
 
             foreach (var trial in trials)
             {
-                Apply(path, trial.node, trial.bake);
-                report.AppendLine($"  {trial.nom,-45} : {Seam()}");
+                SetMotionNode(skeleton, trial.node);
+                SetBakeIntoPose(animation, trial.bake);
+
+                report.AppendLine($"=== {trial.nom} ===");
+                report.AppendLine(LocomotionRuntimeProbe.Measure(ClipName));
+                report.AppendLine();
             }
 
-            report.AppendLine();
-            report.AppendLine("Le FBX reste sur le dernier essai : relire avant de conclure.");
+            report.AppendLine("Le projet reste sur le dernier essai : reposer le bon réglage.");
 
             Debug.Log(report.ToString());
         }
 
-        /// <summary>Pose un réglage et réimporte, pour que la mesure porte sur le résultat.</summary>
-        private static void Apply(string path, string motionNode, bool bakeIntoPose)
+        /// <summary>
+        /// Repose les réglages d'import dans un état neutre et voulu.
+        ///
+        /// Le banc d'essai laisse le projet sur sa dernière combinaison, qui n'a aucune
+        /// raison d'être la bonne. Et comme aucune des quatre ne change quoi que ce soit
+        /// à l'image, autant que ce soit le réglage par défaut qui reste : « Bake Into
+        /// Pose » suggère qu'on tient le déplacement par là, ce qui est faux et ferait
+        /// perdre du temps au prochain qui cherchera.
+        /// </summary>
+        public static void Reset()
         {
-            var importer = (ModelImporter)AssetImporter.GetAtPath(path);
+            SetMotionNode(AvatarModel(), string.Empty);
 
-            var clips = importer.clipAnimations.Length > 0
-                ? importer.clipAnimations
-                : importer.defaultClipAnimations;
-
-            for (var i = 0; i < clips.Length; i++)
+            foreach (var clip in new[]
+                     {
+                         "_POLYGON_Dog_Locomotion_Walking",
+                         "_POLYGON_Dog_Locomotion_Running"
+                     })
             {
-                clips[i].lockRootPositionXZ = bakeIntoPose;
-                clips[i].loopTime = true;
+                var model = FindModelByClip(clip);
+
+                if (model != null)
+                {
+                    SetBakeIntoPose(model, false);
+                }
             }
 
-            importer.clipAnimations = clips;
+            Debug.Log("[Essai] Réglages d'import remis au neutre. Le déplacement est " +
+                      "retiré dans les copies, pas à l'import — voir BakeLocomotion.");
+        }
+
+        /// <summary>Le nœud dont l'avatar extrait le mouvement racine.</summary>
+        public static void SetMotionNode(string modelPath, string motionNode)
+        {
+            var importer = (ModelImporter)AssetImporter.GetAtPath(modelPath);
             importer.motionNodeName = motionNode;
 
             EditorUtility.SetDirty(importer);
             importer.SaveAndReimport();
         }
 
-        /// <summary>Le saut de position à la couture, en centimètres, sur les os du maillage.</summary>
-        private static string Seam()
+        /// <summary>« Bake Into Pose » sur la position XZ, clip par clip.</summary>
+        public static void SetBakeIntoPose(string modelPath, bool bake)
         {
-            var clip = FindClip(ClipName);
-            var shell = AssetDatabase.LoadAssetAtPath<GameObject>(ShellPath);
+            var importer = (ModelImporter)AssetImporter.GetAtPath(modelPath);
 
-            if (clip == null || shell == null)
+            // Le FBX n'a aucun réglage explicite : on part de ceux que Unity déduit, sinon
+            // on efface la découpe existante en écrivant un tableau vide.
+            var clips = importer.clipAnimations.Length > 0
+                ? importer.clipAnimations
+                : importer.defaultClipAnimations;
+
+            for (var i = 0; i < clips.Length; i++)
             {
-                return "clip ou coque introuvable";
+                clips[i].lockRootPositionXZ = bake;
+                clips[i].loopTime = true;
             }
 
-            var instance = Object.Instantiate(shell);
+            importer.clipAnimations = clips;
 
-            try
-            {
-                var skinned = instance.GetComponentsInChildren<SkinnedMeshRenderer>()
-                    .SelectMany(r => r.bones)
-                    .Where(b => b != null)
-                    .Distinct()
-                    .ToArray();
-
-                var step = 1f / Mathf.Max(1f, clip.frameRate);
-
-                var seam = Jump(clip, instance, skinned, clip.length - step, 0f);
-                var stride = Jump(clip, instance, skinned, clip.length * 0.5f,
-                    clip.length * 0.5f + step);
-
-                return $"couture {seam.distance * 100f,6:0.0} cm ({seam.bone}), " +
-                       $"image courante {stride.distance * 100f:0.0} cm";
-            }
-            finally
-            {
-                Object.DestroyImmediate(instance);
-            }
+            EditorUtility.SetDirty(importer);
+            importer.SaveAndReimport();
         }
 
-        private static (float distance, string bone) Jump(AnimationClip clip,
-            GameObject instance, Transform[] bones, float from, float to)
+        /// <summary>
+        /// Le modèle qui porte l'avatar, remonté depuis la coque plutôt que deviné par son
+        /// nom : « SK_Dog_ALL_01 » est un prefab, et son avatar vient d'un tout autre
+        /// fichier. Chercher le modèle au nom du prefab ne rend rien, sans rien dire.
+        /// </summary>
+        public static string AvatarModel()
         {
-            clip.SampleAnimation(instance, from);
-            var before = bones.Select(b => b.localPosition).ToArray();
+            var shell = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Project/Prefabs/Dog.prefab");
+            var animator = shell != null ? shell.GetComponent<Animator>() : null;
 
-            clip.SampleAnimation(instance, to);
-
-            var worst = 0f;
-            var name = "-";
-
-            for (var i = 0; i < bones.Length; i++)
-            {
-                var distance = Vector3.Distance(before[i], bones[i].localPosition);
-
-                if (distance > worst)
-                {
-                    worst = distance;
-                    name = bones[i].name;
-                }
-            }
-
-            return (worst, name);
+            return animator != null && animator.avatar != null
+                ? AssetDatabase.GetAssetPath(animator.avatar)
+                : null;
         }
 
-        /// <summary>La chaîne du haut du squelette : qui est sous qui.</summary>
-        private static string Hierarchy()
-        {
-            var shell = AssetDatabase.LoadAssetAtPath<GameObject>(ShellPath);
-
-            if (shell == null)
-            {
-                return "coque introuvable";
-            }
-
-            var instance = Object.Instantiate(shell);
-
-            try
-            {
-                var node = instance.GetComponentsInChildren<Transform>()
-                    .FirstOrDefault(t => t.name == "root_joint");
-
-                if (node == null)
-                {
-                    return "pas de « root_joint »";
-                }
-
-                var chain = new System.Collections.Generic.List<string>();
-
-                for (var t = node; t != null; t = t.parent)
-                {
-                    chain.Insert(0, t.name);
-                }
-
-                return "Chaîne : " + string.Join(" > ", chain);
-            }
-            finally
-            {
-                Object.DestroyImmediate(instance);
-            }
-        }
-
-        private static string FindModel(string clipName)
+        public static string FindModelByClip(string clipName)
         {
             foreach (var guid in AssetDatabase.FindAssets("t:Model"))
             {
@@ -190,24 +156,6 @@ namespace PensionRoyale.EditorTools
                     .Any(a => a is AnimationClip clip && clip.name == clipName))
                 {
                     return path;
-                }
-            }
-
-            return null;
-        }
-
-        private static AnimationClip FindClip(string name)
-        {
-            foreach (var guid in AssetDatabase.FindAssets("t:AnimationClip"))
-            {
-                var path = AssetDatabase.GUIDToAssetPath(guid);
-
-                foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(path))
-                {
-                    if (asset is AnimationClip clip && clip.name == name)
-                    {
-                        return clip;
-                    }
                 }
             }
 

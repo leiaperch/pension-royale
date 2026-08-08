@@ -285,6 +285,19 @@ namespace PensionRoyale.EditorTools
 
         private static AnimationClip FindClip(string clipFile)
         {
+            // La copie sur place l'emporte quand elle existe. Le clip d'origine fait
+            // avancer le corps d'un mètre par cycle de marche avant de le ramener d'un
+            // bond au bouclage : c'est le « rechargement » qu'on voyait, et aucun réglage
+            // d'import ne l'enlève — la translation est portée par un os du squelette.
+            // Voir BakeLocomotion.
+            var inPlace = AssetDatabase.LoadAssetAtPath<AnimationClip>(
+                BakeLocomotion.CopyPath(clipFile));
+
+            if (inPlace != null)
+            {
+                return inPlace;
+            }
+
             foreach (var guid in AssetDatabase.FindAssets($"{clipFile} t:Model"))
             {
                 var modelPath = AssetDatabase.GUIDToAssetPath(guid);
