@@ -1,6 +1,6 @@
 # Passation
 
-État au 2026-08-08, 71 commits. À lire avant de reprendre.
+État au 2026-08-08, 74 commits. À lire avant de reprendre.
 
 ## L'objectif tel qu'il est maintenant posé
 
@@ -49,6 +49,31 @@ L'ordre qui couvre le plus de terrain en une fois :
    c'est exactement le geste qui figeait tout avant.
 5. Lancer la balle d'un vrai geste, la relancer pendant qu'il court.
 6. Envoyer un chien au bain et **en ressortir sans finir**, par le bouton « Revenir ».
+
+## L'interface, allégée le 2026-08-08
+
+Le reproche était : « l'UI est trop lourde, je ne dois pas avoir l'accueil tout le temps,
+et je ne dois avoir la fiche que si j'ai demandé de la dérouler ». L'accueil et la fiche
+s'affichaient en permanence, se recouvraient, et recouvraient le bandeau et la plaque.
+
+**Mesuré en jeu, surface occupée : 5 % de l'écran au démarrage, 2 % en aménagement.**
+
+- L'accueil est réduit à une pastille qui ne porte que le nombre de candidats. Dépliée, la
+  file **prend la place de la pastille** au lieu de se dérouler dessous, où elle descendait
+  dans la flèche de navigation.
+- La fiche ne s'ouvre que sur demande : taper le chien, ou son onglet en bas à gauche.
+- **Un écran ouvert efface les autres.** `PensionRunner` porte `IsFurnishing`,
+  `IsSheetOpen` et l'évènement `ModeChanged` ; `RoomNavUI` est le modèle à copier.
+
+**Le piège à connaître avant de toucher à la sélection :** `SelectionChanged` ne dit pas
+d'où vient la sélection, et `Select` sort en tête quand le chien est déjà celui de la
+pièce — donc tapoter le chien courant, le cas le plus fréquent, ne levait **rien**. D'où
+`DogTapped`, levé dans `OnTapped` **avant** ce court-circuit.
+
+Seul coin libre restant : le bas gauche est pris par l'onglet de la fiche. Inventaire
+complet des ancrages : haut gauche pastille d'accueil, haut centre plaque de pièce, haut
+droite bandeau pièces/prestige, bords à mi-hauteur les flèches, droite la fiche, bas
+droite « Boutique », bas centre l'étagère d'outils.
 
 ## Ce que le rendu est devenu, et ce qui reste laid
 
