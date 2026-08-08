@@ -26,6 +26,18 @@ namespace PensionRoyale.EditorTools
         [MenuItem("Pension Royale/Tout reconstruire")]
         public static void Execute()
         {
+            // Le menu d'abord, et il manquait à l'appel.
+            //
+            // « Tout reconstruire » refaisait tout **sauf lui** : la scène enregistrée
+            // datait du 6 août et ne contenait plus qu'une caméra et un canevas vide —
+            // zéro bouton, zéro texte, aucun EventSystem. Sur un téléphone comme sur un
+            // PC, ça donne un écran bleu où rien ne répond au doigt, et rien dans les
+            // journaux, puisqu'il n'y a aucune erreur : il n'y a rien du tout.
+            //
+            // Une scène qu'un constructeur fabrique et qu'une commande « tout
+            // reconstruire » ignore finira toujours par dériver.
+            MainMenuSceneBuilder.Run();
+
             PensionSceneBuilder.Run();
 
             // La scène d'élevage est refaite ici, contrairement à celle du bain : elle est

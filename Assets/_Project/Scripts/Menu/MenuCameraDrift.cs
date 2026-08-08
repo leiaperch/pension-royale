@@ -17,15 +17,15 @@ namespace PensionRoyale.Menu
         private Transform pivot;
 
         [SerializeField, Tooltip("Hauteur du point visé au-dessus du pivot. Plus elle est haute, moins la caméra plonge et moins on voit de pelouse vide.")]
-        private float lookAtHeight = 1.8f;
+        private float lookAtHeight = 1.2f;
 
         [Header("Balayage")]
         [Tooltip("Un aller-retour lent, pas une orbite complète : derrière, il n'y a que " +
                  "l'arrière de la maison, et la barrière du fond finirait par passer devant.")]
-        [SerializeField] private float radius = 8.5f;
+        [SerializeField] private float radius = 15f;
 
-        [SerializeField] private float height = 3.4f;
-        [SerializeField] private float centreAngleDegrees;
+        [SerializeField] private float height = 5.2f;
+        [SerializeField] private float centreAngleDegrees = -26f;
         [SerializeField] private float sweepAmplitudeDegrees = 22f;
 
         [Tooltip("Durée d'un aller-retour complet, en secondes.")]

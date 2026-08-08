@@ -2,6 +2,7 @@ using System.Linq;
 using PensionRoyale.Menu;
 using UnityEditor;
 using UnityEditor.Animations;
+using UnityEditor.Events;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -369,13 +370,20 @@ namespace PensionRoyale.EditorTools
             // MenuCameraDrift ne place la caméra qu'à l'exécution. Sans ça, la scène
             // s'ouvre avec la caméra à l'origine et le cadrage est impossible à juger
             // dans l'éditeur.
-            // Cadrage rapproché : le sujet du menu, ce sont les chiens, pas l'architecture.
-            // À 30 unités un chien d'un mètre faisait trois pixels.
+            // Cadrage vu en capture, et non estimé.
+            //
+            // À 8,5 m la caméra était collée au mur : la maison mangeait toute la moitié
+            // haute du cadre, débordait des deux côtés, et la moitié basse n'était qu'une
+            // étendue d'herbe vide. Aucun chien à l'écran, alors qu'ils sont le sujet.
+            //
+            // À 15 m et de biais, on voit la pension entière, son jardin, et ce qui vit
+            // devant. L'angle décale la maison vers la droite pour laisser la colonne de
+            // gauche aux boutons, qui s'y tiennent déjà.
             // Doit rester cohérent avec les valeurs par défaut de MenuCameraDrift.
-            const float startAngle = 0f;
-            const float radius = 8.5f;
-            const float height = 3.4f;
-            const float lookAtHeight = 1.8f;
+            const float startAngle = -26f;
+            const float radius = 15f;
+            const float height = 5.2f;
+            const float lookAtHeight = 1.2f;
 
             var radians = startAngle * Mathf.Deg2Rad;
             cameraObject.transform.position = pivot.position + new Vector3(
@@ -425,12 +433,33 @@ namespace PensionRoyale.EditorTools
             MakeLabel(canvasObject.transform, "ROYALE", new Vector2(column, 208f), 110, font,
                 new Color(1f, 0.79f, 0.24f));
 
-            MakeButton(canvasObject.transform, "Reprendre", new Vector2(column, 40f), rounded, font,
-                new Color(1f, 0.79f, 0.24f), new Color(0.18f, 0.13f, 0.05f));
-            MakeButton(canvasObject.transform, "Nouvelle pension", new Vector2(column, -60f), rounded, font,
-                new Color(0.18f, 0.71f, 0.77f), Color.white);
-            MakeButton(canvasObject.transform, "Le Dex des races", new Vector2(column, -160f), rounded, font,
-                new Color(0.18f, 0.71f, 0.77f), Color.white);
+            var resume = MakeButton(canvasObject.transform, "Reprendre", new Vector2(column, 40f),
+                rounded, font, new Color(1f, 0.79f, 0.24f), new Color(0.18f, 0.13f, 0.05f));
+            var fresh = MakeButton(canvasObject.transform, "Nouvelle pension", new Vector2(column, -60f),
+                rounded, font, new Color(0.18f, 0.71f, 0.77f), Color.white);
+            var dex = MakeButton(canvasObject.transform, "Le Dex des races", new Vector2(column, -160f),
+                rounded, font, new Color(0.18f, 0.71f, 0.77f), Color.white);
+
+            // Le Dex n'existe pas (ticket J3-08). Éteint plutôt que menteur : il annonce
+            // ce qui vient sans faire croire qu'on peut l'ouvrir.
+            dex.button.interactable = false;
+            dex.label.color = new Color(1f, 1f, 1f, 0.45f);
+
+            var actions = canvasObject.AddComponent<MainMenuActions>();
+            var so = new SerializedObject(actions);
+            so.FindProperty("newGame").objectReferenceValue = fresh.button;
+            so.FindProperty("newGameLabel").objectReferenceValue = fresh.label;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            // Les écouteurs sont **persistants** : posés à la construction, ils survivent à
+            // l'enregistrement de la scène. Un onClick branché en code à l'exécution
+            // supposerait un composant qui retrouve les boutons par leur nom, ce qui casse
+            // au premier renommage.
+            UnityEventTools.AddPersistentListener(resume.button.onClick, actions.Resume);
+            UnityEventTools.AddPersistentListener(fresh.button.onClick, actions.NewGame);
+
+            // Toucher « Reprendre » annule une demande d'effacement en attente.
+            UnityEventTools.AddPersistentListener(resume.button.onClick, actions.CancelConfirmation);
         }
 
         private static void MakeLabel(Transform parent, string content, Vector2 position, int size, Font font, Color color)
@@ -455,8 +484,13 @@ namespace PensionRoyale.EditorTools
             rect.anchoredPosition = position;
         }
 
-        private static void MakeButton(Transform parent, string label, Vector2 position, Sprite sprite, Font font,
-            Color fill, Color textColor)
+        /// <summary>
+        /// Un bouton du menu. Rend le <see cref="Button"/> et son libellé : sans eux,
+        /// l'appelant ne peut rien y brancher, et c'est exactement ce qui s'est passé —
+        /// trois boutons montés avec soin et jamais reliés à quoi que ce soit.
+        /// </summary>
+        private static (Button button, Text label) MakeButton(Transform parent, string label,
+            Vector2 position, Sprite sprite, Font font, Color fill, Color textColor)
         {
             var go = new GameObject($"Bouton {label}");
             go.transform.SetParent(parent, false);
@@ -466,7 +500,8 @@ namespace PensionRoyale.EditorTools
             image.type = Image.Type.Sliced;
             image.color = fill;
 
-            go.AddComponent<Button>().targetGraphic = image;
+            var button = go.AddComponent<Button>();
+            button.targetGraphic = image;
 
             var rect = go.GetComponent<RectTransform>();
             rect.sizeDelta = new Vector2(520f, 84f);
@@ -488,6 +523,8 @@ namespace PensionRoyale.EditorTools
             textRect.anchorMax = Vector2.one;
             textRect.offsetMin = Vector2.zero;
             textRect.offsetMax = Vector2.zero;
+
+            return (button, text);
         }
 
         // ---------------------------------------------------------------- helpers

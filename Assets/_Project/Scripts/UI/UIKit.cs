@@ -78,14 +78,39 @@ namespace PensionRoyale.UI
         /// héritée d'Unity, qui est une Arial fine et donne à tout un air de maquette.
         /// La police définitive sera embarquée dans l'APK (Fredoka), voir l'identité.
         /// </summary>
+        /// <summary>
+        /// La police du jeu, **livrée avec lui**.
+        ///
+        /// Elle allait chercher Verdana, Trebuchet MS, Segoe UI ou Arial dans les polices
+        /// du système. Aucune des quatre n'existe sur Android : ce sont des polices
+        /// Windows. Un jeu mobile ne peut pas emprunter la police de la machine qui l'a
+        /// compilé, il doit emporter la sienne.
+        ///
+        /// Nunito, sous licence SIL Open Font, arrondie et lisible en petit — ce que
+        /// demande une interface au pouce. La licence est à côté du fichier.
+        ///
+        /// Les polices du système restent en secours, et le secours du secours est la
+        /// police intégrée de Unity : à ce stade, on préfère un texte laid à pas de texte
+        /// du tout.
+        /// </summary>
         public static Font Font
         {
             get
             {
+                if (_font != null)
+                {
+                    return _font;
+                }
+
+                _font = UnityEngine.Resources.Load<Font>("Polices/Nunito");
+
                 if (_font == null)
                 {
+                    Debug.LogWarning("[UI] Nunito introuvable dans Resources/Polices : " +
+                                     "on retombe sur une police du système.");
+
                     _font = Font.CreateDynamicFontFromOSFont(
-                        new[] { "Verdana", "Trebuchet MS", "Segoe UI", "Arial" }, 32);
+                        new[] { "Verdana", "Trebuchet MS", "Segoe UI", "Roboto", "Arial" }, 32);
                 }
 
                 return _font ?? UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
