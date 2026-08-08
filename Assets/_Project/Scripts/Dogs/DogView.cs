@@ -40,6 +40,14 @@ namespace PensionRoyale.Dogs
         private const float Blend = 0.18f;
 
         /// <summary>
+        /// Vitesses au sol pour lesquelles les clips de locomotion ont été animés, mesurées
+        /// sur leur mouvement racine avant qu'il soit figé. Elles servent à caler la
+        /// cadence des pattes sur la vitesse réelle, pour que le pas colle au sol.
+        /// </summary>
+        private const float WalkClipSpeed = 1.31f;
+        private const float RunClipSpeed = 4.93f;
+
+        /// <summary>
         /// L'ordre dans lequel le constructeur pose les états, donc l'ordre des clips du
         /// contrôleur. Il sert à retrouver la durée d'un clip par son état.
         /// </summary>
@@ -277,15 +285,15 @@ namespace PensionRoyale.Dogs
                 return 0f;
             }
 
-            var clips = animator.runtimeAnimatorController.animationClips;
-            var index = System.Array.IndexOf(StateOrder, running ? StateRun : StateWalk);
-
-            if (index < 0 || clips == null || index >= clips.Length || clips[index] == null)
-            {
-                return 0f;
-            }
-
-            return clips[index].averageSpeed.magnitude * transform.localScale.x;
+            // Les clips jouent désormais **sur place** : leur position racine a été figée
+            // à l'import, sinon ils glissaient en avant puis revenaient d'un coup au
+            // bouclage — un à-coup toutes les 0,80 s au pas. Du coup leur vitesse moyenne
+            // vaut zéro et ne peut plus servir de référence.
+            //
+            // On garde donc la mesure faite **avant** de les figer. C'est un chiffre en
+            // dur, mais un chiffre relevé : 1,31 m/s au pas, 4,93 au galop.
+            var authored = running ? RunClipSpeed : WalkClipSpeed;
+            return authored * transform.localScale.x;
         }
 
         /// <summary>

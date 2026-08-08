@@ -2750,8 +2750,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   walkSpeed: 1.3
   runSpeed: 3.2
-  turnSpeed: 540
+  turnSpeed: 240
   arriveDistance: 0.45
+  acceleration: 4
 --- !u!114 &4245009990852778873
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2765,6 +2766,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   pauseRange: {x: 2.5, y: 7}
+  runChance: 0
 --- !u!136 &3793991707890585035
 CapsuleCollider:
   m_ObjectHideFlags: 0

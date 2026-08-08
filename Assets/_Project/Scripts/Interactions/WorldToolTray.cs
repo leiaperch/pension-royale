@@ -55,6 +55,9 @@ namespace PensionRoyale.Interactions
         private Transform _dragged;
         private ToolKind _draggedKind;
         private bool _visible;
+
+        /// <summary>Vrai quand le chien choisi est au jardin : seule la balle est offerte.</summary>
+        private bool _outdoorOnly;
         private int _unlockCountdown;
 
         // Position au sol et date de la dernière image du glisser, pour connaître la
@@ -101,8 +104,14 @@ namespace PensionRoyale.Interactions
             // sans qu'on puisse jamais les attraper.
             var shouldShow = runner != null && runner.Selected != null;
 
-            if (shouldShow != _visible)
+            // Dehors, seule la balle a un sens : on ne verse pas des croquettes dans
+            // l'herbe et on ne brosse pas un chien qui court. Le jardin est l'endroit où
+            // l'on joue, et lui présenter les quatre outils dilue exactement ça.
+            var outside = runner != null && runner.IsOutside(runner.Selected);
+
+            if (shouldShow != _visible || outside != _outdoorOnly)
             {
+                _outdoorOnly = outside;
                 SetVisible(shouldShow);
             }
 
@@ -114,6 +123,9 @@ namespace PensionRoyale.Interactions
             HandleDrag();
         }
 
+        /// <summary>Cet outil a-t-il un sens là où l'on se trouve ?</summary>
+        private bool Allowed(ToolKind kind) => !_outdoorOnly || kind == ToolKind.Balle;
+
         private void SetVisible(bool visible)
         {
             _visible = visible;
@@ -122,7 +134,7 @@ namespace PensionRoyale.Interactions
             {
                 if (slot.prop != null)
                 {
-                    slot.prop.gameObject.SetActive(visible);
+                    slot.prop.gameObject.SetActive(visible && Allowed(slot.kind));
                 }
             }
 
