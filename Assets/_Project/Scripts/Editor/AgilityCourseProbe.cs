@@ -59,6 +59,7 @@ namespace PensionRoyale.EditorTools
 
             var previous = 0f;
             var tight = 0;
+            var crossing = 0;
 
             for (var i = 0; i < ordered.Length; i++)
             {
@@ -72,9 +73,24 @@ namespace PensionRoyale.EditorTools
                     tight++;
                 }
 
+                // Et de quoi il dispose pour se dérober : entre le dernier moment où l'on
+                // peut encore taper et l'obstacle lui-même. Sans cette marge, un refus est
+                // constaté trop tard et le chien ne peut que traverser.
+                var deadline = obstacle.Deadline(AgilityRun.GoodWindow);
+                var swerve = obstacle.Distance - deadline;
+                var swerveFlag = obstacle.Kind != AgilityObstacleKind.Slalom && swerve <= 0f
+                    ? "  TRAVERSE"
+                    : string.Empty;
+
+                if (!string.IsNullOrEmpty(swerveFlag))
+                {
+                    crossing++;
+                }
+
                 report.AppendLine($"  {i + 1,2}. {obstacle.Kind,-8} à {obstacle.Distance,5:0.0} m, " +
                                   $"tape à {ideal,5:0.0} m, écart {gap,5:0.0} m " +
-                                  $"({gap / FastSpeed * 1000f,4:0} ms){flag}");
+                                  $"({gap / FastSpeed * 1000f,4:0} ms), " +
+                                  $"dérobade {swerve,4:0.0} m{flag}{swerveFlag}");
 
                 previous = ideal;
             }
@@ -83,6 +99,11 @@ namespace PensionRoyale.EditorTools
             report.AppendLine(tight == 0
                 ? "Aucun chevauchement : chaque tape ne peut viser qu'un obstacle."
                 : $"{tight} écart(s) trop serré(s) : la tape y devient ambiguë.");
+
+            report.AppendLine(crossing == 0
+                ? "Chaque obstacle laisse de quoi se dérober : un refus se contourne."
+                : $"{crossing} obstacle(s) sans marge : le refus y arrive trop tard, " +
+                  "le chien ne peut que traverser.");
 
             // Et la fin du tracé : il doit rester de quoi franchir la ligne après le
             // dernier obstacle, sinon le parcours se termine sur un saut en suspens.

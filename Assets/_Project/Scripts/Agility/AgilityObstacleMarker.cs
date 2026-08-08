@@ -15,12 +15,24 @@ namespace PensionRoyale.Agility
         [SerializeField, Tooltip("Ce que cet obstacle demande à la joueuse.")]
         private AgilityObstacleKind kind = AgilityObstacleKind.Haie;
 
+        [SerializeField, Tooltip("De combien l'objet est décalé sur le côté du tracé. " +
+                                 "Négatif à gauche, positif à droite. Ce sont les piquets " +
+                                 "du slalom qui s'en servent : le chien doit passer de " +
+                                 "l'autre côté, et il ne peut le savoir qu'en le lisant ici.")]
+        private float lateralOffset;
+
         public AgilityObstacleKind Kind => kind;
+
+        public float LateralOffset => lateralOffset;
 
         /// <summary>Distance le long du tracé, calculée au départ de la course.</summary>
         public float Distance { get; private set; }
 
-        public void Configure(AgilityObstacleKind obstacleKind) => kind = obstacleKind;
+        public void Configure(AgilityObstacleKind obstacleKind, float offset = 0f)
+        {
+            kind = obstacleKind;
+            lateralOffset = offset;
+        }
 
         public void SetDistance(float distance) => Distance = distance;
     }

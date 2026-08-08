@@ -60,15 +60,22 @@ namespace PensionRoyale.Agility
         /// </summary>
         public const int MaxCombo = 10;
 
-        /// <summary>Ce que coûte un raté : le chien trébuche et perd son allure.</summary>
-        public const float StumbleSeconds = 0.6f;
+        /// <summary>
+        /// Ce que coûte un refus : le chien freine, contourne, et repart.
+        ///
+        /// Un simple ralentissement ne se lisait pas comme une faute — il fallait regarder
+        /// le score pour savoir qu'on avait raté. Le freinage, lui, se voit de loin : c'est
+        /// exactement ce que fait un chien qui renonce devant une haie, et ça donne à la
+        /// faute un poids qu'aucun chiffre n'aurait donné.
+        /// </summary>
+        public const float RefusalSeconds = 1.1f;
 
-        public const float StumbleSpeed = 0.55f;
+        public const float RefusalSpeed = 0.2f;
 
         private readonly List<AgilityObstacle> _obstacles;
         private readonly List<AgilityJudgement> _judgements = new();
 
-        private float _stumbleLeft;
+        private float _refusalLeft;
 
         public AgilityRun(IReadOnlyList<AgilityObstacle> obstacles, float length)
         {
@@ -106,13 +113,13 @@ namespace PensionRoyale.Agility
             NextIndex < _obstacles.Count ? _obstacles[NextIndex] : null;
 
         /// <summary>
-        /// Le facteur d'allure du moment. Vaut un, sauf pendant qu'on trébuche.
+        /// Le facteur d'allure du moment. Vaut un, sauf pendant un refus.
         ///
-        /// Le raté ne se contente pas de ne rien rapporter : il ralentit. Sans ça, rater
-        /// serait un non-événement, et le meilleur jeu consisterait à ne jamais taper sur
-        /// les obstacles qu'on sent mal engagés.
+        /// Le refus ne se contente pas de ne rien rapporter : il coûte du temps, celui de
+        /// freiner et de contourner. Sans ça, renoncer serait un non-événement, et le
+        /// meilleur jeu consisterait à ne jamais taper sur ce qu'on sent mal engagé.
         /// </summary>
-        public float SpeedMultiplier => _stumbleLeft > 0f ? StumbleSpeed : 1f;
+        public float SpeedMultiplier => _refusalLeft > 0f ? RefusalSpeed : 1f;
 
         /// <summary>
         /// Le score maximum atteignable sur ce tracé, tout en parfait. Il sert de barème :
@@ -145,19 +152,19 @@ namespace PensionRoyale.Agility
                 return 0f;
             }
 
-            if (_stumbleLeft > 0f)
+            if (_refusalLeft > 0f)
             {
-                _stumbleLeft = Math.Max(0f, _stumbleLeft - seconds);
+                _refusalLeft = Math.Max(0f, _refusalLeft - seconds);
             }
 
             var travelled = speed * SpeedMultiplier * seconds;
             Distance = Math.Min(Length, Distance + travelled);
 
-            // Ce qu'on a dépassé sans y toucher est raté. Le juger à la sortie de fenêtre
-            // plutôt qu'au passage de l'obstacle est ce qui permet de taper « tard » : la
-            // tape en retard reste comptée tant qu'on n'est pas sorti du bien.
+            // Ce qu'on n'a pas joué à temps est refusé. L'échéance n'est pas la fin de la
+            // fenêtre large mais le dernier moment où le chien peut encore se dérober :
+            // au-delà, il n'a plus le temps de s'écarter et il traverserait l'obstacle.
             while (NextIndex < _obstacles.Count &&
-                   Distance > _obstacles[NextIndex].IdealDistance + GoodWindow)
+                   Distance > _obstacles[NextIndex].Deadline(GoodWindow))
             {
                 Miss();
             }
@@ -250,12 +257,22 @@ namespace PensionRoyale.Agility
             _ => 0
         };
 
+        /// <summary>
+        /// Le dernier obstacle refusé, et jusqu'où le chien s'en écarte.
+        ///
+        /// La scène en a besoin : un refus n'est pas qu'une ligne de score, c'est un chien
+        /// qui se dérobe et contourne. Sans savoir **quoi** il vient de refuser, elle ne
+        /// saurait ni de quel côté ni sur quelle longueur l'écarter.
+        /// </summary>
+        public AgilityObstacle? LastRefused { get; private set; }
+
         private void Miss()
         {
             Combo = 0;
             Misses++;
-            _stumbleLeft = StumbleSeconds;
+            _refusalLeft = RefusalSeconds;
             _judgements.Add(AgilityJudgement.Rate);
+            LastRefused = _obstacles[NextIndex];
             NextIndex++;
         }
 

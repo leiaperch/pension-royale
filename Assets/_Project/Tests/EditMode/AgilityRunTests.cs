@@ -61,8 +61,46 @@ namespace PensionRoyale.Tests
             var run = MakeRun();
             var haie = run.Next.Value;
 
-            Assert.AreEqual(0.9f, haie.TakeOff, 0.001f);
-            Assert.AreEqual(9.1f, haie.IdealDistance, 0.001f);
+            Assert.AreEqual(2.4f, haie.TakeOff, 0.001f);
+            Assert.AreEqual(7.6f, haie.IdealDistance, 0.001f);
+        }
+
+        /// <summary>
+        /// La règle qui rend le refus jouable, et la raison pour laquelle les distances
+        /// d'impulsion ont doublé.
+        ///
+        /// Un chien qui renonce doit se dérober **avant** de toucher l'obstacle, sinon il
+        /// le traverse. Il faut donc que la fenêtre se ferme assez tôt pour lui en laisser
+        /// le temps. Avec les valeurs d'origine (impulsion à 0,90 m, fenêtre large à
+        /// 1,20 m), l'échéance tombait trente centimètres **après** la haie : le refus
+        /// était constaté une fois l'obstacle traversé, et aucun contournement n'était
+        /// possible.
+        /// </summary>
+        [Test]
+        public void LEcheanceTombeAvantLObstacle()
+        {
+            var run = MakeRun();
+            var haie = run.Next.Value;
+            var deadline = haie.Deadline(AgilityRun.GoodWindow);
+
+            Assert.Less(deadline, haie.Distance,
+                "L'échéance doit précéder l'obstacle, sinon le chien ne peut que le traverser.");
+
+            Assert.GreaterOrEqual(haie.Distance - deadline, haie.SwerveMargin - 0.001f,
+                "Il doit rester de quoi se dérober entre l'échéance et l'obstacle.");
+        }
+
+        /// <summary>
+        /// Le slalom est la seule exception, et elle se tient : on ne se dérobe pas devant
+        /// un piquet. Passer du mauvais côté est déjà la faute, et elle se voit.
+        /// </summary>
+        [Test]
+        public void LeSlalomNaPasDeMargeDeDerobade()
+        {
+            var slalom = new AgilityObstacle(AgilityObstacleKind.Slalom, 10f);
+
+            Assert.AreEqual(0f, slalom.SwerveMargin);
+            Assert.AreEqual(10f, slalom.IdealDistance, 0.001f);
         }
 
         [Test]
@@ -101,12 +139,12 @@ namespace PensionRoyale.Tests
         }
 
         /// <summary>
-        /// Ce qu'on laisse passer est raté, et le raté ne se contente pas de ne rien
-        /// rapporter : le chien trébuche. Sans ça, ignorer un obstacle mal engagé serait
-        /// la meilleure stratégie du jeu.
+        /// Ce qu'on laisse passer est refusé, et le refus ne se contente pas de ne rien
+        /// rapporter : le chien freine pour contourner. Sans ça, ignorer un obstacle mal
+        /// engagé serait la meilleure stratégie du jeu.
         /// </summary>
         [Test]
-        public void UnObstacleDepasseEstRateEtFaitTrebucher()
+        public void UnObstacleNonJoueEstRefuseEtCouteDuTemps()
         {
             var run = MakeRun();
             RunToIdeal(run, AgilityRun.GoodWindow + 0.5f);
@@ -115,13 +153,31 @@ namespace PensionRoyale.Tests
             Assert.AreEqual(0, run.Combo);
             Assert.Less(run.SpeedMultiplier, 1f);
 
-            // Et il s'en remet : le ralentissement dure, il ne s'installe pas.
-            for (var i = 0; i < 60; i++)
+            // Et il repart : le freinage dure, il ne s'installe pas.
+            for (var i = 0; i < 120; i++)
             {
                 run.Advance(1f / 60f, 4f);
             }
 
             Assert.AreEqual(1f, run.SpeedMultiplier, 0.001f);
+        }
+
+        /// <summary>
+        /// La scène doit savoir **quoi** vient d'être refusé, sans quoi elle ne peut ni
+        /// choisir le côté du contournement ni savoir sur quelle longueur le tenir. Un
+        /// refus qui ne dit pas son obstacle donne un chien qui s'écarte dans le vide.
+        /// </summary>
+        [Test]
+        public void UnRefusDesigneLObstacleQuOnContourne()
+        {
+            var run = MakeRun();
+
+            Assert.IsNull(run.LastRefused);
+
+            RunToIdeal(run, AgilityRun.GoodWindow + 0.5f);
+
+            Assert.IsNotNull(run.LastRefused);
+            Assert.AreEqual(10f, run.LastRefused.Value.Distance, 0.001f);
         }
 
         [Test]

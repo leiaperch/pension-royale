@@ -42,6 +42,7 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
 | Portée du museau | **0,76 m** devant le pivot, à 0,40 m du sol, mesuré sur le clip du repas à mi-durée. C'est la distance d'arrêt devant une gamelle : le pivot est au milieu d'un corps de deux mètres | `DogView.MuzzleReach`, `MuzzleProbe` |
 | Course du corps | le clip de marche fait avancer le corps de **101 cm** par cycle et le ramène d'un bond, 214 cm au galop. Réduit à 2,7 et 6,4 cm dans les copies sur place | `BakeLocomotion`, `LocomotionRuntimeProbe` |
 | Parcours d'agility | 74,8 m, 12 obstacles, **18,7 s** à pleine allure. Écart minimum entre deux tapes sans que les fenêtres se chevauchent : **2,4 m**. Le slalom est à 2,7 m, soit 673 ms | `AgilitySceneBuilder`, `AgilityCourseProbe` |
+| Marge de dérobade | **1,3 m** entre le dernier moment pour taper et l'obstacle. C'est elle qui impose une impulsion à 2,40 m : sans elle, le refus était constaté 30 cm **après** la haie et le chien ne pouvait que la traverser | `AgilityObstacle.SwerveMargin` |
 
 ## Les pièges déjà payés
 
@@ -137,6 +138,11 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
   segment de la salle d'élevage au chenil fait 21,6 m et traverse **deux** cloisons. Une
   pension se feuillette, elle ne se parcourt pas. L'amorti reste pour la mise au point sur
   un chien, qui ne quitte jamais sa pièce.
+- **Une faute doit être décidée avant d'être commise.** Le refus était constaté à la sortie
+  de la fenêtre de tir, c'est-à-dire 30 cm **après** la haie : trop tard pour se dérober,
+  donc le chien la traversait. Toute la géométrie du jugement en dépend — c'est la marge de
+  dérobade qui impose la distance d'impulsion, et non l'inverse. Le même raisonnement vaudra
+  pour n'importe quelle animation d'échec qu'on voudra ajouter ailleurs.
 - **Les règles d'un mini-jeu vivent hors des MonoBehaviour.** `AgilityRun` ne connaît ni
   Unity ni le temps qui passe : elle avance en **mètres**, ce qui rend les fenêtres de tir
   indépendantes de l'allure et de la cadence d'images, et surtout vérifiables sans jouer.
@@ -155,6 +161,13 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
    C'est un jeu de rythme, donc tout se joue au ressenti des fenêtres de tir. Les deux
    constantes à retoucher en premier si ça ne va pas sont `AgilityRun.PerfectWindow` et
    `GoodWindow` ; elles sont en **mètres**, pas en secondes, et les tests les tiennent.
+   Attention : élargir `GoodWindow` recule l'échéance et **mange la marge de dérobade**.
+   Au-delà de 1,1 m gagné, il faut aussi reculer les distances d'impulsion, sinon le chien
+   se remet à traverser ce qu'il refuse. `AgilityCourseProbe` le dit en une ligne.
+   Deux choses n'ont de sens qu'à l'image et sont donc à regarder en premier : le zigzag du
+   slalom (le chien passe de l'autre côté de chaque piquet) et le contournement d'un refus
+   (il freine, s'écarte de 1,7 m, repasse à côté). Les deux sont dans `AgilityController`,
+   pas dans les règles.
 2. **Le dressage** (GDD §4.3), le second mini-jeu : une séquence assis / couché / pas
    bougé à reproduire sur quelques tours. Rien n'est commencé. Il n'a pas besoin de scène,
    contrairement au parcours : c'est un écran posé sur la chambre.

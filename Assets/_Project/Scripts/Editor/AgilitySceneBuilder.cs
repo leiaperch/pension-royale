@@ -78,6 +78,15 @@ namespace PensionRoyale.EditorTools
             (0.94f, AgilityObstacleKind.Haie, "SM_Prop_Obstacle_Jump_01")
         };
 
+        /// <summary>
+        /// Écart des piquets de part et d'autre du tracé. Le chien passe de l'autre côté,
+        /// il balaie donc le double à chaque porte.
+        /// </summary>
+        private const float SlalomSpread = 0.55f;
+
+        /// <summary>Le côté du prochain piquet. Ils alternent, c'est tout le principe.</summary>
+        private static bool _slalomSide;
+
         [MenuItem("Pension Royale/Construire le terrain de concours")]
         public static void Run()
         {
@@ -190,17 +199,22 @@ namespace PensionRoyale.EditorTools
 
                 instance.transform.rotation = Quaternion.LookRotation(direction);
 
-                // Les portes de slalom se posent en quinconce, de part et d'autre du
-                // tracé : c'est ce qui fait un slalom plutôt qu'une rangée de piquets.
+                // Les piquets se posent en quinconce, de part et d'autre du tracé : c'est
+                // ce qui fait un slalom plutôt qu'une rangée de poteaux. Le décalage est
+                // ensuite écrit sur le marqueur, parce que c'est lui qui dit au chien de
+                // quel côté passer — sans ça il slalomerait au hasard des piquets.
+                var lateral = 0f;
+
                 if (entry.kind == AgilityObstacleKind.Slalom)
                 {
                     var side = Vector3.Cross(Vector3.up, direction).normalized;
-                    var offset = markers.Count % 2 == 0 ? 0.55f : -0.55f;
-                    instance.transform.position = position + side * offset;
+                    lateral = _slalomSide ? SlalomSpread : -SlalomSpread;
+                    _slalomSide = !_slalomSide;
+                    instance.transform.position = position + side * lateral;
                 }
 
                 var marker = instance.AddComponent<AgilityObstacleMarker>();
-                marker.Configure(entry.kind);
+                marker.Configure(entry.kind, lateral);
                 markers.Add(marker);
             }
 

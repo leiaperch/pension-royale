@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using PensionRoyale.Dogs;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -42,10 +43,36 @@ namespace PensionRoyale.Agility
         [SerializeField, Tooltip("Hauteur du saut, en mètres.")]
         private float jumpHeight = 0.9f;
 
+        [SerializeField, Tooltip("Vitesse de déport latéral. À 3,5 m/s le chien traverse " +
+                                 "les 1,8 m d'une porte de slalom à l'autre en un demi-" +
+                                 "seconde, soit le temps qui les sépare à pleine allure.")]
+        private float lateralSpeed = 3.5f;
+
+        [SerializeField, Tooltip("De combien le chien passe à côté du piquet. Le piquet " +
+                                 "est à 55 cm du tracé, il faut donc passer de l'autre côté.")]
+        private float weaveOffset = 0.85f;
+
+        [SerializeField, Tooltip("De combien il s'écarte pour contourner ce qu'il refuse. " +
+                                 "Une haie fait 1,2 m de large : en deçà il la traverserait.")]
+        private float refusalOffset = 1.7f;
+
+        [SerializeField, Tooltip("Distance avant un piquet à laquelle il commence à se déporter.")]
+        private float weaveLead = 2.4f;
+
         private float _speed;
         private float _countdown;
         private float _jumpLeft;
         private float _jumpSpan;
+
+        /// <summary>Les marqueurs rangés comme les règles les rangent : par distance.</summary>
+        private AgilityObstacleMarker[] _ordered;
+
+        /// <summary>Déport latéral courant, en mètres. Positif à droite du tracé.</summary>
+        private float _lateral;
+
+        /// <summary>Le marqueur refusé, et de quel côté on le contourne.</summary>
+        private AgilityObstacleMarker _refused;
+        private float _refusalSide;
 
         /// <summary>Vrai entre le départ et la ligne d'arrivée.</summary>
         public bool Running { get; private set; }
@@ -76,21 +103,30 @@ namespace PensionRoyale.Agility
 
             _speed = Mathf.Lerp(runSpeed * tiredSpeed, runSpeed, Mathf.Clamp01(energy));
 
-            var placed = new List<AgilityObstacle>();
-
             foreach (var marker in obstacles)
             {
-                if (marker == null)
+                if (marker != null)
                 {
-                    continue;
+                    marker.SetDistance(track.DistanceOf(marker.transform.position));
                 }
-
-                var distance = track.DistanceOf(marker.transform.position);
-                marker.SetDistance(distance);
-                placed.Add(new AgilityObstacle(marker.Kind, distance));
             }
 
+            // Rangés par distance, comme les règles les rangent elles-mêmes. C'est ce qui
+            // permet ensuite de retrouver le marqueur d'un obstacle par son index : sans
+            // cet ordre commun, le chien slalomerait autour du mauvais piquet.
+            _ordered = obstacles
+                .Where(m => m != null)
+                .OrderBy(m => m.Distance)
+                .ToArray();
+
+            var placed = _ordered
+                .Select(m => new AgilityObstacle(m.Kind, m.Distance))
+                .ToList();
+
             Run = new AgilityRun(placed, track.Length);
+
+            _lateral = 0f;
+            _refused = null;
 
             // Posé au départ avant le décompte : sans ça, le chien reste là où le
             // constructeur de scène l'a laissé pendant les deux secondes d'attente.
@@ -151,9 +187,10 @@ namespace PensionRoyale.Agility
             var before = Run.Misses;
             Run.Advance(Time.deltaTime, _speed);
 
-            // Un raté se voit : le chien bute, l'allure retombe, et l'animation suit.
+            // Un refus se voit : le chien freine, s'écarte, et passe à côté.
             if (Run.Misses > before)
             {
+                BeginRefusal();
                 Judged?.Invoke(AgilityJudgement.Rate);
             }
 
@@ -176,6 +213,23 @@ namespace PensionRoyale.Agility
         {
             track.Sample(Run.Distance, out var position, out var direction);
 
+            // Le déport latéral, qui fait à la fois le slalom et le contournement. Il se
+            // rejoint à vitesse bornée plutôt que d'un coup : un chien qui se téléporte
+            // d'un côté à l'autre du tracé ne slalome pas, il clignote.
+            var side = Vector3.Cross(Vector3.up, direction).normalized;
+            var before = _lateral;
+
+            _lateral = Mathf.MoveTowards(_lateral, WantedLateral(), lateralSpeed * Time.deltaTime);
+            position += side * _lateral;
+
+            // Et il regarde où il va. Un chien qui se déporte en gardant le cap du tracé
+            // se déplace en crabe : c'est le geste qui trahit le plus sûrement un
+            // personnage déplacé par du code plutôt que par ses pattes. La composante
+            // latérale de son déplacement réel suffit à l'orienter.
+            var drift = Time.deltaTime > 0.0001f ? (_lateral - before) / Time.deltaTime : 0f;
+            direction = (direction * Mathf.Max(0.5f, _speed * Run.SpeedMultiplier)
+                         + side * drift).normalized;
+
             if (_jumpLeft > 0f)
             {
                 _jumpLeft = Mathf.Max(0f, _jumpLeft - Time.deltaTime);
@@ -193,6 +247,69 @@ namespace PensionRoyale.Agility
             // ce qui fait qu'un chien qui trébuche ne pédale pas à pleine vitesse.
             var stride = dog.GetStrideSpeed(true);
             dog.SetStrideRate(stride > 0.01f ? _speed * Run.SpeedMultiplier / stride : 1f);
+        }
+
+        /// <summary>
+        /// De combien le chien doit être écarté du tracé, en ce point précis.
+        ///
+        /// Deux raisons de s'écarter, et une seule mécanique pour les deux : slalomer entre
+        /// les piquets, et contourner ce qu'on vient de refuser. Le contournement l'emporte
+        /// — un chien qui refuse au milieu du slalom doit d'abord passer à côté du piquet
+        /// avant de reprendre le zigzag.
+        /// </summary>
+        private float WantedLateral()
+        {
+            if (_refused != null)
+            {
+                // On tient l'écart jusqu'à un mètre et demi après l'obstacle : rentrer
+                // trop tôt ferait raser le montant, ce qui se lit comme une traversée.
+                if (Run.Distance < _refused.Distance + 1.5f)
+                {
+                    return _refusalSide * refusalOffset;
+                }
+
+                _refused = null;
+            }
+
+            var next = Run.NextIndex < _ordered.Length ? _ordered[Run.NextIndex] : null;
+
+            if (next == null || next.Kind != AgilityObstacleKind.Slalom ||
+                Run.Distance < next.Distance - weaveLead)
+            {
+                return 0f;
+            }
+
+            // De l'autre côté du piquet, forcément : c'est la définition d'un slalom.
+            return next.LateralOffset >= 0f ? -weaveOffset : weaveOffset;
+        }
+
+        /// <summary>
+        /// Engage le contournement de l'obstacle qu'on vient de refuser.
+        ///
+        /// Le côté n'est pas tiré au hasard : on passe à l'opposé de l'obstacle quand il
+        /// est décalé, et sinon du côté vers lequel le chien penche déjà. Traverser tout le
+        /// tracé pour contourner par la gauche un obstacle qu'on longeait par la droite
+        /// donnerait une embardée que rien ne justifie.
+        /// </summary>
+        private void BeginRefusal()
+        {
+            var index = Run.NextIndex - 1;
+
+            if (index < 0 || index >= _ordered.Length)
+            {
+                return;
+            }
+
+            _refused = _ordered[index];
+
+            if (Mathf.Abs(_refused.LateralOffset) > 0.01f)
+            {
+                _refusalSide = _refused.LateralOffset > 0f ? -1f : 1f;
+            }
+            else
+            {
+                _refusalSide = _lateral >= 0f ? 1f : -1f;
+            }
         }
 
         private void Jump()
