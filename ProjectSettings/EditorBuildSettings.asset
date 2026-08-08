@@ -17,5 +17,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_Project/Scenes/Elevage.unity
     guid: 1b6254eff76f36e459dcf24d9fdc3026
+  - enabled: 1
+    path: Assets/_Project/Scenes/Agility.unity
+    guid: a412c3d71f3e5a141a7996e874d62681
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0
