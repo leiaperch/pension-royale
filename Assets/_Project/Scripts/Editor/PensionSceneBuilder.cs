@@ -1762,6 +1762,12 @@ namespace PensionRoyale.EditorTools
             box.size = new Vector3(0.7f, 0.5f, 0.7f);
             box.center = new Vector3(0f, 0.2f, 0f);
 
+            // Et déclencheur, pas volume solide. Une gamelle fait huit centimètres de
+            // haut, mais cette boîte-là en fait cinquante : l'évitement des chiens y
+            // voyait un meuble, et un chien refusait d'approcher sa propre gamelle.
+            // La désignation au doigt, elle, traverse les déclencheurs sans rien changer.
+            box.isTrigger = true;
+
             var content = Place(contentPrefab, position, 0f, instance.transform);
 
             if (content != null)

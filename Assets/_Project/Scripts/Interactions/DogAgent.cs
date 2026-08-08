@@ -9,9 +9,10 @@ namespace PensionRoyale.Interactions
     /// Fait marcher un chien jusqu'à un point. Sans ça, on ne peut pas l'appeler, et
     /// « nourrir » se réduit à un bouton qui remplit une jauge.
     ///
-    /// Déplacement volontairement rudimentaire : pas de navigation, pas d'évitement. Une
-    /// chambre fait cinq mètres sur cinq et ne contient aucun obstacle entre la gamelle
-    /// et le panier, une ligne droite suffit et coûte mille fois moins cher.
+    /// Pas de navigation calculée d'avance : le cap est repris à chaque image, et
+    /// <see cref="DogNavigation"/> l'écarte de ce qui barre la route. C'est ce qui
+    /// distingue un chien d'un objet qui glisse — il traversait jusqu'ici le lit, la niche
+    /// et les cloisons sans les voir.
     /// </summary>
     [RequireComponent(typeof(DogView))]
     public class DogAgent : MonoBehaviour
@@ -38,6 +39,13 @@ namespace PensionRoyale.Interactions
                                  "que le départ se voie, assez peu pour qu'il n'ait pas " +
                                  "l'air de patiner au démarrage.")]
         private float acceleration = 4f;
+
+        /// <summary>
+        /// En deçà, on vise la cible directement au lieu de suivre son cap. Une distance
+        /// où plus aucun obstacle ne peut s'intercaler, le sondage étant lui-même borné
+        /// par la distance restante.
+        /// </summary>
+        private const float ApproachDistance = 1f;
 
         private DogView _view;
         private Coroutine _routine;
@@ -118,8 +126,35 @@ namespace PensionRoyale.Interactions
             {
                 timeout -= Time.deltaTime;
 
-                var direction = target - transform.position;
-                direction.y = 0f;
+                var toTarget = target - transform.position;
+                toTarget.y = 0f;
+
+                var remaining = toTarget.magnitude;
+
+                // Le cap voulu, puis le cap possible. Les deux se confondent tant que
+                // rien ne barre la route, ce qui est le cas courant.
+                // En fin de course on vise la cible directement, pour ne pas tourner
+                // autour d'elle (voir plus bas) — mais seulement si la ligne droite est
+                // libre. Sinon on continue de contourner : un chien qui rejoint sa gamelle
+                // à un mètre d'un pot de fleurs doit encore passer à côté du pot.
+                var direction = Vector3.zero;
+                var clearance = remaining;
+                var straightToTarget = false;
+
+                if (remaining > 0.0001f)
+                {
+                    var heading = toTarget / remaining;
+
+                    if (remaining < ApproachDistance)
+                    {
+                        clearance = DogNavigation.ClearanceAhead(transform, heading, remaining);
+                        straightToTarget = clearance >= remaining;
+                    }
+
+                    direction = straightToTarget
+                        ? heading
+                        : DogNavigation.Steer(transform, heading, remaining, out clearance);
+                }
 
                 if (direction.sqrMagnitude > 0.0001f)
                 {
@@ -147,12 +182,33 @@ namespace PensionRoyale.Interactions
                 // n'avait ni départ ni arrivée, seulement un interrupteur.
                 speed = Mathf.MoveTowards(speed, wanted, acceleration * Time.deltaTime);
 
+                // On avance là où l'on regarde, et non vers la cible : sinon le
+                // contournement n'aurait aucun effet sur la position, le chien pivoterait
+                // en glissant vers l'obstacle.
+                //
+                // Sauf en fin de course, où l'on reprend la ligne droite. Le rayon de
+                // braquage vaut la vitesse divisée par la vitesse de rotation : 0,31 m en
+                // marchant, mais 0,76 m au galop, soit plus que les 45 cm du seuil
+                // d'arrivée. Un chien lancé tournerait donc autour de sa balle sans jamais
+                // l'atteindre, jusqu'au temps mort.
+                //
+                // Et le pas est borné par ce qui est libre devant : sans ça, un chien
+                // acculé finit par entrer dans la cloison, et un rayon lancé de l'intérieur
+                // d'un volume n'en rapporte pas les faces arrière — il ressortirait de
+                // l'autre côté sans jamais rien voir. Mesuré : la traversée d'une chambre
+                // à l'autre passait au travers du mur, avec évitement comme sans.
+                var step = DogNavigation.Advance(clearance, speed * Time.deltaTime);
+
+                transform.position = straightToTarget
+                    ? Vector3.MoveTowards(transform.position, target, step)
+                    : transform.position + transform.forward * step;
+
                 // Rapport entre la distance réellement parcourue et celle que le clip
                 // prétend parcourir : c'est lui qui supprime le patinage, virages compris.
-                _view.SetStrideRate(stride > 0.01f ? speed / stride : 1f);
-
-                transform.position = Vector3.MoveTowards(
-                    transform.position, target, speed * Time.deltaTime);
+                // Il se calcule sur le pas **réellement fait**, et non sur l'allure voulue :
+                // un chien arrêté par un obstacle pédalerait sur place à pleine cadence.
+                var travelled = Time.deltaTime > 0.0001f ? step / Time.deltaTime : 0f;
+                _view.SetStrideRate(stride > 0.01f ? travelled / stride : 1f);
 
                 yield return null;
             }

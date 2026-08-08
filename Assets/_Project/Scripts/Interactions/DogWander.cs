@@ -27,6 +27,13 @@ namespace PensionRoyale.Interactions
                                                 "le jardin le relève.")]
         private float runChance;
 
+        /// <summary>
+        /// Tirages avant de renoncer à trouver un point libre. Quatre suffisent : dans une
+        /// chambre meublée, un point sur deux est atteignable, donc la probabilité de
+        /// n'en trouver aucun tombe sous les six pour cent.
+        /// </summary>
+        private const int DrawAttempts = 4;
+
         private DogAgent _agent;
         private Vector3 _home;
         private float _radius;
@@ -38,9 +45,8 @@ namespace PensionRoyale.Interactions
         private void Awake() => _agent = GetComponent<DogAgent>();
 
         /// <summary>
-        /// Définit le territoire. Le rayon reste bien en deçà de la demi-chambre : le
-        /// déplacement est en ligne droite et sans évitement, un chien qui vise le coin
-        /// finirait dans le lit.
+        /// Définit le territoire. Le rayon peut désormais couvrir la chambre : le chien
+        /// contourne ce qu'il rencontre et écarte les points qu'il ne peut pas atteindre.
         /// </summary>
         public void SetArea(Vector3 home, float radius, float runChance = 0f, Vector2? pause = null)
         {
@@ -88,15 +94,34 @@ namespace PensionRoyale.Interactions
                     continue;
                 }
 
-                // Racine du tirage : sans elle, les points se massent au centre du disque
-                // et le chien tourne en rond au même endroit au lieu d'occuper son
-                // territoire. C'est très visible dès que le territoire est grand.
-                var direction = Random.insideUnitCircle.normalized;
-                var distance = Mathf.Sqrt(Random.value) * _radius;
-                var offset = direction * distance;
+                // On tire jusqu'à tomber sur un point qu'on peut atteindre, et le dernier
+                // tirage part quoi qu'il arrive : un chien qu'on aurait posé dans un
+                // recoin encombré ne doit pas rester immobile pour autant, l'évitement de
+                // l'agent se débrouillera. Ces tirages ne coûtent que trois rayons pièce,
+                // quelques secondes après le précédent trajet.
+                var destination = _home;
 
-                _agent.GoTo(_home + new Vector3(offset.x, 0f, offset.y),
-                    running: Random.value < runChance);
+                for (var attempt = 0; attempt < DrawAttempts; attempt++)
+                {
+                    // Racine du tirage : sans elle, les points se massent au centre du
+                    // disque et le chien tourne en rond au même endroit au lieu d'occuper
+                    // son territoire. C'est très visible dès que le territoire est grand.
+                    var direction = Random.insideUnitCircle.normalized;
+                    var distance = Mathf.Sqrt(Random.value) * _radius;
+                    var offset = direction * distance;
+
+                    destination = _home + new Vector3(offset.x, 0f, offset.y);
+
+                    // Un point posé dans le lit ou derrière la niche n'est pas un défaut
+                    // de l'évitement : c'est une destination qui n'existe pas. Le chien
+                    // irait s'y coller et resterait planté jusqu'au temps mort.
+                    if (DogNavigation.PathIsClear(transform, transform.position, destination))
+                    {
+                        break;
+                    }
+                }
+
+                _agent.GoTo(destination, running: Random.value < runChance);
             }
         }
     }
