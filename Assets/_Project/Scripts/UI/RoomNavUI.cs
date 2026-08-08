@@ -24,12 +24,17 @@ namespace PensionRoyale.UI
     {
         [SerializeField] private RoomTour tour;
 
+        [SerializeField, Tooltip("Facultatif. Sert seulement à s'effacer pendant qu'on " +
+                                 "aménage une pièce.")]
+        private PensionRunner runner;
+
         [SerializeField, Tooltip("Marge par rapport au bord de l'écran, en unités de " +
                                  "l'interface. Les flèches restent à portée du pouce.")]
         private float sideMargin = 36f;
 
         private GameObject _previous;
         private GameObject _next;
+        private GameObject _plaque;
         private Text _title;
         private Text _counter;
 
@@ -42,6 +47,11 @@ namespace PensionRoyale.UI
                 tour.Changed += Refresh;
             }
 
+            if (runner != null)
+            {
+                runner.ModeChanged += Refresh;
+            }
+
             Refresh();
         }
 
@@ -50,6 +60,11 @@ namespace PensionRoyale.UI
             if (tour != null)
             {
                 tour.Changed -= Refresh;
+            }
+
+            if (runner != null)
+            {
+                runner.ModeChanged -= Refresh;
             }
         }
 
@@ -60,8 +75,15 @@ namespace PensionRoyale.UI
                 return;
             }
 
-            _previous.SetActive(tour.HasPrevious);
-            _next.SetActive(tour.HasNext);
+            // Dès qu'un écran s'ouvre par-dessus le jeu, la navigation s'efface. Pendant
+            // qu'on aménage on ne change pas de pièce, et la fiche dépliée recouvre de
+            // toute façon la flèche droite : mieux vaut la retirer que la laisser sous un
+            // panneau, à moitié visible et intapable.
+            var busy = runner != null && (runner.IsFurnishing || runner.IsSheetOpen);
+
+            _previous.SetActive(!busy && tour.HasPrevious);
+            _next.SetActive(!busy && tour.HasNext);
+            _plaque.SetActive(!busy);
 
             _title.text = tour.CurrentName.ToUpperInvariant();
             _counter.text = $"{tour.Index + 1} / {tour.Count}";
@@ -80,6 +102,7 @@ namespace PensionRoyale.UI
             var content = UIKit.Surface(parent, "Pièce courante", new Vector2(420f, 84f),
                 UIKit.Teal, UIKit.TealDark);
 
+            _plaque = content.parent.gameObject;
             var plate = content.parent.GetComponent<RectTransform>();
             plate.anchorMin = new Vector2(0.5f, 1f);
             plate.anchorMax = new Vector2(0.5f, 1f);

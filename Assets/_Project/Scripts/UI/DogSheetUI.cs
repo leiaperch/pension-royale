@@ -15,6 +15,17 @@ namespace PensionRoyale.UI
     ///
     /// Construite en code parce qu'elle n'a aucune image à charger : des aplats, du texte
     /// et des cases à cocher.
+    ///
+    /// **Elle ne s'ouvre que si on le demande.** Elle s'ouvrait jusqu'ici sur
+    /// <see cref="PensionRunner.SelectionChanged"/>, or cet évènement est levé aussi bien
+    /// par le doigt que par la caméra, qui choisit toute seule le chien de la pièce
+    /// regardée : la fiche s'affichait donc en permanence, sur 680×900 unités, par-dessus
+    /// le bandeau des pièces. Rien dans l'évènement ne permet de distinguer les deux cas
+    /// — <c>Select(view, moveCamera)</c> connaît la différence mais ne la transmet pas, et
+    /// il sort avant de lever l'évènement quand le chien tapoté est déjà sélectionné, ce
+    /// qui est justement le cas le plus fréquent. Le dépliage passe donc par un onglet
+    /// compact qui ne porte que le nom du chien, en bas à gauche : le seul coin encore
+    /// libre, en miroir du bouton « Boutique ».
     /// </summary>
     public class DogSheetUI : MonoBehaviour
     {
@@ -29,6 +40,9 @@ namespace PensionRoyale.UI
         [SerializeField] private Color teal = new Color(0.18f, 0.71f, 0.77f);
 
         private RectTransform _panel;
+        private GameObject _tab;
+        private Text _tabLabel;
+        private bool _open;
         private Text _name;
         private Text _breed;
         private Text _story;
@@ -42,7 +56,7 @@ namespace PensionRoyale.UI
         {
             font = UIKit.Font;
             Build();
-            Hide();
+            Refresh();
         }
 
         private void OnEnable()
@@ -53,7 +67,10 @@ namespace PensionRoyale.UI
             }
 
             runner.SelectionChanged += OnSelectionChanged;
+            runner.DogTapped += OnDogTapped;
             runner.Changed += Refresh;
+            runner.ModeChanged += Refresh;
+            Refresh();
         }
 
         private void OnDisable()
@@ -64,30 +81,76 @@ namespace PensionRoyale.UI
             }
 
             runner.SelectionChanged -= OnSelectionChanged;
+            runner.DogTapped -= OnDogTapped;
             runner.Changed -= Refresh;
+            runner.ModeChanged -= Refresh;
         }
 
+        /// <summary>
+        /// La sélection a changé : la fiche se referme, quoi qu'il arrive. La caméra
+        /// choisit le chien de la pièce qu'elle regarde ; laisser la fiche ouverte
+        /// reviendrait à la rouvrir toute seule à chaque coup de flèche, ce qu'on cherche
+        /// précisément à éviter.
+        /// </summary>
         private void OnSelectionChanged(DogView view)
         {
-            if (view == null || !view.IsBound)
-            {
-                Hide();
-                return;
-            }
-
-            _panel.gameObject.SetActive(true);
+            _open = false;
             Refresh();
         }
 
-        public void Hide() => _panel.gameObject.SetActive(false);
+        /// <summary>
+        /// Le doigt s'est posé sur le chien : c'est une demande de voir sa fiche, et c'est
+        /// le geste le plus naturel pour ça. L'onglet reste là pour ceux qui préfèrent
+        /// viser un bouton, et pour les chiens difficiles à toucher.
+        /// </summary>
+        private void OnDogTapped(DogView view)
+        {
+            if (view != null && view.IsBound)
+            {
+                _open = true;
+                Refresh();
+            }
+        }
+
+        private void Toggle()
+        {
+            _open = !_open;
+            Refresh();
+        }
+
+        public void Hide()
+        {
+            _open = false;
+            Refresh();
+        }
 
         private void Refresh()
         {
             var view = runner != null ? runner.Selected : null;
 
-            if (view == null || !view.IsBound || runner.Game == null)
+            // Pendant qu'on aménage, la fiche et son onglet s'effacent : aménager, c'est
+            // regarder la pièce, et la fiche couvre le tiers droit de l'écran.
+            var furnishing = runner != null && runner.IsFurnishing;
+
+            if (furnishing || view == null || !view.IsBound || runner.Game == null)
             {
-                Hide();
+                _open = false;
+                _tab.SetActive(false);
+                _panel.gameObject.SetActive(false);
+                runner?.SetSheetOpen(false);
+                return;
+            }
+
+            _tab.SetActive(true);
+            _tabLabel.text = view.Instance.DisplayName;
+            _panel.gameObject.SetActive(_open);
+
+            // La navigation s'efface tant que la fiche est dépliée : elle recouvre la
+            // flèche droite, qui resterait à moitié visible et intapable.
+            runner.SetSheetOpen(_open);
+
+            if (!_open)
+            {
                 return;
             }
 
@@ -213,6 +276,25 @@ namespace PensionRoyale.UI
             _panel.pivot = new Vector2(1f, 0.5f);
             _panel.anchoredPosition = new Vector2(-32f, 0f);
 
+            // La fiche est opaque au doigt. UIKit pose ses images en
+            // raycastTarget = false : sans ce bloqueur, un tapotement sur le carton
+            // traverse jusqu'à la caméra, qui le prend pour une sélection dans la pièce.
+            var blocker = _panel.gameObject.AddComponent<Image>();
+            blocker.color = Color.clear;
+            blocker.raycastTarget = true;
+
+            BuildTab(canvas != null ? canvas.transform : transform);
+
+            // Posé sur le cadre extérieur et non sur le carton, qui empile ses enfants
+            // dans un VerticalLayoutGroup : le bouton s'y serait rangé au fil du texte.
+            var close = UIKit.PillButton(outer, "Fermer", new Vector2(148f, 56f),
+                UIKit.Coral, new Color(0.62f, 0.2f, 0.1f), Color.white, Toggle);
+            var closeRect = close.GetComponent<RectTransform>();
+            closeRect.anchorMin = new Vector2(1f, 1f);
+            closeRect.anchorMax = new Vector2(1f, 1f);
+            closeRect.pivot = new Vector2(1f, 1f);
+            closeRect.anchoredPosition = new Vector2(-4f, -4f);
+
             var layout = panelObject.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(32, 32, 28, 28);
             layout.spacing = 10f;
@@ -285,6 +367,30 @@ namespace PensionRoyale.UI
             listLayout.childForceExpandHeight = false;
             listLayout.childControlHeight = false;
             listLayout.childAlignment = TextAnchor.UpperLeft;
+        }
+
+        /// <summary>
+        /// L'onglet qui déplie la fiche : le nom du chien, et rien d'autre. En bas à
+        /// gauche, le seul coin encore libre — le bandeau des pièces tient le haut droit,
+        /// la plaque de la pièce le haut centre, « Boutique » le bas droit, et l'étagère
+        /// d'outils le bas centre.
+        /// </summary>
+        private void BuildTab(Transform parent)
+        {
+            // 72 unités de haut sur une hauteur de référence de 1080 : la même que le
+            // bouton « Boutique » qui lui fait face, et bien au-delà des 44 points.
+            var tab = UIKit.PillButton(parent, "—", new Vector2(300f, 72f),
+                UIKit.Teal, UIKit.TealDark, Color.white, Toggle);
+
+            tab.gameObject.name = "Onglet fiche";
+            _tab = tab.gameObject;
+            _tabLabel = tab.GetComponentInChildren<Text>();
+
+            var rect = tab.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0f, 0f);
+            rect.anchorMax = new Vector2(0f, 0f);
+            rect.pivot = new Vector2(0f, 0f);
+            rect.anchoredPosition = new Vector2(32f, 32f);
         }
 
         private Text MakeText(Transform parent, string content, int size, Color color)

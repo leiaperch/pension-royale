@@ -148,6 +148,11 @@ namespace PensionRoyale.UI
             }
 
             _panel.gameObject.SetActive(true);
+
+            // Les écrans du jeu s'effacent : aménager, c'est regarder la pièce. Le nom de
+            // la pièce, les flèches, la file de l'accueil et la fiche du chien se
+            // superposaient à ce qu'on est justement en train de composer.
+            runner.SetFurnishing(true);
             Refresh();
         }
 
@@ -163,6 +168,7 @@ namespace PensionRoyale.UI
             CancelTryOn();
             _painting = false;
             _panel.gameObject.SetActive(false);
+            runner.SetFurnishing(false);
 
             if (cameraRig != null)
             {

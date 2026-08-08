@@ -908,6 +908,7 @@ namespace PensionRoyale.EditorTools
             var nav = navObject.AddComponent<RoomNavUI>();
             var navSo = new SerializedObject(nav);
             navSo.FindProperty("tour").objectReferenceValue = tour;
+            navSo.FindProperty("runner").objectReferenceValue = runner;
             navSo.ApplyModifiedPropertiesWithoutUndo();
 
             var deskObject = new GameObject("Clients");

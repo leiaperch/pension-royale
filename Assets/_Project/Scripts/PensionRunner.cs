@@ -51,6 +51,48 @@ namespace PensionRoyale
         public event Action<DogView> SelectionChanged;
         public event Action Changed;
 
+        /// <summary>
+        /// Vrai pendant qu'on aménage une pièce. Les écrans du jeu s'effacent alors :
+        /// aménager, c'est regarder la pièce, et le nom de la pièce, les flèches, la file
+        /// de l'accueil et la fiche du chien n'ont plus rien à y faire.
+        /// </summary>
+        public bool IsFurnishing { get; private set; }
+
+        /// <summary>
+        /// Le doigt s'est posé sur un chien. Distinct de <see cref="SelectionChanged"/>,
+        /// qui ne dit pas d'où vient la sélection et se tait quand le chien était déjà
+        /// celui de la pièce — c'est-à-dire presque toujours.
+        /// </summary>
+        public event Action<DogView> DogTapped;
+
+        /// <summary>Vrai pendant que la fiche du chien est dépliée.</summary>
+        public bool IsSheetOpen { get; private set; }
+
+        /// <summary>Levé quand un écran s'ouvre ou se ferme par-dessus le jeu.</summary>
+        public event Action ModeChanged;
+
+        public void SetFurnishing(bool furnishing)
+        {
+            if (IsFurnishing == furnishing)
+            {
+                return;
+            }
+
+            IsFurnishing = furnishing;
+            ModeChanged?.Invoke();
+        }
+
+        public void SetSheetOpen(bool open)
+        {
+            if (IsSheetOpen == open)
+            {
+                return;
+            }
+
+            IsSheetOpen = open;
+            ModeChanged?.Invoke();
+        }
+
         private readonly Dictionary<string, DogView> _views = new Dictionary<string, DogView>();
         private readonly IGameClock _clock = new SystemGameClock();
         private readonly Interactions.BrushStrokes _brush = new Interactions.BrushStrokes();
@@ -403,6 +445,14 @@ namespace PensionRoyale
             if (view != null && view.IsBound)
             {
                 Pet(view);
+
+                // Levé **avant** Select, et volontairement séparé de SelectionChanged.
+                // La sélection ne dit pas d'où elle vient : la caméra choisit le chien de
+                // la pièce toute seule, et Select sort en tête quand c'est déjà le même.
+                // Taper un chien déjà courant ne levait donc rien du tout, alors que c'est
+                // le cas le plus fréquent — et c'est exactement le geste qui doit ouvrir
+                // sa fiche.
+                DogTapped?.Invoke(view);
             }
 
             Select(view);
