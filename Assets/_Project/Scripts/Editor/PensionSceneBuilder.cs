@@ -840,6 +840,22 @@ namespace PensionRoyale.EditorTools
             camera.backgroundColor = new Color(0.72f, 0.77f, 0.80f);
             camera.fieldOfView = 45f;
 
+            // Plans de coupe calés sur l'emprise réelle de la scène, et non laissés aux
+            // valeurs par défaut de Unity.
+            //
+            // C'est le rapport entre les deux qui fixe la précision du tampon de
+            // profondeur, et cette précision se répartit de façon très inégale : presque
+            // tout se joue près du plan proche. Un plan lointain huit fois trop grand coûte
+            // donc huit fois la précision là où l'on regarde.
+            //
+            // Mesuré : le coin le plus éloigné de la pension est à 99 m de la caméra, qui
+            // était réglée pour voir à 1000 — un rapport de 3333 au lieu de 433. Sur un PC
+            // et son tampon de 24 bits, ça passe inaperçu ; sur un téléphone, souvent à 16,
+            // les surfaces voisines se disputent le pixel d'une image à l'autre et **les
+            // murs grouillent**.
+            camera.nearClipPlane = 0.3f;
+            camera.farClipPlane = 130f;
+
             // Cadrage **mesuré**, pas choisi à vue. À 45° d'inclinaison, la bande de sol
             // visible allait de z = -11 à z = +23 alors que le bâtiment s'arrête à z = +5 :
             // le haut du cadre partait très loin dans le vide. À 60°, elle va de -13 à +9,

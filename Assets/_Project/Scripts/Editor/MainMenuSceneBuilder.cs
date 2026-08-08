@@ -356,8 +356,9 @@ namespace PensionRoyale.EditorTools
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.42f, 0.73f, 0.87f);
             camera.fieldOfView = 42f;
-            camera.nearClipPlane = 0.2f;
-            camera.farClipPlane = 160f;
+            // Le décor du menu s'étend à 75 m de la caméra. Voir PensionSceneBuilder.
+            camera.nearClipPlane = 0.3f;
+            camera.farClipPlane = 100f;
 
             cameraObject.AddComponent<AudioListener>();
             camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;

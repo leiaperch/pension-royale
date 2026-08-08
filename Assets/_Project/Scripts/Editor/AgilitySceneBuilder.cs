@@ -312,8 +312,12 @@ namespace PensionRoyale.EditorTools
             var cameraObject = new GameObject("Camera parcours");
             var camera = cameraObject.AddComponent<Camera>();
             camera.fieldOfView = 55f;
-            camera.nearClipPlane = 0.1f;
-            camera.farClipPlane = 300f;
+            // Voir PensionSceneBuilder : c'est le rapport qui compte, pas les valeurs.
+            // Le coin le plus éloigné du terrain est à 82 m ; 110 suffisent largement, et
+            // remonter le plan proche de 0,10 à 0,30 vaut à lui seul un tiers de la
+            // précision gagnée.
+            camera.nearClipPlane = 0.3f;
+            camera.farClipPlane = 110f;
             camera.backgroundColor = new Color(0.55f, 0.74f, 0.88f);
             cameraObject.tag = "MainCamera";
 

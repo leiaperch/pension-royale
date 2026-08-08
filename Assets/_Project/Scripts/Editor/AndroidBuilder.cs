@@ -152,6 +152,16 @@ namespace PensionRoyale.EditorTools
             // pas correctement ; au-dessus, on écarte des appareils encore en usage.
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
 
+            // Le tampon de profondeur au maximum de ce que l'appareil offre.
+            //
+            // Sans lui, Android peut retomber sur 16 bits, et c'est précisément là que les
+            // murs se mettent à grouiller : deux surfaces proches n'y sont plus
+            // départageables. Le plan lointain des scènes a été resserré pour la même
+            // raison — les deux réglages jouent sur la même précision, et il fallait les
+            // deux.
+            PlayerSettings.Android.disableDepthAndStencilBuffers = false;
+            PlayerSettings.use32BitDisplayBuffer = true;
+
             // Un APK et non un paquet Play : ce build sert à s'installer sur un téléphone,
             // pas à publier.
             EditorUserBuildSettings.buildAppBundle = false;
