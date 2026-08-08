@@ -43,6 +43,7 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
 | Portée du museau | **0,76 m** devant le pivot, à 0,40 m du sol, mesuré sur le clip du repas à mi-durée. C'est la distance d'arrêt devant une gamelle : le pivot est au milieu d'un corps de deux mètres | `DogView.MuzzleReach`, `MuzzleProbe` |
 | Course du corps | le clip de marche fait avancer le corps de **101 cm** par cycle et le ramène d'un bond, 214 cm au galop. Réduit à 2,7 et 6,4 cm dans les copies sur place | `BakeLocomotion`, `LocomotionRuntimeProbe` |
 | Parcours d'agility | 74,8 m, 12 obstacles, **18,7 s** à pleine allure. Écart minimum entre deux tapes sans que les fenêtres se chevauchent : **2,4 m**. Le slalom est à 2,7 m, soit 673 ms | `AgilitySceneBuilder`, `AgilityCourseProbe` |
+| Franchissement des agrès | l'axe se **mesure** sur l'emprise du prop, il ne se décrète pas : une haie se saute dans sa petite dimension (3,6 m de trajet), un tunnel et une rampe dans leur longueur (4,1 et 7,0 m) | `PensionSceneBuilder.Measure` |
 | Marge de dérobade | **1,3 m** entre le dernier moment pour taper et l'obstacle. C'est elle qui impose une impulsion à 2,40 m : sans elle, le refus était constaté 30 cm **après** la haie et le chien ne pouvait que la traverser | `AgilityObstacle.SwerveMargin` |
 
 ## Les pièges déjà payés
@@ -128,6 +129,14 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
   avant, la fiche s'ouvre puis `Select` la referme aussitôt.
 - **La sélection automatique ne doit pas tourner tant qu'un écran est ouvert**, sinon elle
   change le chien courant sous les doigts et referme le panneau une seconde après.
+- **Un agrès se franchit selon son axe, pas selon d'où l'on vient.** Le premier jet
+  traversait dans la direction d'où arrivait le chien : il sautait donc la haie le long de
+  sa barre une fois sur deux, et prenait le tunnel en travers. L'axe se mesure sur
+  l'emprise du prop — petite dimension pour ce qui se saute, longueur pour ce qui se
+  parcourt — et le côté d'entrée se choisit en projetant la position du chien dessus.
+  Trois distances à ne pas confondre, elles ont été mélangées une fois chacune : le
+  **recul d'arrêt** (où l'on s'arrête devant), la **demi-longueur du franchissement** (sur
+  quelle distance on traverse), et la **portée du museau** (où tombe sa tête).
 - **Un point d'usage fixe posé devant un meuble est un piège.** Une gamelle n'a pas de face
   avant : le chien en faisait le tour pour se poser toujours du même côté, puis s'arrêtait
   encore 45 cm avant ce point — soit jusqu'à un mètre de sa gamelle, après l'avoir

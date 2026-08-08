@@ -1798,7 +1798,12 @@ namespace PensionRoyale.EditorTools
 
             // Le trajet dépasse l'agrès de sa demi-emprise, plus la portée du museau et un
             // peu d'élan : le chien doit partir de devant et atterrir après, pas au ras.
-            var span = extent * 0.5f + 0.76f + 0.5f + standoff;
+            //
+            // Le recul d'arrêt n'entre pas dans ce calcul, et c'est une distinction qui
+            // s'est payée : il dit à quelle distance on **s'arrête** devant l'agrès, pas
+            // sur quelle longueur on le franchit. Compté ici, il faisait traverser 6,90 m
+            // pour une pataugeoire large de deux mètres.
+            var span = extent * 0.5f + 0.76f + 0.5f;
 
             instance.AddComponent<GardenPlaySpot>().Configure(label, standoff, height,
                 passes, axis, span, weaves > 0 ? 0.5f : 0f, weaves);

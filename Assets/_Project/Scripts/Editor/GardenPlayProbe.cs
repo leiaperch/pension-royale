@@ -131,8 +131,21 @@ namespace PensionRoyale.EditorTools
                         ? "  SORTIE BOUCHÉE"
                         : $", {exits}/{lanes.Length} sorties dégagées";
 
+                    // L'axe de franchissement, ramené à l'emprise de l'objet : c'est le
+                    // seul chiffre qui dise si l'agrès se franchit dans le bon sens. Un
+                    // trajet plus court que l'objet lui-même signifie qu'on le prend en
+                    // travers, ce qui est juste pour une haie et faux pour un tunnel.
+                    spot.GetCrossing(anchor.transform.position, out var crossFrom, out var crossTo);
+                    var span = Vector3.Distance(crossFrom, crossTo);
+
+                    var weave = spot.WeaveCount > 0
+                        ? $", slalom {spot.WeaveCount}×{spot.Weave:0.00} m"
+                        : string.Empty;
+
                     report.AppendLine($"  {spot.DisplayName,-22} volume {volume,-12} " +
-                                      $"saut {spot.CrossHeight:0.00} m  {verdict}{landing}");
+                                      $"saut {spot.CrossHeight:0.00} m, trajet {span:0.0} m" +
+                                      $"{weave}");
+                    report.AppendLine($"      {verdict}{landing}");
                 }
             }
             finally
