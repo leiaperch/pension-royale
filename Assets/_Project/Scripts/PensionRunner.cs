@@ -889,9 +889,15 @@ namespace PensionRoyale
                     wander.Pause();
                 }
 
-                // Il se tourne vers sa gamelle en arrivant : le point d'usage est derrière
-                // elle, donc marcher jusque-là revient à lui tourner le dos.
-                agent.GoTo(fixture.UsePosition, () =>
+                // Il vise la gamelle elle-même et s'arrête à la portée de son museau, du
+                // côté d'où il vient. Auparavant il visait un point fixe posé 55 cm derrière
+                // elle et s'arrêtait encore 45 cm avant ce point : il pouvait donc contourner
+                // sa gamelle pour manger à un mètre d'elle, ce qui donnait à la fois « il ne
+                // va pas droit » et « il mange à côté ».
+                //
+                // Il se tourne quand même vers elle en arrivant : le contournement d'un
+                // obstacle peut l'avoir fait arriver de biais.
+                agent.GoTo(fixture.transform.position, () =>
                 {
                     // Durée nulle : le repas dure le temps du clip. Les 2,4 s qu'on passait
                     // ici coupaient l'animation de 170 images aux deux tiers.
@@ -913,7 +919,7 @@ namespace PensionRoyale
                         Save();
                         Changed?.Invoke();
                     });
-                }, fixture.transform.position);
+                }, fixture.transform.position, stopDistance: view.MuzzleDistance);
 
                 return true;
             }

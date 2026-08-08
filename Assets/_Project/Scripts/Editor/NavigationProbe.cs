@@ -27,7 +27,9 @@ namespace PensionRoyale.EditorTools
         private const float TurnSpeed = 240f;
         private const float Acceleration = 4f;
         private const float ArriveDistance = 0.45f;
-        private const float ApproachDistance = 1f;
+
+        /// <summary>Portée du museau, mesurée sur le clip du repas. Voir MuzzleProbe.</summary>
+        private const float MuzzleReach = 0.76f;
         private const float MaxSeconds = 12f;
 
         /// <summary>Demi-largeur du chien, pour juger d'un passage au ras.</summary>
@@ -47,9 +49,6 @@ namespace PensionRoyale.EditorTools
 
             try
             {
-                // Trois trajets choisis pour que la ligne droite soit fautive : chacun
-                // passe à travers quelque chose. Coordonnées relevées dans la chambre
-                // d'accueil, ancrage à (-7,40 ; 2,10).
                 // Quatre trajets dont la ligne droite est fautive, et dont le départ comme
                 // l'arrivée sont en terrain libre. C'est ce dernier point qui manquait au
                 // premier jet de cette sonde : viser un point posé dans la niche fait
@@ -81,21 +80,42 @@ namespace PensionRoyale.EditorTools
                 }
 
                 // Le trajet dont l'utilisatrice se plaint : le chien appelé à sa gamelle.
-                // L'ancrage est au milieu de la chambre, la gamelle bleue contre le mur, et
-                // le point d'usage est 55 cm devant elle. On l'essaie sous quatre caps de
-                // départ, parce que c'est là que se joue le « pas direct ».
+                // L'ancrage est au milieu de la chambre, la gamelle bleue contre le mur.
+                // On l'essaie sous quatre caps de départ, parce que c'est au démarrage que
+                // se joue le « il n'y va pas direct ».
                 report.AppendLine();
-                report.AppendLine("=== Ancrage → point d'usage de la gamelle, selon le cap " +
-                                  "de départ ===");
+                report.AppendLine("=== Ancrage → gamelle, selon le cap de départ ===");
 
                 var anchor = new Vector3(-7.4f, 0f, 2.1f);
-                var bowl = new Vector3(-9f, 0f, 1.35f);
+                var bowl = new Vector3(-9f, 0f, 1.9f);
 
                 foreach (var facing in new[] { 0f, 90f, 180f, -90f })
                 {
                     report.AppendLine($"  départ à {facing,4:0}° : " +
                         Run(body.transform, anchor, bowl, obstacles, steered: true,
-                            facing: facing));
+                            facing: facing, stop: MuzzleReach));
+                }
+
+                // Et là où le museau se pose vraiment, quel que soit le côté d'où il vient.
+                report.AppendLine();
+                report.AppendLine("=== Le museau tombe-t-il sur la gamelle ? ===");
+
+                foreach (var from in new[]
+                         {
+                             (nom: "du sud", point: new Vector3(-9f, 0f, 0.6f)),
+                             (nom: "du nord", point: new Vector3(-9f, 0f, 3.2f)),
+                             (nom: "de l'est", point: new Vector3(-7.6f, 0f, 1.9f)),
+                             (nom: "en biais", point: new Vector3(-7.9f, 0f, 3.1f))
+                         })
+                {
+                    Run(body.transform, from.point, bowl, obstacles, steered: true,
+                        facing: 180f, stop: MuzzleReach);
+
+                    var muzzle = body.transform.position + body.transform.forward * MuzzleReach;
+                    var offset = new Vector3(muzzle.x - bowl.x, 0f, muzzle.z - bowl.z);
+
+                    report.AppendLine($"  arrivé {from.nom,-10} : museau à " +
+                                      $"{offset.magnitude * 100f:0} cm de la gamelle");
                 }
 
                 report.AppendLine();
@@ -236,7 +256,7 @@ namespace PensionRoyale.EditorTools
         /// </summary>
         private static Trial Run(Transform body, Vector3 from, Vector3 to,
             List<(Bounds bounds, string name)> obstacles, bool steered, float cruise = WalkSpeed,
-            float facing = 0f)
+            float facing = 0f, float stop = ArriveDistance)
         {
             body.position = from;
             body.localScale = Vector3.one;
@@ -270,7 +290,7 @@ namespace PensionRoyale.EditorTools
                 toTarget.y = 0f;
                 var remaining = toTarget.magnitude;
 
-                if (remaining <= ArriveDistance)
+                if (remaining <= stop)
                 {
                     arrived = true;
                     break;
@@ -323,7 +343,7 @@ namespace PensionRoyale.EditorTools
             // Rapporté à ce qu'il y avait à parcourir, et non à la distance entre les deux
             // points : le trajet s'arrête à 45 cm de la cible, ce qui suffit à faire
             // passer une ligne droite pour un raccourci.
-            var owed = Mathf.Max(0.01f, direct - ArriveDistance);
+            var owed = Mathf.Max(0.01f, direct - stop);
 
             return new Trial(arrived, time, worstPenetration, worstName, walked / owed);
         }

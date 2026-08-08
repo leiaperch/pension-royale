@@ -38,7 +38,8 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
 | Génétique | deux porteurs sortent la robe cachée **une fois sur quatre**, écart 0,0002 sur 20 000 tirages | `PuppyFactory`, `LitterOutlook` |
 | Seuil d'obstacle | 45 cm. En dessous : tapis 6, frisbee 5, gamelle 8, balle 10, panier 38 — tout ça se marche dessus. Au-dessus : pot 77, niche 1,55, lampe 1,72, armoire 2,11 | `DogNavigation.MinObstacleHeight` |
 | Évitement | 40 trajets tirés, graine fixe : **aucune traversée, aucun abandon**, en chambre à 2 m de rayon comme au jardin à 4,5 m et 3,2 m/s | `NavigationProbe` |
-| Rayon de braquage | vitesse ÷ vitesse de rotation : **0,31 m** en marchant, **0,76 m** au galop — soit plus que les 45 cm du seuil d'arrivée, d'où la reprise en ligne droite du dernier mètre | `DogAgent.ApproachDistance` |
+| Portée du museau | **0,76 m** devant le pivot, à 0,40 m du sol, mesuré sur le clip du repas à mi-durée. C'est la distance d'arrêt devant une gamelle : le pivot est au milieu d'un corps de deux mètres | `DogView.MuzzleReach`, `MuzzleProbe` |
+| Course du corps | le clip de marche fait avancer le corps de **101 cm** par cycle et le ramène d'un bond, 214 cm au galop. Réduit à 2,7 et 6,4 cm dans les copies sur place | `BakeLocomotion`, `LocomotionRuntimeProbe` |
 
 ## Les pièges déjà payés
 
@@ -69,10 +70,24 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
 - **`AnimatorCullingMode.CullUpdateTransforms` fige le chien.** La coque porte 118 maillages
   et n'en allume qu'un : l'animator se croit hors champ et cesse d'écrire les transforms.
   Mesuré : la queue parcourt 36° en 0,4 s en `AlwaysAnimate`, **0°** sinon.
-- **Un clip de locomotion déplace sa racine.** Mouvement racine désactivé, la racine glisse
-  en avant pendant le cycle puis revient d'un coup au bouclage : un à-coup par tour. Se
-  règle à l'import (« Bake Into Pose » sur la position XZ), pas dans le code. Outil :
-  `Pension Royale > Figer la racine des clips de marche`.
+- **Le « rechargement » de la marche n'est pas un réglage d'import, et trois fausses pistes
+  y mènent.** Le mouvement racine était déjà neutralisé, mesuré à 0,00 m/s, et l'à-coup
+  restait : la translation est portée par **`root_joint`**, un os du squelette qui déforme
+  le maillage comme les quatre-vingts autres. Les quatre combinaisons de « Root Motion
+  Node » et de « Bake Into Pose » ont été essayées et mesurées, **toutes les quatre rendent
+  exactement 101,1 cm**. Et « Bake Into Pose » va dans le mauvais sens : ranger le
+  déplacement dans la pose, c'est le garder. `BakeLocomotion` produit donc des copies
+  `.anim` où les courbes de position de `root_joint` sont aplaties, et le contrôleur les
+  préfère aux clips du FBX. Outil : `Pension Royale > Figer la racine des clips de marche`.
+- **`SampleAnimation` ne voit pas le mouvement racine.** Il applique les courbes brutes.
+  Une sonde bâtie dessus donne le même chiffre quel que soit le réglage, ce qui ressemble à
+  « le réglage ne sert à rien » et veut dire « ma mesure ne le regarde pas ». Pour juger
+  d'une animation comme le jeu la joue, monter un `PlayableGraph` sur un `Animator` — voir
+  `LocomotionRuntimeProbe`.
+- **Le nœud de mouvement racine appartient à l'avatar**, donc au modèle qui porte le
+  squelette (`Unity_SK_Animals_Dog_01.fbx`), pas aux FBX d'animation ni au prefab
+  `SK_Dog_ALL_01`, qui n'est même pas un modèle. Le régler ailleurs ne fait rien, en
+  silence.
 - **Une transition d'un état vers lui-même sur un clip qui boucle déjà** relance l'état à
   chaque tour avec un fondu : un hoquet par cycle. Ne jamais en poser.
 - **Les pivots Synty sont sur un bord ou un coin, jamais au centre.** Un panneau tourné à
@@ -109,6 +124,12 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
   avant, la fiche s'ouvre puis `Select` la referme aussitôt.
 - **La sélection automatique ne doit pas tourner tant qu'un écran est ouvert**, sinon elle
   change le chien courant sous les doigts et referme le panneau une seconde après.
+- **Un point d'usage fixe posé devant un meuble est un piège.** Une gamelle n'a pas de face
+  avant : le chien en faisait le tour pour se poser toujours du même côté, puis s'arrêtait
+  encore 45 cm avant ce point — soit jusqu'à un mètre de sa gamelle, après l'avoir
+  dépassée. Il vise maintenant l'objet lui-même et s'arrête à `DogView.MuzzleDistance`, du
+  côté d'où il vient. **Empiler un décalage de visée et un seuil d'arrivée, c'est empiler
+  deux erreurs.**
 - **Une position de décoration est locale à la pièce**, jamais monde : la scène est
   reconstruite à chaque démarrage.
 - **L'état « au jardin » est dans la sauvegarde**, pas dans la scène, pour la même raison.
@@ -142,10 +163,18 @@ présents, références câblées, positions mesurées, probabilités comptées,
 rejouées — et très peu à l'écran. Le mode Play tue le pont, et une seule capture d'UI
 passe par session.
 
-L'évitement est le cas le plus criant : il est mesuré de près, et **personne n'a encore vu
-un chien contourner quoi que ce soit**. Ce qu'un chiffre ne dit pas : si le contournement
-se lit comme une décision ou comme une glissade, si le chien s'écarte trop tôt, s'il
-oscille en approchant d'un mur.
+Une partie jouée le 8 août a rendu quatre reproches d'un coup sur le repas, et **les trois
+qui ont pu être mesurés venaient tous d'ailleurs que là où on les cherchait** :
+
+- il partait en arc → l'évitement faisait avancer le chien là où il regarde, ce qui n'a de
+  sens que pendant un contournement ;
+- il n'allait pas droit à sa gamelle → il visait un point fixe posé d'un côté de celle-ci ;
+- il mangeait à côté → il s'arrêtait encore 45 cm avant ce point ;
+- **il traînait avant de partir** → rien de mesuré. C'est peut-être le même détour vu comme
+  de la lenteur, mais ce n'est pas établi. **À reprendre en jouant.**
+
+Ce que les chiffres ne disent toujours pas : si un contournement se lit comme une décision
+ou comme une glissade, et si le chien oscille en approchant d'un mur.
 
 Restent laids et non traités : le tapis beige sur sol beige, la cabine de douche du bain
 rendue en pavé gris opaque, et les murs d'un bleu franc jamais confronté à la référence.
@@ -164,7 +193,11 @@ Sondes de diagnostic, dans `Scripts/Editor/` : `FadeProbe` (le fondu d'animation
 jeu), `RootMotionAudit` (déplacement racine des clips), `AnimAudit` (états et transitions),
 `RayProbe` (ce que le doigt touche), `GardenFraming` (trous dans le cadre), `TickProbe`
 (le temps s'écoule-t-il), `ObstacleProbe` (ce qui porte un collider, et à quelle hauteur),
-`NavigationProbe` (les chiens traversent-ils encore).
+`NavigationProbe` (les chiens traversent-ils encore, et vont-ils droit),
+`LocomotionRuntimeProbe` (ce que l'animator joue vraiment), `LoopSeamAudit` (la couture
+d'une boucle), `MuzzleProbe` (où est le museau quand il mange), `LocomotionExperiment`
+(banc d'essai des réglages d'import — il laisse le projet sur son dernier essai, appeler
+`Reset` après).
 
 `NavigationProbe` mérite un mot, parce qu'elle contourne le principal handicap du projet :
 le mode Play tue le pont, donc on ne peut pas regarder un chien marcher. Elle **rejoue

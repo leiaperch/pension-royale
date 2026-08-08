@@ -61,15 +61,22 @@ namespace PensionRoyale.Interactions
         /// Course plutôt que marche. Le chien qui part chercher une balle doit détaler :
         /// c'est ce qui distingue « il obéit » de « il en a envie ».
         /// </param>
+        /// <param name="stopDistance">
+        /// À quelle distance de la cible on considère être arrivé. Zéro laisse le seuil
+        /// ordinaire. Sert à viser un objet plutôt qu'un point posé devant lui : viser à
+        /// côté **et** s'arrêter avant, c'est empiler deux écarts et manger à un mètre de
+        /// sa gamelle.
+        /// </param>
         public void GoTo(Vector3 target, Action onArrive = null, Vector3? faceAfter = null,
-            bool running = false)
+            bool running = false, float stopDistance = 0f)
         {
             if (_routine != null)
             {
                 StopCoroutine(_routine);
             }
 
-            _routine = StartCoroutine(WalkRoutine(target, onArrive, faceAfter, running));
+            _routine = StartCoroutine(
+                WalkRoutine(target, onArrive, faceAfter, running, stopDistance));
         }
 
         public void Stop()
@@ -86,10 +93,12 @@ namespace PensionRoyale.Interactions
         }
 
         private IEnumerator WalkRoutine(Vector3 target, Action onArrive, Vector3? faceAfter,
-            bool running)
+            bool running, float stopDistance)
         {
             IsMoving = true;
             target.y = transform.position.y;
+
+            var stop = stopDistance > 0.01f ? stopDistance : arriveDistance;
 
             if (running)
             {
@@ -115,7 +124,7 @@ namespace PensionRoyale.Interactions
             // inatteignable, doit finir par abandonner plutôt que marcher indéfiniment.
             var timeout = 12f;
 
-            while (Vector3.Distance(transform.position, target) > arriveDistance && timeout > 0f)
+            while (Vector3.Distance(transform.position, target) > stop && timeout > 0f)
             {
                 timeout -= Time.deltaTime;
 

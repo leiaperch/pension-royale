@@ -48,6 +48,18 @@ namespace PensionRoyale.Dogs
         private const float RunClipSpeed = 4.93f;
 
         /// <summary>
+        /// De combien le museau dépasse le pivot, chien à l'échelle 1, **pendant qu'il
+        /// mange** — c'est là qu'il baisse la tête, et c'est cette position qui doit tomber
+        /// sur la gamelle. Mesuré sur « snout_C0_0_joint » à mi-clip : 0,76 m devant, à
+        /// 0,40 m du sol.
+        ///
+        /// Le pivot est au milieu du corps, pas au museau, et un chien fait deux mètres de
+        /// long. Sans cette distance, « se placer à 55 cm de la gamelle » ne veut rien
+        /// dire : il mangeait à un mètre d'elle.
+        /// </summary>
+        private const float MuzzleReach = 0.76f;
+
+        /// <summary>
         /// L'ordre dans lequel le constructeur pose les états, donc l'ordre des clips du
         /// contrôleur. Il sert à retrouver la durée d'un clip par son état.
         /// </summary>
@@ -278,6 +290,13 @@ namespace PensionRoyale.Dogs
         /// l'échelle près, un shiba doit avancer moins vite qu'un husky pour la même
         /// foulée.
         /// </summary>
+        /// <summary>
+        /// À quelle distance d'un objet ce chien-ci doit s'arrêter pour l'avoir sous le
+        /// museau. Un shiba s'approche de plus près qu'un husky, forcément : ils partagent
+        /// le squelette à l'échelle près, qui va de 0,75 à 1,15.
+        /// </summary>
+        public float MuzzleDistance => MuzzleReach * transform.localScale.z;
+
         public float GetStrideSpeed(bool running)
         {
             if (animator == null || animator.runtimeAnimatorController == null)
