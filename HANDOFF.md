@@ -5,7 +5,8 @@
 ## En un coup d'œil
 
 Un **clone de Dog Hotel** avec un volet élevage, mobile d'abord, sur assets Synty.
-Cinq scènes : `Pension` (le jeu), `Bain`, `Elevage`, `MainMenu`, `BancChiens` (banc d'essai).
+Six scènes : `Pension` (le jeu), `Bain`, `Elevage`, `Agility`, `MainMenu`, et `BancChiens`
+(banc d'essai).
 
 **La boucle est jouable de bout en bout** : un client se présente, on accepte le chien, on
 le nourrit, on le brosse, on le lave, on joue à la balle, on le sort au jardin, on conclut
@@ -40,6 +41,7 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
 | Évitement | 40 trajets tirés, graine fixe : **aucune traversée, aucun abandon**, en chambre à 2 m de rayon comme au jardin à 4,5 m et 3,2 m/s | `NavigationProbe` |
 | Portée du museau | **0,76 m** devant le pivot, à 0,40 m du sol, mesuré sur le clip du repas à mi-durée. C'est la distance d'arrêt devant une gamelle : le pivot est au milieu d'un corps de deux mètres | `DogView.MuzzleReach`, `MuzzleProbe` |
 | Course du corps | le clip de marche fait avancer le corps de **101 cm** par cycle et le ramène d'un bond, 214 cm au galop. Réduit à 2,7 et 6,4 cm dans les copies sur place | `BakeLocomotion`, `LocomotionRuntimeProbe` |
+| Parcours d'agility | 74,8 m, 12 obstacles, **18,7 s** à pleine allure. Écart minimum entre deux tapes sans que les fenêtres se chevauchent : **2,4 m**. Le slalom est à 2,7 m, soit 673 ms | `AgilitySceneBuilder`, `AgilityCourseProbe` |
 
 ## Les pièges déjà payés
 
@@ -130,6 +132,16 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
   dépassée. Il vise maintenant l'objet lui-même et s'arrête à `DogView.MuzzleDistance`, du
   côté d'où il vient. **Empiler un décalage de visée et un seuil d'arrivée, c'est empiler
   deux erreurs.**
+- **La caméra coupe d'une pièce à l'autre, elle ne voyage pas.** Elle glissait vers sa
+  nouvelle vue de repos, donc en ligne droite d'un point de vue à l'autre : mesuré, le
+  segment de la salle d'élevage au chenil fait 21,6 m et traverse **deux** cloisons. Une
+  pension se feuillette, elle ne se parcourt pas. L'amorti reste pour la mise au point sur
+  un chien, qui ne quitte jamais sa pièce.
+- **Les règles d'un mini-jeu vivent hors des MonoBehaviour.** `AgilityRun` ne connaît ni
+  Unity ni le temps qui passe : elle avance en **mètres**, ce qui rend les fenêtres de tir
+  indépendantes de l'allure et de la cadence d'images, et surtout vérifiables sans jouer.
+  C'est la seule façon de savoir si l'on rate parce que la fenêtre est trop serrée ou
+  parce qu'on est maladroit. Le même partage vaut pour le dressage qui reste à écrire.
 - **Une position de décoration est locale à la pièce**, jamais monde : la scène est
   reconstruite à chaque démarrage.
 - **L'état « au jardin » est dans la sauvegarde**, pas dans la scène, pour la même raison.
@@ -138,17 +150,20 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
 
 ## Ce qui reste, par ordre
 
-1. **Les chiens ne jouent avec rien.** L'évitement est fait — c'était la moitié du
-   reproche — mais le gameplay reste entier : viser un obstacle, sauter, slalomer entre
-   les poteaux, monter la rampe. Le jardin porte un parcours d'agility complet qui n'est
-   toujours que du décor, et qui sert pour l'instant d'obstacles à contourner.
-2. **Les mini-jeux du jardin.** Même sujet, versant règles : ni parcours, ni chronomètre,
-   ni score.
+1. **Jouer le parcours d'agility, qui n'a jamais été joué.** Il est complet et mesuré
+   (voir plus bas), mais le mode Play tue le pont d'outillage : **personne n'y a touché**.
+   C'est un jeu de rythme, donc tout se joue au ressenti des fenêtres de tir. Les deux
+   constantes à retoucher en premier si ça ne va pas sont `AgilityRun.PerfectWindow` et
+   `GoodWindow` ; elles sont en **mètres**, pas en secondes, et les tests les tiennent.
+2. **Le dressage** (GDD §4.3), le second mini-jeu : une séquence assis / couché / pas
+   bougé à reproduire sur quelques tours. Rien n'est commencé. Il n'a pas besoin de scène,
+   contrairement au parcours : c'est un écran posé sur la chambre.
 3. **Les stades de croissance des chiots** (GDD §4.6) : chiot, jeune, adulte. Aujourd'hui
    un chiot naît adulte.
 4. **Le barème du prestige**, à arbitrer : 14 points achetables pour un chenil agrandi qui
-   en demande 10, sans marge. Et le trophée de concours (6 points) est **inatteignable**,
-   sa source n'étant jamais tirée.
+   en demande 10, sans marge. Le trophée de concours (6 points) a désormais sa source —
+   les tickets du parcours d'agility — donc la marge existe, mais elle se mérite. À
+   revérifier une fois le parcours joué pour de vrai.
 5. **Les robes n'ont pas de nom** : l'écran d'élevage affiche « Robe 1, 2, 3 ». Un champ sur
    `BreedDefinition` suffirait.
 6. **Le tempérament vit sur la race, pas sur l'individu.** Deux chiens de même race ont donc
@@ -183,7 +198,8 @@ rendue en pavé gris opaque, et les murs d'un bleu franc jamais confronté à la
 
 | Commande | Effet |
 |---|---|
-| `Pension Royale > Tout reconstruire` | Refait les trois scènes et les déclare au build |
+| `Pension Royale > Tout reconstruire` | Refait les quatre scènes et les déclare au build |
+| `Pension Royale > Construire le terrain de concours` | Refait la seule scène du parcours |
 | `Pension Royale > Construire la coque de chien` | Refait `Dog.prefab` et son contrôleur unique |
 | `Pension Royale > Figer la racine des clips de marche` | Enlève le déplacement racine des clips de locomotion |
 | `Pension Royale > Lancer les tests` | Suite EditMode, rapport dans le cache temporaire |
