@@ -107,6 +107,16 @@ namespace PensionRoyale.Interactions
 
             var previous = transform.position;
 
+            // Le saut se déclenche sur la distance, pas au milieu du trajet : c'est
+            // l'approche de l'agrès qui commande, et la fin du clip doit tomber sur la
+            // retombée. Le chien franchissait jusqu'ici en gardant sa foulée de course,
+            // pattes au sol, pendant qu'un code le soulevait de terre : il n'avait pas
+            // l'air de sauter, il avait l'air de léviter.
+            var jumpSpan = Mathf.Max(0.3f, _view.JumpLength) * speed;
+            var jumpFrom = Mathf.Max(0f, total * 0.5f - jumpSpan * 0.5f);
+            var jumpTo = Mathf.Min(total, jumpFrom + jumpSpan);
+            var jumping = false;
+
             while (travelled < total)
             {
                 travelled = Mathf.Min(total, travelled + speed * Time.deltaTime);
@@ -114,9 +124,30 @@ namespace PensionRoyale.Interactions
                 var t = travelled / total;
                 var position = entry + axis * travelled;
 
-                // Parabole : nulle aux deux bouts, maximale au passage de l'agrès. Une
-                // montée à vitesse constante ressemble à un ascenseur.
-                position.y += height * 4f * t * (1f - t);
+                // La hauteur ne s'applique que sur la portion sautée, et pas sur tout le
+                // trajet : étalée d'un bout à l'autre, elle faisait décoller le chien dès
+                // le départ et le posait au sol au dernier centimètre, ce qui se lit comme
+                // une bosse et non comme un saut.
+                if (height > 0.001f && travelled >= jumpFrom && travelled <= jumpTo)
+                {
+                    if (!jumping)
+                    {
+                        jumping = true;
+                        _view.PlayJump();
+                    }
+
+                    var j = (travelled - jumpFrom) / Mathf.Max(0.01f, jumpTo - jumpFrom);
+
+                    // Parabole : nulle aux deux bouts, maximale au passage de l'agrès. Une
+                    // montée à vitesse constante ressemble à un ascenseur.
+                    position.y += height * 4f * j * (1f - j);
+                }
+                else if (jumping && travelled > jumpTo)
+                {
+                    jumping = false;
+                    _view.PlayRun();
+                    _view.SetStrideRate(stride > 0.01f ? speed / stride : 1f);
+                }
 
                 // Et le zigzag, s'il y en a un. Un sinus dont l'amplitude s'éteint aux
                 // deux bouts : le chien entre et ressort dans l'axe, il ne débute pas sa

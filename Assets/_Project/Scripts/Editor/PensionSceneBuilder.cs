@@ -644,10 +644,13 @@ namespace PensionRoyale.EditorTools
 
             // Le parcours d'agility, réparti en profondeur et non aligné sur une seule
             // rangée : une file d'obstacles à la même distance se lit comme une frise.
-            // La hauteur de saut dit ce qu'on fait de l'agrès : on saute une haie, on
-            // traverse un tunnel à plat, on gravit une rampe.
+            // La hauteur de saut dit ce qu'on fait de l'agrès, et elle se prend sur
+            // l'obstacle et non au jugé : une haie de jardin fait 45 cm de haut, c'est
+            // donc de 45 cm qu'on la saute. Les valeurs d'origine (0,95 pour la haie)
+            // faisaient passer le chien à un mètre au-dessus d'une barre qu'il touche du
+            // poitrail, ce qui se lisait comme un bond de chat et non comme un saut.
             MakePlaySpot("SM_Prop_Obstacle_Jump_01", "la haie",
-                new Vector3(-6.2f, 0f, gardenZ + 0.4f), 8f, garden, height: 0.95f,
+                new Vector3(-6.2f, 0f, gardenZ + 0.4f), 8f, garden, height: 0.45f,
                 crossLengthwise: false);
             MakePlaySpot("SM_Prop_Obstacle_Poles_01", "le slalom",
                 new Vector3(-2.2f, 0f, gardenZ - 1.4f), 0f, garden, height: 0f, passes: 1,
@@ -657,17 +660,17 @@ namespace PensionRoyale.EditorTools
                 // dans sa longueur : c'est un cerceau qu'on saute, pas un tunnel qu'on
                 // parcourt. Pris dans la longueur, le chien le traversait par le côté.
                 new Vector3(2.2f, 0f, gardenZ + 0.6f), -6f, garden, standoff: 0.4f,
-                height: 0.7f, crossLengthwise: false);
+                height: 0.35f, crossLengthwise: false);
             // Un mètre de recul, le double des autres : la rampe fait 1,60 m de long et
             // c'est le seul agrès qu'on aborde par le bout. À 0,50 le point d'arrêt
             // tombait encore dans son emprise, et aucune des cinq places du jardin n'y
             // menait en ligne droite. Mesuré, voir GardenPlayProbe.
             MakePlaySpot("SM_Prop_Obstacle_Ramp_01", "la rampe",
                 new Vector3(6.4f, 0f, gardenZ - 1.6f), 0f, garden, standoff: 1f,
-                height: 0.55f);
+                height: 0.25f);
             MakePlaySpot("SM_Prop_Obstacle_SeeSaw_01", "la bascule",
                 new Vector3(-9.6f, 0f, gardenZ - 1.8f), 0f, garden, standoff: 0.5f,
-                height: 0.4f);
+                height: 0.2f);
             Place("SM_Prop_Obstacle_Pole_Single_01", new Vector3(9.8f, 0f, gardenZ + 0.5f), 0f, garden);
             // Le lanceur ne se franchit pas : le chien vient le chercher, tourne autour
             // et repart. Un seul passage, sans saut.
@@ -1452,21 +1455,24 @@ namespace PensionRoyale.EditorTools
             // La douche occupe l'angle du fond à gauche. Mesurée à 2,37 m de haut, elle
             // reste sous les 2,46 m que le cadre laisse voir du mur du fond : c'est le
             // seul objet assez grand pour tenir cet angle sans être coupé.
-            var shower = Place("SM_Prop_Shower_02", P(-1.55f, 0f, 4.25f), 0f, bathroom);
+            Place("SM_Prop_Shower_02", P(-1.55f, 0f, 4.25f), 0f, bathroom);
             Place("SM_Prop_Drain_01", P(-1.95f, 0.01f, 3.3f), 0f, bathroom);
 
-            // La douche appelle un chien à laver. Sans elle, la salle de bain est la seule
-            // pièce du jeu où l'on ne peut rien faire : personne n'y vit, donc rien ne s'y
-            // sélectionne, donc ni outils ni fiche. La pièce du bain était le seul endroit
-            // d'où l'on ne pouvait pas en donner un.
-            if (shower != null)
+            // La baignoire, au milieu de la pièce et non contre un mur : c'est elle qu'on
+            // tape pour appeler un chien à laver, et c'est **la même** que celle de la
+            // scène du bain. Un appel posé sur la douche marchait tout aussi bien, mais il
+            // envoyait vers une baignoire qu'on n'avait jamais vue : ce qu'on désigne doit
+            // être ce qui sert.
+            var tub = Place("SM_Prop_Bath_01", P(-0.2f, 0f, 2.5f), 90f, bathroom);
+
+            if (tub != null)
             {
-                var call = shower.AddComponent<BoxCollider>();
-                call.size = new Vector3(1.4f, 2.2f, 1.4f);
-                call.center = new Vector3(0f, 1.1f, 0f);
+                var call = tub.AddComponent<BoxCollider>();
+                call.size = new Vector3(2f, 1.2f, 1.2f);
+                call.center = new Vector3(0f, 0.6f, 0f);
                 call.isTrigger = true;
 
-                shower.AddComponent<BathCallSpot>();
+                tub.AddComponent<BathCallSpot>();
             }
 
             // L'évier de buanderie sert de table de toilettage : 1,00 × 1,70 × 0,79, pivot

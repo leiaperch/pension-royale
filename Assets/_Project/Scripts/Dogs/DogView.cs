@@ -31,6 +31,12 @@ namespace PensionRoyale.Dogs
         public const string StateShake = "Secoue";
 
         /// <summary>
+        /// Le saut, joué en franchissant un agrès. C'est la version « en courant » du clip :
+        /// le chien saute d'une foulée, il ne s'arrête pas pour bondir sur place.
+        /// </summary>
+        public const string StateJump = "Saut";
+
+        /// <summary>
         /// Durée du fondu entre deux animations.
         ///
         /// 0,18 s : assez pour que le passage se voie comme un mouvement et non comme une
@@ -65,7 +71,8 @@ namespace PensionRoyale.Dogs
         /// </summary>
         public static readonly string[] StateOrder =
         {
-            StateIdle, StateWalk, StateRun, StateEat, StateReaction, StatePlay, StateShake
+            StateIdle, StateWalk, StateRun, StateEat, StateReaction, StatePlay, StateShake,
+            StateJump
         };
 
         private readonly Dictionary<string, SkinnedMeshRenderer> _parts =
@@ -274,6 +281,21 @@ namespace PensionRoyale.Dogs
         public void PlayIdle() => Swap(StateIdle);
         public void PlayWalk() => Swap(StateWalk);
         public void PlayRun() => Swap(StateRun);
+
+        /// <summary>
+        /// Le saut. À jouer au moment de l'impulsion, pas à l'arrivée : sans lui, le chien
+        /// franchissait les agrès du jardin en gardant sa foulée de course, pattes au sol,
+        /// pendant qu'un code le soulevait de terre. Il n'avait pas l'air de sauter, il
+        /// avait l'air de léviter en courant.
+        /// </summary>
+        public void PlayJump() => Swap(StateJump);
+
+        /// <summary>
+        /// La durée du clip de saut, pour caler la parabole dessus. Un saut dont la courbe
+        /// et l'animation ne durent pas le même temps se voit tout de suite : le chien
+        /// retombe pattes tendues, ou touche le sol avant d'avoir fini de sauter.
+        /// </summary>
+        public float JumpLength => GetClipLength(StateJump, 0.7f);
 
         /// <summary>Le chien s'ébroue, à la fin d'un bain.</summary>
         public void PlayShake(float duration, System.Action onDone = null) =>

@@ -65,7 +65,12 @@ namespace PensionRoyale.EditorTools
                 (DogView.StateEat, "_POLYGON_Dog_Action_Standing_Eat"),
                 (DogView.StateReaction, "_POLYGON_Dog_Action_Sitting_TailWag"),
                 (DogView.StatePlay, "_POLYGON_Dog_Action_Standing_ShakeToy"),
-                (DogView.StateShake, "_POLYGON_Dog_Action_Standing_Shake"));
+                (DogView.StateShake, "_POLYGON_Dog_Action_Standing_Shake"),
+
+                // La version « en courant » du saut : le chien franchit d'une foulée. Les
+                // autres (Standing, Sitting, Walking) le font bondir sur place, ce qui
+                // n'est pas ce qu'on fait devant une haie.
+                (DogView.StateJump, "_POLYGON_Dog_Locomotion_Jump_Running"));
 
             if (controller != null)
             {
