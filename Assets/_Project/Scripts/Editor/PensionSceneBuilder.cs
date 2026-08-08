@@ -24,7 +24,7 @@ namespace PensionRoyale.EditorTools
     /// </summary>
     public static class PensionSceneBuilder
     {
-        private const string ScenePath = "Assets/_Project/Scenes/Pension.unity";
+        public const string ScenePath = "Assets/_Project/Scenes/Pension.unity";
         private const string DogPrefabPath = "Assets/_Project/Prefabs/Dog.prefab";
         private const string HumanPrefabPath = "Assets/_Project/Prefabs/Humain.prefab";
         private const string SoDir = "Assets/_Project/ScriptableObjects";
@@ -157,6 +157,12 @@ namespace PensionRoyale.EditorTools
             const string lobbyId = "accueil";
             const string bathroomId = "salle_de_bain";
 
+            // La salle d'élevage prolonge la rangée d'une travée, à droite de la salle de
+            // bain. C'est une salle de la pension comme une autre — on y arrive aux
+            // flèches — mais l'accouplement lui-même se passe dans sa propre scène, comme
+            // le bain : voir BreedingSceneBuilder.
+            const string nurseryId = "elevage";
+
             // À qui appartient une dalle, d'après l'abscisse de son **centre** et non de son
             // pivot. La salle de bain doit tomber dans son propre lot : son sol est un
             // damier, et le repeindre avec la couleur d'une chambre le ferait sortir du
@@ -170,7 +176,12 @@ namespace PensionRoyale.EditorTools
 
                 if (centreX > left + totalWidth)
                 {
-                    return centreX < left + totalWidth + roomSize ? bathroomId : null;
+                    if (centreX < left + totalWidth + roomSize)
+                    {
+                        return bathroomId;
+                    }
+
+                    return centreX < left + totalWidth + roomSize * 2f ? nurseryId : null;
                 }
 
                 var index = Mathf.FloorToInt((centreX - left) / roomSize);
@@ -181,7 +192,11 @@ namespace PensionRoyale.EditorTools
             // muret de façade au mur du fond, soit z ∈ [-3 ; 5]. Trente mètres tombent
             // juste sur douze dalles ; huit mètres, non.
             var floorLeft = left - roomSize;
-            var floorRight = left + totalWidth + roomSize;
+
+            // Deux travées après les chambres, et non une seule : la salle de bain, puis la
+            // salle d'élevage. Le sol, la façade et les murs de bout suivent tous cette
+            // borne — l'oublier laisserait la nouvelle salle posée sur l'herbe.
+            var floorRight = left + totalWidth + roomSize * 2f;
 
             for (var x = floorLeft + panel; x < floorRight + 0.01f; x += panel)
             {
@@ -272,7 +287,7 @@ namespace PensionRoyale.EditorTools
             // comme une maison. Un muret ferme sans masquer, contrairement à un panneau
             // plein qui cacherait le tiers avant de chaque chambre.
             var facadeLeft = left - roomSize;
-            var facadeRight = left + totalWidth + roomSize;
+            var facadeRight = left + totalWidth + roomSize * 2f;
 
             for (var x = facadeLeft; x < facadeRight - 0.01f; x += panel)
             {
@@ -587,6 +602,36 @@ namespace PensionRoyale.EditorTools
 
             var bathAnchor = MakeRoomAnchor(bathroom, new Vector3(bathX, 0f, roomSize * 0.5f));
 
+            // --- La salle d'élevage, au bout de la rangée. ---
+            var nursery = new GameObject("Salle d'élevage").transform;
+            nursery.SetParent(building, false);
+            var nurseryX = left + totalWidth + roomSize * 1.5f;
+
+            // Le mur de bout, à droite : sans lui la rangée reste ouverte sur le décor.
+            for (var d = 0; d < panelsPerRoom; d++)
+            {
+                AddRenderers(SurfacesOf(nurseryId).Walls,
+                    PlaceWall(nursery, left + totalWidth + roomSize * 2f, panel * (d + 0.5f), 90f));
+            }
+
+            // Mur du fond. Une fenêtre sur les deux panneaux : contrairement à la salle de
+            // bain, rien de haut n'est plaqué au fond ici, et la nurserie gagne à recevoir
+            // le jour du jardin.
+            for (var i = 0; i < panelsPerRoom; i++)
+            {
+                var wallX = left + totalWidth + roomSize + panel * (i + 0.5f);
+
+                AddRenderers(SurfacesOf(nurseryId).Walls,
+                    i == panelsPerRoom - 1
+                        ? PlaceWindowWall(nursery, wallX, roomSize, 0f)
+                        : PlaceWall(nursery, wallX, roomSize, 0f));
+            }
+
+            DressRoomShell(nursery, left + totalWidth + roomSize, roomSize, panel, panelsPerRoom);
+            BuildNursery(nursery, nurseryX);
+
+            var nurseryAnchor = MakeRoomAnchor(nursery, new Vector3(nurseryX, 0f, roomSize * 0.5f));
+
             // --- Le jardin, DEVANT la maison et à ciel ouvert. ---
             var garden = new GameObject("Jardin").transform;
             garden.SetParent(building, false);
@@ -740,10 +785,17 @@ namespace PensionRoyale.EditorTools
             }
 
             // Les côtés, sinon le bâtiment se termine dans le vide à gauche et à droite.
+            //
+            // Le bord droit se calcule, il ne se code plus en dur : ces arbres étaient à
+            // 18,5 quand la façade s'arrêtait à 15, et l'ajout de la salle d'élevage l'a
+            // poussée à 20 — l'arbre s'est retrouvé **planté au milieu de la pièce**, à
+            // couper la vue en deux. Toute travée ajoutée à droite le repoussera d'elle-même.
+            var rightEdge = floorRight + 1.5f;
+
             Place("SM_Env_Tree_Pine_02", new Vector3(-18.5f, 0f, 2f), 0f, backdrop);
-            Place("SM_Env_Tree_03", new Vector3(18.5f, 0f, 2.5f), 120f, backdrop);
+            Place("SM_Env_Tree_03", new Vector3(rightEdge + 1f, 0f, 2.5f), 120f, backdrop);
             Place("SM_Env_Bush_02", new Vector3(-17f, 0f, -2f), 0f, backdrop);
-            Place("SM_Env_Bush_04", new Vector3(17.2f, 0f, -1.6f), 40f, backdrop);
+            Place("SM_Env_Bush_04", new Vector3(rightEdge, 0f, -1.6f), 40f, backdrop);
 
             // Caméra tactile.
             var cameraObject = new GameObject("Camera pension");
@@ -860,6 +912,7 @@ namespace PensionRoyale.EditorTools
 
             BuildFurnishing(runner, lobbyId, lobbyAnchor, surfaces);
             BuildFurnishing(runner, bathroomId, bathAnchor, surfaces);
+            BuildFurnishing(runner, nurseryId, nurseryAnchor, surfaces);
 
             // ----------------------------------------------------------------
             // Les points de vue, une pièce à la fois. C'est le cadrage de la
@@ -881,6 +934,11 @@ namespace PensionRoyale.EditorTools
 
             viewpoints.Add(MakeViewpoint("Salle de bain", new Vector3(bathX, 2.6f, -2.2f),
                 new Vector3(bathX, 0.5f, 2.6f), views));
+
+            // La salle d'élevage suit la salle de bain dans la visite : les flèches
+            // parcourent la rangée de gauche à droite, et elle en est le dernier maillon.
+            viewpoints.Add(MakeViewpoint("Élevage", new Vector3(nurseryX, 2.6f, -2.2f),
+                new Vector3(nurseryX, 0.5f, 2.6f), views));
 
             // Les enclos sont **derrière** le mur du fond du bâtiment. Le point de vue était
             // posé 1,4 m en deçà de leur entrée, donc du mauvais côté de ce mur : le rayon
@@ -984,6 +1042,18 @@ namespace PensionRoyale.EditorTools
             }
 
             shopSo.ApplyModifiedPropertiesWithoutUndo();
+
+            // La porte de la salle d'élevage. Le même composant tient les deux côtés du
+            // passage : ici il n'a que son bouton, et il ne le montre que lorsqu'on se
+            // tient dans la salle — d'où le repère et la caméra, qui lui disent où on est.
+            var breedingObject = new GameObject("Porte de l'élevage");
+            breedingObject.transform.SetParent(canvasObject.transform, false);
+            var breeding = breedingObject.AddComponent<BreedingUI>();
+            var breedingSo = new SerializedObject(breeding);
+            breedingSo.FindProperty("runner").objectReferenceValue = runner;
+            breedingSo.FindProperty("roomAnchor").objectReferenceValue = nurseryAnchor;
+            breedingSo.FindProperty("worldCamera").objectReferenceValue = camera;
+            breedingSo.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -1212,6 +1282,91 @@ namespace PensionRoyale.EditorTools
         /// **la bande z ∈ [0,5 ; 5] est entièrement à l'écran sur toute la largeur**, et
         /// rien au-dessus de 2,46 m au fond ne sera jamais vu.
         /// </summary>
+        /// <summary>
+        /// Meuble la salle d'élevage : la nurserie de la pension.
+        ///
+        /// Mêmes bornes utiles que la salle de bain, et pour la même raison — l'épaisseur
+        /// des cloisons part vers +X monde : 4,80 m de -2,30 à +2,50 autour de
+        /// <paramref name="centreX"/>, et z de 0 à 5.
+        ///
+        /// La bande z &lt; 1,7 reste **libre jusqu'au couloir** : c'est par là qu'on aborde
+        /// la pièce, et c'est là que s'affiche le bouton d'entrée dans la scène d'élevage.
+        /// Rien de haut n'est posé devant, sinon le doigt viserait un meuble.
+        ///
+        /// Toutes les hauteurs viennent des bornes mesurées sur les prefabs ; le pack Town
+        /// est à l'échelle d'une maison et ses pivots sont sur un bord ou au centre du
+        /// volume, jamais au sol.
+        /// </summary>
+        private static void BuildNursery(Transform nursery, float centreX)
+        {
+            const float wallLeft = -2.3f;
+            const float wallRight = 2.5f;
+            const float wallBack = 5f;
+
+            Vector3 P(float dx, float y, float z) => new Vector3(centreX + dx, y, z);
+
+            // --- Le fond de la pièce, plein cadre. ---
+            // Le panier de la portée, au centre du fond : c'est le sujet de la pièce.
+            // Mesuré 1,25 × 0,38 × 0,93, pivot au sol et centré.
+            Place("SM_Prop_Basket_01", P(0.1f, 0f, 4.30f), 8f, nursery);
+
+            // Coussin dans le panier : pivot à mi-hauteur (-0,045 à 0,164), et le bord du
+            // panier culmine à 0,379. Posé à 0,16 il s'y enfonce au lieu de flotter dessus.
+            Place("SM_Prop_Pillow_01", P(0.1f, 0.16f, 4.30f), 8f, nursery);
+
+            // Étagère combinée (1,15 × 1,85 × 0,46, demi-profondeur 0,231), tournée pour
+            // ouvrir vers la pièce. Son dessus est mesuré à 1,845.
+            // -1,68 et non -1,75 : l'étagère fait 1,15 de large, donc 0,575 de part et
+            // d'autre de son pivot, et à -1,75 elle mordait de 2,5 cm dans le mur de gauche
+            // (mesuré, contrôle d'emprise).
+            Place("SM_Prop_Shelf_01_Combined", P(-1.68f, 0f, 4.72f), 180f, nursery);
+            Place("SM_Prop_Laundry_Pile_01", P(-1.68f, 1.845f, 4.72f), 12f, nursery);
+
+            // Commode : pivot centré en profondeur (±0,426) et 6,5 cm **sous** le sol
+            // (min y = -0,065), d'où le relèvement, sinon elle s'enfonce.
+            Place("SM_Prop_Drawers_01", P(1.95f, 0.065f, 4.52f), 180f, nursery);
+            Place("SM_Prop_Book_Group_03", P(1.95f, 0.757f, 4.52f), -15f, nursery);
+
+            // --- Mur de gauche. ---
+            // Étagère murale : pivot **sur le dessus du plateau** (-0,351 à 0), matière
+            // vers +Z local. La valeur en y est donc la hauteur du plateau.
+            Place("SM_Gen_Prop_Shelf_01", P(wallLeft, 1.72f, 3.10f), 90f, nursery);
+            Place("SM_Prop_Flowers_01", P(-2.08f, 1.72f, 2.85f), 15f, nursery);
+            Place("SM_Prop_Book_Group_03", P(-2.10f, 1.72f, 3.35f), -25f, nursery);
+
+            // Chauffage d'appoint : sa matière part de z = 0 à 0,39 d'un seul côté du
+            // pivot ; tourné à 90° elle rentre dans la pièce depuis le mur de gauche.
+            Place("SM_Prop_Heater_01", P(wallLeft, 0f, 1.90f), 90f, nursery);
+
+            // --- Mur de droite. ---
+            // Lampadaire : 1,69 m, pivot au sol, demi-emprise 0,21.
+            Place("SM_Prop_LampStanding_01", P(wallRight - 0.26f, 0f, 4.30f), 0f, nursery);
+
+            // Horloge : pivot au centre (±0,239), 5 cm d'épaisseur depuis le pivot, donc
+            // posée pile sur la face du mur. À 2,15 elle occupe 1,91 à 2,39.
+            Place("SM_Prop_Clock_01", P(0.95f, 2.15f, wallBack), 180f, nursery);
+
+            // --- Les deux places, et l'avant de la pièce. ---
+            // Un tapis par parent (2,13 × 1,00, pivot centré, 3 cm d'épaisseur), tournés
+            // pour courir en profondeur : un chien fait 2,05 m de long.
+            Place("SM_Prop_FloorMat_01", P(-1.20f, 0.01f, 2.60f), 90f, nursery);
+            Place("SM_Prop_FloorMat_01", P(1.30f, 0.01f, 2.60f), 90f, nursery);
+
+            Place("SM_Prop_PetBowl_01", P(-2.00f, 0f, 1.90f), 15f, nursery);
+            Place("SM_Prop_PetBowl_02", P(2.15f, 0f, 1.90f), -15f, nursery);
+
+            // Les jouets au premier plan : ce sont eux qui donnent la vie, pas les meubles.
+            // Balle mesurée 0,10 de diamètre, pivot au centre, d'où le rayon en y.
+            Place("SM_Prop_Ball_01", P(-0.65f, 0.05f, 1.20f), 0f, nursery);
+            Place("SM_Prop_Toy_RubberBone_01", P(0.50f, 0.026f, 1.10f), 35f, nursery);
+            Place("SM_Prop_Cushion_01", P(1.45f, 0.045f, 1.05f), 20f, nursery);
+
+            // Les deux angles avant tombent dans les coins bas du cadre, là où le vide se
+            // remarque le plus. Deux gabarits différents : la symétrie se voit autant.
+            Place("SM_Prop_PotPlant_02", P(-2.05f, 0f, 0.70f), 0f, nursery);
+            Place("SM_Prop_PotPlant_04", P(2.25f, 0f, 0.65f), 0f, nursery);
+        }
+
         private static void BuildBathroom(Transform bathroom, float centreX, float roomSize)
         {
             // Les faces intérieures, mesurées puis corrigées par le contrôleur : le panneau

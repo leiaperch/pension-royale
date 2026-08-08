@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace PensionRoyale.EditorTools
@@ -17,13 +18,27 @@ namespace PensionRoyale.EditorTools
         {
             "Assets/_Project/Scenes/MainMenu.unity",
             "Assets/_Project/Scenes/Pension.unity",
-            "Assets/_Project/Scenes/Bain.unity"
+            "Assets/_Project/Scenes/Bain.unity",
+            "Assets/_Project/Scenes/Elevage.unity"
         };
 
         [MenuItem("Pension Royale/Tout reconstruire")]
         public static void Execute()
         {
             PensionSceneBuilder.Run();
+
+            // La scène d'élevage est refaite ici, contrairement à celle du bain : elle est
+            // toute neuve et son constructeur bouge encore. La laisser de côté ferait
+            // tourner le jeu sur une version périmée de la pièce sans que rien ne le dise.
+            // L'ordre compte : ce constructeur ouvre une scène vide, donc il doit passer
+            // **après** celui de la pension, qui enregistre la sienne au passage.
+            BreedingSceneBuilder.Run();
+
+            // On rouvre la pension : le constructeur d'élevage laisse sa scène ouverte, et
+            // appuyer sur Play juste après lancerait la partie **dans la nurserie**, sans
+            // partie derrière. Le même piège a déjà coûté un démarrage inexpliqué au bain.
+            EditorSceneManager.OpenScene(PensionSceneBuilder.ScenePath);
+
             RegisterScenes();
             Debug.Log("[Pension] Reconstruction terminée.");
         }

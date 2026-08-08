@@ -128,6 +128,7 @@ namespace PensionRoyale
             Game.EnsureStarterResident(_clock.UtcNow);
             Game.Tick(_clock.UtcNow);
             ConsumeBathResult();
+            ConsumeBreedingResult();
             SyncViews();
         }
 
@@ -148,6 +149,11 @@ namespace PensionRoyale
                 _nextServe = Time.time + 1f;
                 ServeWaitingFixtures();
                 FollowCameraSelection();
+
+                // Les portées naissent ici, une fois par seconde et non à chaque image :
+                // une gestation dure des heures, et c'est aussi ce passage qui rattrape
+                // les douze heures écoulées application fermée.
+                DeliverLitters();
             }
         }
 
@@ -266,6 +272,49 @@ namespace PensionRoyale
             else
             {
                 dog.SetNeed(NeedType.Cleanliness, cleanliness);
+            }
+
+            Save();
+            Changed?.Invoke();
+        }
+
+        /// <summary>
+        /// Fait naître les portées arrivées à terme, et met la scène en accord.
+        ///
+        /// Les chiots sont des résidents : ils ont besoin d'une chambre et d'une coque,
+        /// donc `SyncViews` doit repasser, sinon ils existent dans la sauvegarde sans
+        /// jamais apparaître.
+        /// </summary>
+        private void DeliverLitters()
+        {
+            if (Game.DeliverLitters(_clock.UtcNow) <= 0)
+            {
+                return;
+            }
+
+            SyncViews();
+            Save();
+            Changed?.Invoke();
+        }
+
+        /// <summary>
+        /// Reprend le couple choisi à la station d'élevage.
+        ///
+        /// La station **n'écrit jamais** dans la partie : elle est dans une autre scène,
+        /// donc elle rapporte qui s'accouple et c'est ici que la portée est engagée. Le
+        /// même partage des rôles que le bain, qui rapporte une propreté sans toucher au
+        /// chien.
+        /// </summary>
+        private void ConsumeBreedingResult()
+        {
+            if (!Interactions.BreedingHandoff.Consume(out var motherId, out var fatherId))
+            {
+                return;
+            }
+
+            if (Game.StartLitter(motherId, fatherId, _clock.UtcNow) != Breeding.PairingResult.Ok)
+            {
+                return;
             }
 
             Save();
