@@ -64,9 +64,14 @@ namespace PensionRoyale.EditorTools
 
         private static readonly DecorSeed[] Decor =
         {
+            // Un panier sert à dormir, pas à jouer. Il portait un bonus de jeu de 0,9 pour
+            // 120 pièces, quand le panier à jouets en donnait 0,8 pour 90 : le plus cher
+            // était strictement moins bon, ce qui rend le choix absurde dès qu'on compare.
+            // Il agit maintenant sur le toilettage — un chien qui dort au propre se salit
+            // moins — et il est le meilleur de sa catégorie, ce que son prix promettait.
             new DecorSeed { id = "panier_moelleux", name = "Panier moelleux", prefab = "SM_Prop_Bed_01",
                 category = DecorCategory.Couchage, source = DecorSource.Boutique, price = 120, prestigeValue = 2,
-                comfortNeed = NeedType.Play, comfortMultiplier = 0.9f },
+                comfortNeed = NeedType.Grooming, comfortMultiplier = 0.8f },
 
             new DecorSeed { id = "gamelle_bleue", name = "Gamelle bleue", prefab = "SM_Prop_Bowl_Blue_01",
                 category = DecorCategory.Divers, source = DecorSource.Boutique, price = 45, prestigeValue = 1,

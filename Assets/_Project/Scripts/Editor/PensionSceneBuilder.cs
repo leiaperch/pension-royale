@@ -51,6 +51,7 @@ namespace PensionRoyale.EditorTools
             var needs = AssetDatabase.LoadAssetAtPath<NeedSettings>($"{SoDir}/NeedSettings.asset");
             var rooms = LoadAll<RoomDefinition>($"{SoDir}/Rooms");
             var decor = LoadAll<DecorItem>($"{SoDir}/Decor");
+            var accessories = LoadAll<DogAccessory>($"{SoDir}/Accessoires");
 
             if (dogPrefab == null || breeds == null || needs == null || rooms.Count == 0)
             {
@@ -823,6 +824,7 @@ namespace PensionRoyale.EditorTools
 
             WriteArray(so.FindProperty("roomDefinitions"), orderedRooms.ToArray());
             WriteArray(so.FindProperty("decorItems"), decor.ToArray());
+            WriteArray(so.FindProperty("accessories"), accessories.ToArray());
             WriteArray(so.FindProperty("roomAnchors"), anchors.ToArray());
             so.ApplyModifiedPropertiesWithoutUndo();
 
@@ -832,14 +834,21 @@ namespace PensionRoyale.EditorTools
             // sont relevées tout au long de la construction, mais le runner n'existe qu'à
             // la fin. Les enclos n'ont ni panneau de mur ni dalle — ils sont grillagés et
             // posés sur l'herbe — donc rien à repeindre, mais tout à décorer.
+            // L'écran d'aménagement a besoin du trio identifiant / repère / afficheur pour
+            // chaque pièce décorable. L'accueil et la salle de bain en sont exclus : sans
+            // RoomDefinition, ils n'ont pas d'état à modifier.
+            var furnishable = new List<(string RoomId, Transform Anchor, RoomFurnishing View)>();
+
             for (var i = 0; i < roomCount; i++)
             {
-                BuildFurnishing(runner, pensionRooms[i].RoomId, anchors[i], surfaces);
+                furnishable.Add((pensionRooms[i].RoomId, anchors[i],
+                    BuildFurnishing(runner, pensionRooms[i].RoomId, anchors[i], surfaces)));
             }
 
             for (var i = 0; i < kennelRooms.Count; i++)
             {
-                BuildFurnishing(runner, kennelRooms[i].RoomId, anchors[roomCount + i], surfaces);
+                furnishable.Add((kennelRooms[i].RoomId, anchors[roomCount + i],
+                    BuildFurnishing(runner, kennelRooms[i].RoomId, anchors[roomCount + i], surfaces)));
             }
 
             BuildFurnishing(runner, lobbyId, lobbyAnchor, surfaces);
@@ -939,9 +948,23 @@ namespace PensionRoyale.EditorTools
 
             var shopObject = new GameObject("Boutique");
             shopObject.transform.SetParent(canvasObject.transform, false);
-            var shop = shopObject.AddComponent<ShopUI>();
+            var shop = shopObject.AddComponent<FurnishingUI>();
             var shopSo = new SerializedObject(shop);
             shopSo.FindProperty("runner").objectReferenceValue = runner;
+            shopSo.FindProperty("cameraRig").objectReferenceValue = rig;
+            shopSo.FindProperty("worldCamera").objectReferenceValue = camera;
+
+            var roomsProperty = shopSo.FindProperty("rooms");
+            roomsProperty.arraySize = furnishable.Count;
+
+            for (var i = 0; i < furnishable.Count; i++)
+            {
+                var element = roomsProperty.GetArrayElementAtIndex(i);
+                element.FindPropertyRelative("roomId").stringValue = furnishable[i].RoomId;
+                element.FindPropertyRelative("anchor").objectReferenceValue = furnishable[i].Anchor;
+                element.FindPropertyRelative("furnishing").objectReferenceValue = furnishable[i].View;
+            }
+
             shopSo.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.MarkSceneDirty(scene);
@@ -990,13 +1013,13 @@ namespace PensionRoyale.EditorTools
         /// repère et ses surfaces. Sans lui, une décoration achetée et affectée à une pièce
         /// n'apparaît nulle part.
         /// </summary>
-        private static void BuildFurnishing(PensionRunner runner, string roomId, Transform anchor,
-            Dictionary<string, RoomSurfaces> surfaces)
+        private static RoomFurnishing BuildFurnishing(PensionRunner runner, string roomId,
+            Transform anchor, Dictionary<string, RoomSurfaces> surfaces)
         {
             if (anchor == null)
             {
                 Debug.LogWarning($"[Pension] Pas d'ancrage pour « {roomId} », aménagement non câblé.");
-                return;
+                return null;
             }
 
             var host = new GameObject("Aménagement");
@@ -1012,6 +1035,7 @@ namespace PensionRoyale.EditorTools
             WriteArray(so.FindProperty("wallRenderers"), found.Walls.ToArray());
             WriteArray(so.FindProperty("floorRenderers"), found.Floor.ToArray());
             so.ApplyModifiedPropertiesWithoutUndo();
+            return furnishing;
         }
 
         private static void WriteArray(SerializedProperty property, Object[] values)
