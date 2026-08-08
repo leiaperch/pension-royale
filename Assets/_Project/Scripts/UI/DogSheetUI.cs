@@ -124,9 +124,9 @@ namespace PensionRoyale.UI
                 return;
             }
 
-            if (runner.OutdoorDog == view)
+            if (runner.IsOutside(view))
             {
-                runner.BringBack();
+                runner.BringBack(view);
             }
             else
             {
@@ -219,9 +219,7 @@ namespace PensionRoyale.UI
             }
 
             _outdoor.gameObject.SetActive(runner.CanGoOutside);
-
-            var outside = runner.OutdoorDog == view;
-            _outdoorLabel.text = outside ? "Rentrer" : "Sortir au jardin";
+            _outdoorLabel.text = runner.IsOutside(view) ? "Rentrer" : "Sortir au jardin";
         }
 
         private void RefreshNeeds(DogInstance dog)

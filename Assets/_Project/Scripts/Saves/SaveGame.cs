@@ -36,6 +36,10 @@ namespace PensionRoyale.Saves
         [SerializeField] private DecorInventory inventory = new DecorInventory();
         [SerializeField] private ArrivalQueue queue = new ArrivalQueue();
 
+        [SerializeField, Tooltip("Les chiens qui sont au jardin. Ils y restent, y compris " +
+                                 "après avoir reposé le téléphone.")]
+        private List<string> outdoorDogIds = new List<string>();
+
         public int Version
         {
             get => version;
@@ -60,6 +64,13 @@ namespace PensionRoyale.Saves
         public List<RoomState> Rooms => rooms;
         public DecorInventory Inventory => inventory;
         public ArrivalQueue Queue => queue;
+
+        /// <summary>
+        /// Les chiens sortis au jardin. C'est un état du chien, pas une position : la
+        /// scène est reconstruite à chaque démarrage, donc le seul moyen de le retrouver
+        /// dehors est de l'avoir écrit ici.
+        /// </summary>
+        public List<string> OutdoorDogIds => outdoorDogIds;
 
         public StayRecord FindStay(string dogId)
         {

@@ -895,8 +895,18 @@ namespace PensionRoyale.EditorTools
                     new Vector3(x, 0.4f, kennelZ + kennelDepth * 0.85f), views));
             }
 
-            viewpoints.Add(MakeViewpoint("Jardin", new Vector3(0f, 3.6f, -3.2f),
-                new Vector3(0f, 0.3f, gardenZ), views));
+            // Trois points de vue et non un seul : le jardin fait vingt-quatre mètres de
+            // large, l'agility s'étale d'un bout à l'autre, et une seule vue d'ensemble
+            // rendait chaque obstacle minuscule. On le parcourt donc aux flèches, comme le
+            // reste de la pension, et le chien y garde sa taille.
+            for (var i = -1; i <= 1; i++)
+            {
+                var x = i * 7.5f;
+                var label = i < 0 ? "Jardin ouest" : i > 0 ? "Jardin est" : "Jardin";
+
+                viewpoints.Add(MakeViewpoint(label, new Vector3(x, 2.9f, -3.4f),
+                    new Vector3(x, 0.3f, gardenZ + 0.5f), views));
+            }
 
             var tour = views.gameObject.AddComponent<Menu.RoomTour>();
             var tourSo = new SerializedObject(tour);

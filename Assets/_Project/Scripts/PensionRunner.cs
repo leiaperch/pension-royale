@@ -544,16 +544,26 @@ namespace PensionRoyale
                 return;
             }
 
+            // On ne touche à rien tant qu'un écran est ouvert. La fiche se referme quand la
+            // sélection change ; ce tic, qui repasse toutes les secondes, la refermait donc
+            // une seconde après que la joueuse l'a ouverte — elle avait l'air de ne jamais
+            // s'ouvrir. Changer le chien courant sous un panneau ouvert n'a de toute façon
+            // aucun sens : il parle de celui qu'on regarde.
+            if (IsSheetOpen || IsFurnishing)
+            {
+                return;
+            }
+
             // Le point regardé, à hauteur de chien : c'est le centre de la pièce affichée.
             var camera = cameraRig.transform;
             var looked = camera.position + camera.forward * 4f;
             looked.y = 0f;
 
-            // Le jardin n'est pas une chambre et n'a pas d'occupant : c'est le chien qu'on
-            // y a sorti qui compte, sinon on arrive dehors avec son chien devant soi et
-            // aucun outil pour jouer avec lui.
-            var view = IsNearGarden(looked) && OutdoorDog != null && OutdoorDog.IsBound
-                ? OutdoorDog
+            // Le jardin n'est pas une chambre et n'a pas d'occupant : ce sont les chiens
+            // qu'on y a sortis qui comptent, sinon on arrive dehors avec ses chiens devant
+            // soi et aucun outil pour jouer avec eux.
+            var view = IsNearGarden(looked)
+                ? FindOutdoorDogNear(looked)
                 : FindDogOfNearestRoom(looked);
 
             // Aucune chambre ici : on lâche le chien précédent. Sans ça sa fiche et ses
@@ -577,10 +587,10 @@ namespace PensionRoyale
 
         // ------------------------------------------------------------------ jardin
 
-        /// <summary>Le chien sorti au jardin, null si tout le monde est rentré.</summary>
-        public DogView OutdoorDog { get; private set; }
-
         public bool CanGoOutside => gardenAnchor != null;
+
+        public bool IsOutside(DogView view) =>
+            view != null && view.IsBound && Game.Save.OutdoorDogIds.Contains(view.Instance.Id);
 
         /// <summary>
         /// Le point regardé tombe-t-il dans le jardin ? Large, parce que le jardin fait
@@ -597,30 +607,27 @@ namespace PensionRoyale
         }
 
         /// <summary>
-        /// Sort un chien au jardin, ou l'y remplace.
+        /// Sort un chien au jardin. **Il y reste**, y compris après avoir reposé le
+        /// téléphone : c'est un état écrit dans la sauvegarde, pas une position, puisque
+        /// la scène est reconstruite à chaque démarrage.
         ///
-        /// Un seul à la fois : le jardin est le seul endroit du jeu où l'on court après une
-        /// balle, et deux chiens dans le même espace se marcheraient dessus faute
-        /// d'évitement. C'est aussi ce qui rend la règle lisible — « le chien est dehors »
-        /// plutôt que « lesquels sont dehors ».
+        /// Plusieurs chiens peuvent y être ensemble — c'est le seul endroit du jeu où ils
+        /// se croisent. Ils sont répartis autour de l'ancrage plutôt qu'empilés dessus :
+        /// le déplacement est en ligne droite et sans évitement, donc deux chiens au même
+        /// point se traverseraient.
         ///
-        /// La sortie compte comme une promenade : c'est exactement la tâche « Le sortir »
-        /// que le séjour réclame, et la faire sans la compter serait avare.
+        /// La sortie compte comme la tâche « Le sortir » du séjour : la faire sans la
+        /// compter serait avare.
         /// </summary>
         public bool TakeOutside(DogView view)
         {
-            if (view == null || !view.IsBound || gardenAnchor == null)
+            if (view == null || !view.IsBound || gardenAnchor == null || IsOutside(view))
             {
                 return false;
             }
 
-            if (OutdoorDog != null && OutdoorDog != view)
-            {
-                BringBack();
-            }
-
-            OutdoorDog = view;
-            MoveTo(view, gardenAnchor.position, 2.6f);
+            Game.Save.OutdoorDogIds.Add(view.Instance.Id);
+            PlaceInGarden(view);
 
             Game.ReportCare(view.Instance.Id, StayTaskType.Walk);
             Save();
@@ -628,13 +635,11 @@ namespace PensionRoyale
             return true;
         }
 
-        /// <summary>Ramène le chien du jardin dans sa chambre.</summary>
-        public bool BringBack()
+        /// <summary>Ramène un chien du jardin dans sa chambre.</summary>
+        public bool BringBack(DogView view)
         {
-            var view = OutdoorDog;
-            OutdoorDog = null;
-
-            if (view == null || !view.IsBound)
+            if (view == null || !view.IsBound
+                || !Game.Save.OutdoorDogIds.Remove(view.Instance.Id))
             {
                 return false;
             }
@@ -646,8 +651,23 @@ namespace PensionRoyale
                 MoveTo(view, anchor.position, 1.5f);
             }
 
+            Save();
             Changed?.Invoke();
             return true;
+        }
+
+        /// <summary>
+        /// Pose un chien à sa place dans le jardin. Les places sont réparties en arc
+        /// devant l'ancrage, dans l'ordre où les chiens sont sortis, pour qu'ils ne se
+        /// posent jamais deux fois au même endroit.
+        /// </summary>
+        private void PlaceInGarden(DogView view)
+        {
+            var rank = Game.Save.OutdoorDogIds.IndexOf(view.Instance.Id);
+            var angle = -60f + rank * 40f;
+            var offset = Quaternion.Euler(0f, angle, 0f) * Vector3.forward * 2.2f;
+
+            MoveTo(view, gardenAnchor.position + offset, 2.2f);
         }
 
         /// <summary>
@@ -671,6 +691,36 @@ namespace PensionRoyale
                 wander.SetArea(position, radius);
                 wander.Resume();
             }
+        }
+
+        /// <summary>
+        /// Le chien du jardin le plus proche du point regardé. Le jardin fait toute la
+        /// largeur de la pension et plusieurs chiens peuvent y être : c'est celui qu'on a
+        /// devant soi qu'on veut, pas le premier de la liste.
+        /// </summary>
+        private DogView FindOutdoorDogNear(Vector3 point)
+        {
+            DogView best = null;
+            var bestDistance = float.MaxValue;
+
+            foreach (var dogId in Game.Save.OutdoorDogIds)
+            {
+                if (!_views.TryGetValue(dogId, out var view) || view == null || !view.IsBound)
+                {
+                    continue;
+                }
+
+                var delta = view.transform.position - point;
+                delta.y = 0f;
+
+                if (delta.sqrMagnitude < bestDistance)
+                {
+                    bestDistance = delta.sqrMagnitude;
+                    best = view;
+                }
+            }
+
+            return best;
         }
 
         /// <summary>
@@ -1036,6 +1086,15 @@ namespace PensionRoyale
                 // La coque sort du pool avec les accessoires du chien précédent : elle
                 // n'est remise en accord qu'ici, au moment où on sait enfin qui elle est.
                 RefreshAccessories(view);
+
+                // Un chien qu'on avait sorti se retrouve au jardin, pas dans sa chambre :
+                // la scène est reconstruite à chaque démarrage, donc sans ce détour il
+                // rentrerait tout seul pendant la nuit.
+                if (IsOutside(view))
+                {
+                    PlaceInGarden(view);
+                    continue;
+                }
 
                 // Le chien se promène chez lui. Le rayon reste largement en deçà de la
                 // demi-chambre : le déplacement est en ligne droite et sans évitement, et
