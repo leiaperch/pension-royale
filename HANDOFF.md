@@ -1,6 +1,6 @@
 # Passation
 
-État au 2026-08-08, 68 commits. À lire avant de reprendre.
+État au 2026-08-08, 71 commits. À lire avant de reprendre.
 
 ## L'objectif tel qu'il est maintenant posé
 
@@ -27,10 +27,17 @@ n'aurait pas donnés : les traits sans script, et la caméra arrachée hors de l
 la sélection automatique. Les deux sont corrigés et revérifiés en jeu — la caméra reste à
 2,60 m sur son point de vue, l'étagère d'outils est visible, un chien est choisi.
 
-**La suite EditMode n'a pas pu être relancée après les derniers travaux** : le pont coplay
-tombe sur son lancement, et son rapport reste sur « en cours ». Dernier chiffre confirmé :
+**LA PREMIÈRE CHOSE À FAIRE : relancer la suite EditMode.** Dernier chiffre confirmé :
 **140 réussis, 0 échec**, avant l'ajout de `AccessoryShopTests` (6 tests de plus, jamais
-exécutés). C'est la première chose à relancer.
+exécutés).
+
+Le lancement faisait tomber le pont coplay à chaque fois, quatre fois dans la journée :
+`TestRunnerApi.Execute` monopolise le fil de l'éditeur, que le pilotage à distance attend
+lui aussi pour rendre sa réponse. Les deux s'attendaient, la commande expirait, et le
+rapport restait bloqué sur « en cours » faute de rappel de fin. `EditModeTestRunner.Run`
+diffère maintenant le lancement d'une image. **Ce correctif n'a jamais été compilé** — le
+pont était déjà tombé quand je l'ai écrit. C'est la première chose à vérifier, et elle se
+vérifie en lançant les tests.
 
 L'ordre qui couvre le plus de terrain en une fois :
 
@@ -152,19 +159,37 @@ Sans ces tests, un motif faux ne planterait pas : il vendrait un accessoire invi
   par la chambre dont l'ancrage est le plus proche, et lâche le chien en quittant la pièce.
   Mesuré sur les neuf pièces : rien à l'Accueil, au Jardin ni à la Salle de bain.
 
+### L'écran est fait, et mesuré en jeu
+`UI/FurnishingUI.cs` (qui **remplace** `ShopUI.cs`, supprimé) et `UI/DecorGhost.cs`.
+Deux barres et le milieu libre : un panneau centré aurait masqué exactement la pièce qu'on
+aménage, et pendant la pose le catalogue s'efface, puisqu'il occupe la zone où l'on traîne
+le meuble.
+
+Chiffres relevés : pose à **0,0000 m** de la position attendue et 155,0° pour 155
+enregistrés ; reprise d'un objet déjà posé ; essayage d'un accessoire allumé **sans débit**
+(5035 pièces avant et après) puis éteint à l'annulation ; peinture relevée exactement aux
+teintes demandées sur 4 panneaux et 4 dalles.
+
+Deux pièges qui ne vont pas de soi, et qui sont documentés dans le code :
+- **`UIKit` pose toutes ses images en `raycastTarget = false`.** Les barres doivent donc
+  poser leur propre cible, sinon le doigt les traverse et va parler à la caméra.
+- La cible du catalogue est posée **sur le `ScrollRect`**, pas sur la racine de la
+  surface : en ancêtre, l'évènement de glissé ne descend jamais jusqu'à lui.
+
 ### Reste à faire
-1. **L'écran à deux onglets**, le vrai morceau : pose à la Sims (fantôme qui suit le doigt,
-   rotation, validation) et essayage sur le chien. Le glisser-déposer 3D existe déjà et est
-   réutilisable : `Interactions/WorldToolTray.cs`. Les briques sont toutes là.
-2. **Câbler `accessories` sur le runner** dans `PensionSceneBuilder` : le champ existe et
-   le catalogue aussi, mais le constructeur ne le remplit pas encore. Sans ça, l'étal des
-   accessoires est vide en jeu.
-3. **`MoveDecor` ne rafraîchit rien.** `PensionRooms.MoveDecor` ne lève pas `Changed` : il
-   faudra soit une méthode sur `PensionRunner` qui la lève, soit un appel direct à
-   `RoomFurnishing.Refresh()` depuis l'écran d'aménagement.
+1. **Rien de bloquant.** Ce qui suit est du confort.
+2. `RoomFurnishing` n'expose ni son `roomId` ni son ancrage, d'où un tableau rempli à la
+   main par le constructeur de scène. Deux propriétés en lecture seule supprimeraient ce
+   doublon et son risque de désynchronisation.
+3. Le fantôme de pose est borné **en dur à ±2,2 m**, la demi-pièce de 5 m.
+   `RoomDefinition` ne porte aucune dimension : une pièce d'un autre gabarit déborderait.
 4. L'accueil et la salle de bain ont un `RoomFurnishing` câblé mais **pas de
    `RoomDefinition`**, donc pas d'état : ils resteront inertes tant qu'on ne leur en donne
    pas une. Rien à refaire côté scène ce jour-là.
+5. **Rien de l'écran n'a été vu à l'image.** La mise en page — chevauchements, lisibilité
+   des fiches, contraste de l'onglet actif — n'est validée que par ses coordonnées. Et le
+   geste réel au doigt n'a jamais tourné : aucune image ne s'écoule pendant un relevé par
+   script.
 
 ### Deux choses vues et non expliquées
 - **Au tout premier lancement, la partie est partie seule dans la scène `Bain`**, sans

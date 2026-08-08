@@ -25,17 +25,32 @@ namespace PensionRoyale.Tests
         private static TestRunnerApi _api;
         private static Report _report;
 
+        /// <summary>
+        /// Lance la suite, et rend la main **avant** qu'elle démarre.
+        ///
+        /// `Execute` monopolise le fil de l'éditeur le temps du run. Appelé directement
+        /// depuis le pilotage à distance, qui attend lui aussi ce fil pour rendre sa
+        /// réponse, les deux s'attendent : la commande expire, le pont tombe, et le
+        /// rapport reste bloqué sur « en cours » parce que le rappel de fin n'a jamais pu
+        /// s'exécuter. C'est arrivé quatre fois dans la même journée.
+        ///
+        /// On diffère donc d'une image : l'appelant reçoit son chemin tout de suite, la
+        /// suite tourne ensuite, et le fichier se lit quand il est prêt.
+        /// </summary>
         [MenuItem("Pension Royale/Lancer les tests")]
         public static string Run()
         {
             File.WriteAllText(ReportPath, "en cours");
+            EditorApplication.delayCall += Launch;
+            return ReportPath;
+        }
 
+        private static void Launch()
+        {
             _api = ScriptableObject.CreateInstance<TestRunnerApi>();
             _report = new Report();
             _api.RegisterCallbacks(_report);
             _api.Execute(new ExecutionSettings(new Filter { testMode = TestMode.EditMode }));
-
-            return ReportPath;
         }
 
         private class Report : ICallbacks
