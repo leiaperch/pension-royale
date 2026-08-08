@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PensionRoyale.Breeding;
 using PensionRoyale.Dogs;
 using UnityEngine;
 
@@ -14,10 +15,14 @@ namespace PensionRoyale.UI
     /// tenté dix portées pour une robe qui n'était pas dans le tirage.
     ///
     /// Tout ce qui suit est **compté sur le code de la fabrique**, jamais déduit de la
-    /// génétique scolaire. En particulier : ce n'est pas du mendélien dominant/récessif.
-    /// La fabrique tire un gène chez chaque parent, puis tire lequel des deux s'exprime ;
-    /// les quatre gènes parentaux ont donc **chacun une chance sur quatre** d'être la robe
-    /// visible. Deux porteurs Aa × Aa ne donnent donc pas 25 % de « a » mais 50 %.
+    /// génétique scolaire — et la première version de ce fichier a servi à ça : elle
+    /// annonçait 50 % là où la fabrique tirait au sort le gène exprimé, ce qui ne faisait
+    /// aucune dominance. La mesure a fait corriger la fabrique, pas l'affichage.
+    ///
+    /// La règle en vigueur : un gène tiré chez chaque parent, puis **le plus dominant des
+    /// deux s'exprime**, l'ordre des robes de la race étant l'ordre de dominance. On ne la
+    /// recopie pas ici, on appelle <see cref="PuppyFactory.DominantOf"/> — une règle
+    /// écrite à deux endroits est une règle qui divergera.
     /// </summary>
     public static class LitterOutlook
     {
@@ -70,14 +75,20 @@ namespace PensionRoyale.UI
         /// Les robes possibles du chiot et leurs probabilités, les plus probables d'abord.
         ///
         /// Compté sur <c>PuppyFactory.Create</c> : un gène tiré chez la mère (dominant ou
-        /// récessif, à pile ou face), un chez le père, puis un tirage décide lequel des
-        /// deux s'exprime. Chacune des quatre branches vaut donc 1/4, et deux gènes égaux
-        /// s'additionnent.
+        /// récessif, à pile ou face), un chez le père, de même. Ce sont donc **les quatre
+        /// couples** qui sont équiprobables, à 1/4 chacun — et non les quatre gènes. La
+        /// robe visible de chaque couple est le plus dominant des deux, et plusieurs
+        /// couples retombent en général sur la même robe : c'est exactement ce qui fait
+        /// qu'une robe cachée derrière deux parents identiques ne ressort qu'une fois sur
+        /// quatre.
+        ///
+        /// L'ordre des deux opérations n'est pas indifférent : la dominance se joue sur
+        /// l'indice **brut**, et c'est seulement l'affichage qui le replie modulo la liste
+        /// de robes. C'est ce que fait la fabrique, dans cet ordre, et un gène venu d'un
+        /// père d'une autre race ne se comporte pas pareil si on l'inverse.
         ///
         /// <paramref name="coatCount"/> est le nombre de robes de la race **du chiot**,
-        /// c'est-à-dire celle de la mère : la fabrique garde l'indice brut, mais l'affichage
-        /// le ramène modulo la liste de sa race. Sans ce repli, un gène venu d'un père
-        /// d'une autre race afficherait une robe qui n'existe pas.
+        /// c'est-à-dire celle de la mère.
         /// </summary>
         public static List<CoatChance> Coats(DogInstance mother, DogInstance father, int coatCount)
         {
@@ -88,19 +99,19 @@ namespace PensionRoyale.UI
                 return chances;
             }
 
-            var genes = new[]
-            {
-                mother.CoatDominant, mother.CoatRecessive,
-                father.CoatDominant, father.CoatRecessive
-            };
+            var fromMother = new[] { mother.CoatDominant, mother.CoatRecessive };
+            var fromFather = new[] { father.CoatDominant, father.CoatRecessive };
 
             var tally = new Dictionary<int, float>();
 
-            for (var i = 0; i < genes.Length; i++)
+            foreach (var m in fromMother)
             {
-                var visible = Mathf.Abs(genes[i]) % coatCount;
-                tally.TryGetValue(visible, out var already);
-                tally[visible] = already + 0.25f;
+                foreach (var f in fromFather)
+                {
+                    var visible = Mathf.Abs(PuppyFactory.DominantOf(m, f)) % coatCount;
+                    tally.TryGetValue(visible, out var already);
+                    tally[visible] = already + 0.25f;
+                }
             }
 
             foreach (var entry in tally)
