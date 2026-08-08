@@ -91,6 +91,32 @@ namespace PensionRoyale.EditorTools
                         }
                     }
 
+                    // Et la sortie : le chien ressort à l'opposé, à la même distance. Un
+                    // agrès collé à la clôture serait abordable et pourtant infranchissable,
+                    // ce qui donnerait un chien qui saute dans une barrière.
+                    var exits = 0;
+
+                    foreach (var lane in lanes)
+                    {
+                        var from = anchor.transform.position + new Vector3(lane, 0f, 0f);
+                        var away = from - spot.transform.position;
+                        away.y = 0f;
+
+                        var stop = MuzzleReach + spot.ExtraStandoff;
+                        var entry = spot.transform.position + away.normalized * stop;
+                        var exit = spot.transform.position - away.normalized * stop;
+
+                        body.transform.position = exit;
+
+                        // Depuis la sortie vers l'entrée en passant au ras de l'agrès :
+                        // c'est le demi-trajet d'après, celui qui ramène le chien.
+                        if (DogNavigation.PathIsClear(body.transform, exit,
+                                exit + (entry - exit).normalized * 0.6f))
+                        {
+                            exits++;
+                        }
+                    }
+
                     var volume = collider != null
                         ? $"{collider.bounds.size.x:0.0}×{collider.bounds.size.z:0.0} m"
                         : "SANS VOLUME";
@@ -101,7 +127,12 @@ namespace PensionRoyale.EditorTools
                             ? "AUCUNE PLACE N'Y MÈNE"
                             : $"{reachable}/{lanes.Length} places y mènent en ligne droite";
 
-                    report.AppendLine($"  {spot.DisplayName,-22} volume {volume,-12} {verdict}");
+                    var landing = exits == 0
+                        ? "  SORTIE BOUCHÉE"
+                        : $", {exits}/{lanes.Length} sorties dégagées";
+
+                    report.AppendLine($"  {spot.DisplayName,-22} volume {volume,-12} " +
+                                      $"saut {spot.CrossHeight:0.00} m  {verdict}{landing}");
                 }
             }
             finally

@@ -719,7 +719,10 @@ namespace PensionRoyale.EditorTools
             // d'herbe cassent l'uniformité du plan : c'est elle qui faisait « vide »,
             // bien plus que le manque de gros objets.
             MakePlaySpot("SM_Prop_Pool_Child_01", "la pataugeoire",
-                new Vector3(0f, 0f, gardenZ - 1.2f), 0f, garden, standoff: 0.6f,
+                // 1,10 m de recul : la pataugeoire fait 2,10 m de large, et à 0,60 le
+                // point de sortie du franchissement retombait dans sa propre margelle.
+                // Le chien aurait fini sa traversée dans le rebord.
+                new Vector3(0f, 0f, gardenZ - 1.2f), 0f, garden, standoff: 1.1f,
                 height: 0f);
             Place("SM_Prop_Outdoor_Table_01", new Vector3(-11.5f, 0f, gardenZ - 1.8f), 15f, garden);
 

@@ -2676,6 +2676,7 @@ GameObject:
   - component: {fileID: 3886232707606158283}
   - component: {fileID: 6285417559930683824}
   - component: {fileID: 4245009990852778873}
+  - component: {fileID: 1665506020462170177}
   - component: {fileID: 3793991707890585035}
   m_Layer: 0
   m_Name: Dog
@@ -2767,6 +2768,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   pauseRange: {x: 2.5, y: 7}
   runChance: 0
+--- !u!114 &1665506020462170177
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1261704950819547851}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f65fbe1f1e2015e4e9ad9a56c710f908, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  speed: 3.6
+  turnSpeed: 360
 --- !u!136 &3793991707890585035
 CapsuleCollider:
   m_ObjectHideFlags: 0
