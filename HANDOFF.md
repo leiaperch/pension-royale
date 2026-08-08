@@ -1,6 +1,6 @@
 # Passation
 
-État au 2026-08-08, 82 commits. À lire avant de reprendre.
+État au 2026-08-08, 84 commits. À lire avant de reprendre.
 
 ## En un coup d'œil
 
@@ -19,8 +19,9 @@ le séjour, on encaisse, on décore, on agrandit, on accouple deux résidents.
    `AccessoryShopTests` (6) et `BreedingTests` (13). Ces 19 n'ont **jamais été exécutés**.
 2. **Jouer une partie.** Presque tout ce qui suit est vérifié par mesure et par script,
    très peu à l'image.
-3. **Les chiens traversent les objets** — le seul reproche de l'utilisatrice resté sans
-   réponse. Voir « Ce qui reste ».
+3. **Regarder un chien se promener.** Il ne traverse plus rien — contrôlé sur quarante
+   trajets tirés, chambre et jardin — mais ça n'a **jamais été vu à l'image**, et le
+   contournement est ce qui se voit le plus dans le jeu. Reste à savoir s'il est joli.
 
 ## Ce qui a été mesuré et ne doit pas se refaire à l'œil
 
@@ -35,6 +36,9 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
 | Échelle du chien | golden/husky = **2,05 m de long**, soit le double du réel. Assumé, voir `docs/DECISIONS.md` | `BreedDefinition.GetScale` |
 | Prestige atteignable | **14 points achetables** pour 790 pièces, **8 emplacements** au départ. `chenil_02` en demande 10 : jouable, sans marge | `ContentSeeder` |
 | Génétique | deux porteurs sortent la robe cachée **une fois sur quatre**, écart 0,0002 sur 20 000 tirages | `PuppyFactory`, `LitterOutlook` |
+| Seuil d'obstacle | 45 cm. En dessous : tapis 6, frisbee 5, gamelle 8, balle 10, panier 38 — tout ça se marche dessus. Au-dessus : pot 77, niche 1,55, lampe 1,72, armoire 2,11 | `DogNavigation.MinObstacleHeight` |
+| Évitement | 40 trajets tirés, graine fixe : **aucune traversée, aucun abandon**, en chambre à 2 m de rayon comme au jardin à 4,5 m et 3,2 m/s | `NavigationProbe` |
+| Rayon de braquage | vitesse ÷ vitesse de rotation : **0,31 m** en marchant, **0,76 m** au galop — soit plus que les 45 cm du seuil d'arrivée, d'où la reprise en ligne droite du dernier mètre | `DogAgent.ApproachDistance` |
 
 ## Les pièges déjà payés
 
@@ -78,6 +82,21 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
   reconstruction, sinon on mesure la scène d'avant.
 - Les matériaux Synty utilisent leur propre shader : la texture est `_Albedo_Map`, la
   teinte `_BaseColor`. Ni `mainTexture` ni `_BaseMap` ne les trouvent.
+- **Un balayage de sphère qui démarre dans un volume rend une distance nulle dans toutes
+  les directions.** Donc aucune direction préférable à une autre, donc un chien figé contre
+  son mur — et ça arrive dès qu'on longe une cloison d'un peu près. Les moustaches sont
+  des **rayons**, pour cette raison : un rayon part d'un point, et ce point n'est dans un
+  mur que si le chien l'est aussi.
+- **Un rayon lancé depuis l'intérieur d'un volume n'en rapporte pas les faces arrière.**
+  Un chien qui a réussi à entrer dans une cloison en ressort donc tranquillement de
+  l'autre côté, sans jamais rien voir : le sondage ne sert plus à rien une fois dedans.
+  D'où le pas borné par la distance libre — **l'évitement ne suffit pas, il faut empêcher
+  d'entrer**.
+- **Les volumes de préhension ne sont pas des meubles.** Celui de la gamelle fait 50 cm de
+  haut pour qu'on la vise au doigt sur un téléphone, alors que la gamelle en fait 8. Posé
+  solide, l'évitement y voyait une armoire et le chien refusait d'approcher sa propre
+  gamelle. Il est désormais **déclencheur** : la désignation au doigt les traverse
+  (`queriesHitTriggers` vaut vrai et personne n'y touche), le sondage les ignore.
 
 ### Ce projet — des règles qui ne se devinent pas
 
@@ -98,11 +117,10 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
 
 ## Ce qui reste, par ordre
 
-1. **Les chiens traversent les objets, et ne jouent avec rien.** Le seul reproche resté
-   sans réponse. Ce sont **deux chantiers distincts** : l'évitement (le déplacement est une
-   ligne droite sans aucune notion d'obstacle) et le gameplay (viser un obstacle, sauter,
-   contourner les poteaux, monter la rampe). Le jardin porte déjà un parcours d'agility
-   complet qui n'est que du décor.
+1. **Les chiens ne jouent avec rien.** L'évitement est fait — c'était la moitié du
+   reproche — mais le gameplay reste entier : viser un obstacle, sauter, slalomer entre
+   les poteaux, monter la rampe. Le jardin porte un parcours d'agility complet qui n'est
+   toujours que du décor, et qui sert pour l'instant d'obstacles à contourner.
 2. **Les mini-jeux du jardin.** Même sujet, versant règles : ni parcours, ni chronomètre,
    ni score.
 3. **Les stades de croissance des chiots** (GDD §4.6) : chiot, jeune, adulte. Aujourd'hui
@@ -120,8 +138,14 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
 ## Ce qui n'a jamais été vu à l'image
 
 À peu près tout ce qui a été fait le 7 et le 8 août est vérifié **par script** — composants
-présents, références câblées, positions mesurées, probabilités comptées — et très peu à
-l'écran. Le mode Play tue le pont, et une seule capture d'UI passe par session.
+présents, références câblées, positions mesurées, probabilités comptées, trajectoires
+rejouées — et très peu à l'écran. Le mode Play tue le pont, et une seule capture d'UI
+passe par session.
+
+L'évitement est le cas le plus criant : il est mesuré de près, et **personne n'a encore vu
+un chien contourner quoi que ce soit**. Ce qu'un chiffre ne dit pas : si le contournement
+se lit comme une décision ou comme une glissade, si le chien s'écarte trop tôt, s'il
+oscille en approchant d'un mur.
 
 Restent laids et non traités : le tapis beige sur sol beige, la cabine de douche du bain
 rendue en pavé gris opaque, et les murs d'un bleu franc jamais confronté à la référence.
@@ -139,7 +163,20 @@ rendue en pavé gris opaque, et les murs d'un bleu franc jamais confronté à la
 Sondes de diagnostic, dans `Scripts/Editor/` : `FadeProbe` (le fondu d'animation, hors
 jeu), `RootMotionAudit` (déplacement racine des clips), `AnimAudit` (états et transitions),
 `RayProbe` (ce que le doigt touche), `GardenFraming` (trous dans le cadre), `TickProbe`
-(le temps s'écoule-t-il).
+(le temps s'écoule-t-il), `ObstacleProbe` (ce qui porte un collider, et à quelle hauteur),
+`NavigationProbe` (les chiens traversent-ils encore).
+
+`NavigationProbe` mérite un mot, parce qu'elle contourne le principal handicap du projet :
+le mode Play tue le pont, donc on ne peut pas regarder un chien marcher. Elle **rejoue
+l'intégration de `DogAgent` à la main**, à pas fixe, en mode édition. Deux règles à tenir
+si on la modifie : elle doit rester le miroir exact de la boucle de `DogAgent` — sinon
+elle contrôle un jeu qui n'existe pas — et son verdict ne doit **rien** emprunter au code
+testé. L'évitement travaille au rayon, le verdict travaille sur les boîtes englobantes.
+Un contrôle qui réutilise la fonction qu'il vérifie ne vérifie rien.
+
+Ces boîtes sont d'ailleurs plus grosses que les objets : celle d'une niche à toit pentu a
+les coins vides. Quelques centimètres d'« enfoncement » sur un objet rond ne sont pas
+forcément visibles ; une traversée franche, si.
 
 Le pilotage à distance passe par `execute_script` de coplay, sur un fichier contenant une
 classe avec une méthode `public static Execute()`.
