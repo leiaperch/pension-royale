@@ -80,6 +80,24 @@ namespace PensionRoyale.EditorTools
                         Run(body.transform, course.from, course.to, obstacles, steered: true));
                 }
 
+                // Le trajet dont l'utilisatrice se plaint : le chien appelé à sa gamelle.
+                // L'ancrage est au milieu de la chambre, la gamelle bleue contre le mur, et
+                // le point d'usage est 55 cm devant elle. On l'essaie sous quatre caps de
+                // départ, parce que c'est là que se joue le « pas direct ».
+                report.AppendLine();
+                report.AppendLine("=== Ancrage → point d'usage de la gamelle, selon le cap " +
+                                  "de départ ===");
+
+                var anchor = new Vector3(-7.4f, 0f, 2.1f);
+                var bowl = new Vector3(-9f, 0f, 1.35f);
+
+                foreach (var facing in new[] { 0f, 90f, 180f, -90f })
+                {
+                    report.AppendLine($"  départ à {facing,4:0}° : " +
+                        Run(body.transform, anchor, bowl, obstacles, steered: true,
+                            facing: facing));
+                }
+
                 report.AppendLine();
                 report.AppendLine(Wander(body.transform, "Chambre d'accueil",
                     new Vector3(-7.4f, 0f, 2.1f), 2f, WalkSpeed, obstacles));
@@ -182,18 +200,23 @@ namespace PensionRoyale.EditorTools
         /// <summary>Ce qu'un trajet rejoué apprend.</summary>
         private readonly struct Trial
         {
-            public Trial(bool arrived, float seconds, float penetration, string culprit)
+            public Trial(bool arrived, float seconds, float penetration, string culprit,
+                float detour)
             {
                 Arrived = arrived;
                 Seconds = seconds;
                 Penetration = penetration;
                 Culprit = culprit;
+                Detour = detour;
             }
 
             public bool Arrived { get; }
             public float Seconds { get; }
             public float Penetration { get; }
             public string Culprit { get; }
+
+            /// <summary>Chemin parcouru rapporté à la distance à vol d'oiseau. 1 = tout droit.</summary>
+            public float Detour { get; }
 
             public override string ToString()
             {
@@ -202,7 +225,7 @@ namespace PensionRoyale.EditorTools
                     : "propre";
 
                 return Arrived
-                    ? $"arrivé en {Seconds:0.0} s, {verdict}"
+                    ? $"arrivé en {Seconds:0.0} s, chemin ×{Detour:0.00}, {verdict}"
                     : $"PAS ARRIVÉ en {Seconds:0.0} s, {verdict}";
             }
         }
@@ -212,14 +235,20 @@ namespace PensionRoyale.EditorTools
         /// un obstacle.
         /// </summary>
         private static Trial Run(Transform body, Vector3 from, Vector3 to,
-            List<(Bounds bounds, string name)> obstacles, bool steered, float cruise = WalkSpeed)
+            List<(Bounds bounds, string name)> obstacles, bool steered, float cruise = WalkSpeed,
+            float facing = 0f)
         {
             body.position = from;
             body.localScale = Vector3.one;
 
             var direction = to - from;
             direction.y = 0f;
-            body.rotation = Quaternion.LookRotation(direction);
+
+            // Le cap de départ compte, et c'est un piège dans lequel cette sonde est
+            // tombée : partir déjà face à sa cible cache tout ce qui se passe au démarrage.
+            // Un chien appelé à sa gamelle a une chance sur deux d'être de dos.
+            body.rotation = Quaternion.LookRotation(
+                Quaternion.Euler(0f, facing, 0f) * direction);
 
             var speed = 0f;
             var time = 0f;
@@ -227,6 +256,11 @@ namespace PensionRoyale.EditorTools
             var worstName = "-";
             var worstTime = 0f;
             var arrived = false;
+
+            // Le chemin réellement parcouru, à comparer à la distance à vol d'oiseau.
+            // C'est ce rapport qui dit si le chien va « direct » à sa gamelle.
+            var walked = 0f;
+            var direct = Vector3.Distance(from, to);
 
             while (time < MaxSeconds)
             {
@@ -244,20 +278,13 @@ namespace PensionRoyale.EditorTools
 
                 var wanted = toTarget / remaining;
                 var clearance = remaining;
-                var straightToTarget = !steered;
+                var straightToTarget = true;
 
                 if (steered)
                 {
-                    if (remaining < ApproachDistance)
-                    {
-                        clearance = DogNavigation.ClearanceAhead(body, wanted, remaining);
-                        straightToTarget = clearance >= remaining;
-                    }
-
-                    if (!straightToTarget)
-                    {
-                        wanted = DogNavigation.Steer(body, wanted, remaining, out clearance);
-                    }
+                    wanted = DogNavigation.Steer(body, wanted, remaining, out clearance,
+                        out var deviated);
+                    straightToTarget = !deviated;
                 }
 
                 if (wanted.sqrMagnitude > 0.0001f)
@@ -274,9 +301,13 @@ namespace PensionRoyale.EditorTools
                     ? DogNavigation.Advance(clearance, speed * Dt)
                     : speed * Dt;
 
+                var before = body.position;
+
                 body.position = straightToTarget
                     ? Vector3.MoveTowards(body.position, to, step)
                     : body.position + body.forward * step;
+
+                walked += Vector3.Distance(before, body.position);
 
                 var culprit = worstName;
                 var penetration = Penetration(body.position, obstacles, ref culprit);
@@ -289,7 +320,12 @@ namespace PensionRoyale.EditorTools
                 }
             }
 
-            return new Trial(arrived, time, worstPenetration, worstName);
+            // Rapporté à ce qu'il y avait à parcourir, et non à la distance entre les deux
+            // points : le trajet s'arrête à 45 cm de la cible, ce qui suffit à faire
+            // passer une ligne droite pour un raccourci.
+            var owed = Mathf.Max(0.01f, direct - ArriveDistance);
+
+            return new Trial(arrived, time, worstPenetration, worstName, walked / owed);
         }
 
         /// <summary>

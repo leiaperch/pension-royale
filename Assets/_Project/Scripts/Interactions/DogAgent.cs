@@ -40,13 +40,6 @@ namespace PensionRoyale.Interactions
                                  "l'air de patiner au démarrage.")]
         private float acceleration = 4f;
 
-        /// <summary>
-        /// En deçà, on vise la cible directement au lieu de suivre son cap. Une distance
-        /// où plus aucun obstacle ne peut s'intercaler, le sondage étant lui-même borné
-        /// par la distance restante.
-        /// </summary>
-        private const float ApproachDistance = 1f;
-
         private DogView _view;
         private Coroutine _routine;
 
@@ -133,27 +126,20 @@ namespace PensionRoyale.Interactions
 
                 // Le cap voulu, puis le cap possible. Les deux se confondent tant que
                 // rien ne barre la route, ce qui est le cas courant.
-                // En fin de course on vise la cible directement, pour ne pas tourner
-                // autour d'elle (voir plus bas) — mais seulement si la ligne droite est
-                // libre. Sinon on continue de contourner : un chien qui rejoint sa gamelle
-                // à un mètre d'un pot de fleurs doit encore passer à côté du pot.
+                // Tant que la voie est libre, le chien glisse vers sa cible comme il l'a
+                // toujours fait : il se tourne en marchant, mais il ne s'en écarte pas.
+                // C'est seulement pendant un contournement qu'il avance là où il regarde,
+                // sans quoi le détour n'aurait aucun effet sur sa position.
                 var direction = Vector3.zero;
                 var clearance = remaining;
-                var straightToTarget = false;
+                var straightToTarget = true;
 
                 if (remaining > 0.0001f)
                 {
-                    var heading = toTarget / remaining;
+                    direction = DogNavigation.Steer(transform, toTarget / remaining, remaining,
+                        out clearance, out var deviated);
 
-                    if (remaining < ApproachDistance)
-                    {
-                        clearance = DogNavigation.ClearanceAhead(transform, heading, remaining);
-                        straightToTarget = clearance >= remaining;
-                    }
-
-                    direction = straightToTarget
-                        ? heading
-                        : DogNavigation.Steer(transform, heading, remaining, out clearance);
+                    straightToTarget = !deviated;
                 }
 
                 if (direction.sqrMagnitude > 0.0001f)
@@ -182,15 +168,10 @@ namespace PensionRoyale.Interactions
                 // n'avait ni départ ni arrivée, seulement un interrupteur.
                 speed = Mathf.MoveTowards(speed, wanted, acceleration * Time.deltaTime);
 
-                // On avance là où l'on regarde, et non vers la cible : sinon le
-                // contournement n'aurait aucun effet sur la position, le chien pivoterait
-                // en glissant vers l'obstacle.
-                //
-                // Sauf en fin de course, où l'on reprend la ligne droite. Le rayon de
-                // braquage vaut la vitesse divisée par la vitesse de rotation : 0,31 m en
-                // marchant, mais 0,76 m au galop, soit plus que les 45 cm du seuil
-                // d'arrivée. Un chien lancé tournerait donc autour de sa balle sans jamais
-                // l'atteindre, jusqu'au temps mort.
+                // Pendant un contournement, on avance là où l'on regarde : autrement le
+                // détour n'aurait aucun effet sur la position, le chien pivoterait en
+                // glissant vers l'obstacle. Le reste du temps il vise sa cible, et c'est
+                // ce qui lui donne l'air d'aller droit quelque chose.
                 //
                 // Et le pas est borné par ce qui est libre devant : sans ça, un chien
                 // acculé finit par entrer dans la cloison, et un rayon lancé de l'intérieur

@@ -83,16 +83,25 @@ namespace PensionRoyale.Interactions
         /// arrière, donc il ressort tranquillement de l'autre côté. C'est exactement le
         /// bogue qu'on prétendait corriger, déplacé d'un cran.
         /// </param>
+        /// <param name="deviated">
+        /// Vrai quand il a fallu s'écarter du cap voulu. L'appelant s'en sert pour choisir
+        /// comment avancer : tant que rien ne barre la route, il doit glisser vers sa
+        /// cible comme avant tout ceci. Avancer là où l'on regarde n'a de sens **que**
+        /// pendant un contournement ; le reste du temps, ça fait décrire un arc au chien
+        /// qui part de dos, et il n'a plus l'air d'aller droit à sa gamelle.
+        /// </param>
         public static Vector3 Steer(Transform body, Vector3 desired, float remaining,
-            out float clearance)
+            out float clearance, out bool deviated)
         {
             var origin = body.position + Vector3.up * (ProbeHeight * body.localScale.y);
             var range = Mathf.Min(LookAhead, Mathf.Max(0.25f, remaining));
 
             clearance = Clearance(body, origin, desired, range);
+            deviated = true;
 
             if (clearance >= range)
             {
+                deviated = false;
                 return desired;
             }
 
