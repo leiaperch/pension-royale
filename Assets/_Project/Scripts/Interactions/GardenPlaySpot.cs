@@ -32,6 +32,23 @@ namespace PensionRoyale.Interactions
                                  "passage se rate du regard, trois lassent.")]
         private int repeats = 2;
 
+        [SerializeField, Tooltip("L'axe de franchissement, en local. C'est par là qu'on " +
+                                 "traverse : perpendiculairement à une haie, dans la " +
+                                 "longueur d'un tunnel ou d'une rangée de piquets.")]
+        private Vector3 crossAxis = Vector3.forward;
+
+        [SerializeField, Tooltip("De combien le trajet dépasse l'agrès de chaque côté. " +
+                                 "Mesuré sur son emprise, plus la portée du museau.")]
+        private float crossSpan = 1.5f;
+
+        [SerializeField, Tooltip("Amplitude du zigzag, en mètres. Seuls les piquets en " +
+                                 "ont un : c'est ce qui fait un slalom plutôt qu'une " +
+                                 "traversée en ligne droite, donc à travers les piquets.")]
+        private float weave;
+
+        [SerializeField, Tooltip("Nombre de passages d'un côté à l'autre pendant le slalom.")]
+        private int weaveCount;
+
         public string DisplayName => displayName;
 
         public float ExtraStandoff => extraStandoff;
@@ -40,13 +57,49 @@ namespace PensionRoyale.Interactions
 
         public int Repeats => Mathf.Max(1, repeats);
 
-        public void Configure(string label, float standoff = 0f, float height = 0.9f,
-            int passes = 2)
+        public float Weave => weave;
+
+        public int WeaveCount => weaveCount;
+
+        /// <summary>
+        /// Les deux bouts du franchissement, du côté où se tient le chien.
+        ///
+        /// Le côté n'est pas indifférent : on saute une haie du côté où l'on est, pas en
+        /// faisant le tour. On projette donc la position du chien sur l'axe pour savoir
+        /// par quel bout il entre.
+        /// </summary>
+        public void GetCrossing(Vector3 from, out Vector3 entry, out Vector3 exit)
+        {
+            var axis = transform.TransformDirection(crossAxis);
+            axis.y = 0f;
+            axis = axis.sqrMagnitude > 0.0001f ? axis.normalized : transform.forward;
+
+            var toDog = from - transform.position;
+            toDog.y = 0f;
+
+            // Du côté du chien : sinon il traverserait l'agrès pour aller se placer
+            // derrière avant de le franchir en revenant, ce qui n'a aucun sens et lui
+            // ferait justement traverser ce qu'on veut lui faire franchir.
+            if (Vector3.Dot(toDog, axis) < 0f)
+            {
+                axis = -axis;
+            }
+
+            entry = transform.position + axis * crossSpan;
+            exit = transform.position - axis * crossSpan;
+        }
+
+        public void Configure(string label, float standoff, float height, int passes,
+            Vector3 axis, float span, float weaveAmplitude = 0f, int weaves = 0)
         {
             displayName = label;
             extraStandoff = standoff;
             crossHeight = height;
             repeats = passes;
+            crossAxis = axis;
+            crossSpan = span;
+            weave = weaveAmplitude;
+            weaveCount = weaves;
         }
     }
 }

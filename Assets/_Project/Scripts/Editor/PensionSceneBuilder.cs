@@ -647,9 +647,11 @@ namespace PensionRoyale.EditorTools
             // La hauteur de saut dit ce qu'on fait de l'agrès : on saute une haie, on
             // traverse un tunnel à plat, on gravit une rampe.
             MakePlaySpot("SM_Prop_Obstacle_Jump_01", "la haie",
-                new Vector3(-6.2f, 0f, gardenZ + 0.4f), 8f, garden, height: 0.95f);
+                new Vector3(-6.2f, 0f, gardenZ + 0.4f), 8f, garden, height: 0.95f,
+                crossLengthwise: false);
             MakePlaySpot("SM_Prop_Obstacle_Poles_01", "le slalom",
-                new Vector3(-2.2f, 0f, gardenZ - 1.4f), 0f, garden, height: 0f, passes: 1);
+                new Vector3(-2.2f, 0f, gardenZ - 1.4f), 0f, garden, height: 0f, passes: 1,
+                weaves: 5);
             MakePlaySpot("SM_Prop_Obstacle_TubeJump_01", "le tunnel",
                 new Vector3(2.2f, 0f, gardenZ + 0.6f), -6f, garden, standoff: 0.4f,
                 height: 0f);
@@ -1764,7 +1766,7 @@ namespace PensionRoyale.EditorTools
         /// </summary>
         private static void MakePlaySpot(string prefabName, string label, Vector3 position,
             float rotationY, Transform parent, float standoff = 0f, float height = 0.9f,
-            int passes = 2)
+            int passes = 2, bool crossLengthwise = true, int weaves = 0)
         {
             var instance = Place(prefabName, position, rotationY, parent);
 
@@ -1778,7 +1780,79 @@ namespace PensionRoyale.EditorTools
             box.center = new Vector3(0f, 0.7f, 0f);
             box.isTrigger = true;
 
-            instance.AddComponent<GardenPlaySpot>().Configure(label, standoff, height, passes);
+            // L'axe de franchissement se mesure sur l'agrès, il ne se décrète pas.
+            //
+            // On relève l'emprise de l'objet dans ses deux directions horizontales, et le
+            // sens dépend de ce qu'on en fait : une haie se saute **en travers** de sa
+            // barre, donc dans sa petite dimension ; un tunnel, une rampe et une rangée de
+            // piquets se parcourent dans leur longueur. Sans ça, le chien sautait dans
+            // l'axe d'où il venait, c'est-à-dire n'importe où — le long de la haie une
+            // fois sur deux.
+            Measure(instance, out var alongRight, out var alongForward);
+
+            var lengthwise = alongRight > alongForward;
+            var useRight = crossLengthwise ? lengthwise : !lengthwise;
+
+            var axis = useRight ? Vector3.right : Vector3.forward;
+            var extent = useRight ? alongRight : alongForward;
+
+            // Le trajet dépasse l'agrès de sa demi-emprise, plus la portée du museau et un
+            // peu d'élan : le chien doit partir de devant et atterrir après, pas au ras.
+            var span = extent * 0.5f + 0.76f + 0.5f + standoff;
+
+            instance.AddComponent<GardenPlaySpot>().Configure(label, standoff, height,
+                passes, axis, span, weaves > 0 ? 0.5f : 0f, weaves);
+        }
+
+        /// <summary>
+        /// L'emprise d'un objet dans ses deux directions horizontales locales, mesurée sur
+        /// ses rendus. Les bornes du monde ne suffisent pas : les agrès sont posés de
+        /// biais, et une boîte alignée sur les axes du monde surestime toujours l'objet
+        /// qu'elle entoure.
+        /// </summary>
+        private static void Measure(GameObject instance, out float alongRight,
+            out float alongForward)
+        {
+            alongRight = 0f;
+            alongForward = 0f;
+
+            var right = instance.transform.right;
+            var forward = instance.transform.forward;
+            var centre = instance.transform.position;
+
+            var minR = float.MaxValue;
+            var maxR = float.MinValue;
+            var minF = float.MaxValue;
+            var maxF = float.MinValue;
+
+            foreach (var renderer in instance.GetComponentsInChildren<Renderer>())
+            {
+                var bounds = renderer.bounds;
+
+                for (var i = 0; i < 8; i++)
+                {
+                    var corner = new Vector3(
+                        (i & 1) == 0 ? bounds.min.x : bounds.max.x,
+                        (i & 2) == 0 ? bounds.min.y : bounds.max.y,
+                        (i & 4) == 0 ? bounds.min.z : bounds.max.z);
+
+                    var local = corner - centre;
+
+                    var r = Vector3.Dot(local, right);
+                    var f = Vector3.Dot(local, forward);
+
+                    minR = Mathf.Min(minR, r);
+                    maxR = Mathf.Max(maxR, r);
+                    minF = Mathf.Min(minF, f);
+                    maxF = Mathf.Max(maxF, f);
+                }
+            }
+
+            if (minR <= maxR)
+            {
+                alongRight = maxR - minR;
+                alongForward = maxF - minF;
+            }
         }
 
         /// <summary>

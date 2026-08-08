@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using PensionRoyale.Core;
 using PensionRoyale.Dogs;
@@ -607,91 +608,113 @@ namespace PensionRoyale
                 return;
             }
 
-            var called = 0;
+            var team = new List<DogView>();
 
             foreach (var dogId in Game.Save.OutdoorDogIds)
             {
-                if (!_views.TryGetValue(dogId, out var view) || view == null || !view.IsBound)
+                if (_views.TryGetValue(dogId, out var view) && view != null && view.IsBound &&
+                    view.GetComponent<Interactions.DogAgent>() != null)
+                {
+                    team.Add(view);
+
+                    // La promenade reprend la main d'elle-même après le passage. En pause
+                    // le temps de la file, sinon un chien qui attend son tour repartirait
+                    // en balade et raterait son passage.
+                    view.GetComponent<Interactions.DogWander>()?.Pause();
+                }
+            }
+
+            if (team.Count == 0)
+            {
+                return;
+            }
+
+            // Le plus proche commence : c'est celui que la joueuse a sous les yeux, et le
+            // faire attendre derrière un chien parti de l'autre bout du jardin se lirait
+            // comme un ordre arbitraire.
+            team.Sort((a, b) =>
+                Vector3.SqrMagnitude(a.transform.position - spot.transform.position)
+                    .CompareTo(Vector3.SqrMagnitude(b.transform.position - spot.transform.position)));
+
+            StopCoroutine(nameof(TrainInTurn));
+            StartCoroutine(TrainInTurn(spot, team));
+
+            Debug.Log($"[Jardin] {team.Count} chien(s) appelé(s) vers {spot.DisplayName}.");
+        }
+
+        /// <summary>
+        /// Les chiens passent l'agrès **l'un après l'autre**.
+        ///
+        /// Tous ensemble, ils sautaient la même haie en même temps et se traversaient les
+        /// uns les autres au sommet : quatre chiens superposés sur un obstacle large d'un
+        /// mètre. Une file d'attente est aussi ce qu'on voit sur un vrai terrain, et elle
+        /// donne à regarder — on suit celui qui passe au lieu de ne rien suivre du tout.
+        ///
+        /// Ceux qui attendent restent où ils sont, promenade en pause. Les faire converger
+        /// vers une zone d'attente serait plus joli et demanderait de gérer un
+        /// encombrement de plus, pour un jardin où ils sont quatre au maximum.
+        /// </summary>
+        private IEnumerator TrainInTurn(Interactions.GardenPlaySpot spot, List<DogView> team)
+        {
+            foreach (var view in team)
+            {
+                if (view == null || !view.IsBound)
                 {
                     continue;
                 }
 
                 var agent = view.GetComponent<Interactions.DogAgent>();
+                var crossing = view.GetComponent<Interactions.ObstacleCrossing>();
+                var wander = view.GetComponent<Interactions.DogWander>();
 
-                if (agent == null)
+                if (agent == null || crossing == null)
                 {
+                    wander?.Resume();
                     continue;
                 }
 
-                // La promenade reprendra la main d'elle-même à l'arrivée : on la met en
-                // pause le temps du trajet, sinon elle repart en balade en cours de route.
-                var wander = view.GetComponent<Interactions.DogWander>();
-                wander?.Pause();
+                spot.GetCrossing(view.transform.position, out var entry, out var exit);
 
-                // Ils s'arrêtent à des distances légèrement différentes, sinon ceux qui
-                // arrivent du même côté finissent dans le même mètre carré.
-                var crowd = called * 0.45f;
-                var id = dogId;
+                // On l'envoie au pied de l'agrès, du bon côté. Le franchissement se
+                // chargera de l'aligner exactement : l'agent, lui, s'arrête à la distance
+                // qu'il veut et regarde où il veut.
+                var arrived = false;
+                agent.GoTo(entry, () => arrived = true, spot.transform.position,
+                    running: true, stopDistance: view.MuzzleDistance);
 
-                agent.GoTo(spot.transform.position, () => Train(view, spot, id),
-                    spot.transform.position,
-                    running: true,
-                    stopDistance: view.MuzzleDistance + spot.ExtraStandoff + crowd);
+                var patience = 14f;
 
-                called++;
-            }
-
-            if (called == 0)
-            {
-                return;
-            }
-
-            Debug.Log($"[Jardin] {called} chien(s) appelé(s) vers {spot.DisplayName}.");
-        }
-
-        /// <summary>
-        /// Le chien est arrivé devant l'agrès : il le franchit, deux fois, puis reprend sa
-        /// promenade.
-        ///
-        /// C'est ici que le séjour se coche, et pas au moment de l'appel. Compter le jeu
-        /// au départ reviendrait à le compter pour un chien qui n'a fait que courir vers un
-        /// tunnel, et à le compter deux fois si on tape deux fois pendant qu'il y va.
-        ///
-        /// Le franchissement ne passe pas par l'agent : celui-ci évite les obstacles, donc
-        /// il contournerait la haie qu'on veut lui faire sauter.
-        /// </summary>
-        private void Train(DogView view, Interactions.GardenPlaySpot spot, string dogId)
-        {
-            var crossing = view.GetComponent<Interactions.ObstacleCrossing>();
-            var wander = view.GetComponent<Interactions.DogWander>();
-
-            if (crossing == null)
-            {
-                wander?.Resume();
-                return;
-            }
-
-            var left = spot.Repeats;
-
-            void Pass()
-            {
-                if (--left > 0)
+                while (!arrived && patience > 0f)
                 {
-                    // Le chien repart de là où il vient d'atterrir : le passage suivant se
-                    // fait donc dans l'autre sens, ce qui donne des allers-retours plutôt
-                    // qu'une boucle invisible.
-                    crossing.Cross(spot.transform.position, spot.CrossHeight, Pass);
-                    return;
+                    patience -= Time.deltaTime;
+                    yield return null;
                 }
 
-                Game.ReportCare(dogId, StayTaskType.Play);
+                for (var pass = 0; pass < spot.Repeats; pass++)
+                {
+                    // Les bouts se recalculent à chaque passage : le chien vient
+                    // d'atterrir de l'autre côté, donc il repart dans l'autre sens. C'est
+                    // ce qui donne des allers-retours plutôt qu'un aller unique répété.
+                    spot.GetCrossing(view.transform.position, out var from, out var to);
+
+                    var done = false;
+                    crossing.Cross(from, to, spot.CrossHeight, spot.Weave, spot.WeaveCount,
+                        () => done = true);
+
+                    while (!done)
+                    {
+                        yield return null;
+                    }
+                }
+
+                Game.ReportCare(view.Instance.Id, StayTaskType.Play);
                 wander?.Resume();
-                Save();
-                Changed?.Invoke();
             }
 
-            crossing.Cross(spot.transform.position, spot.CrossHeight, Pass);
+            Save();
+            Changed?.Invoke();
         }
+
 
         private void OnTapped(Collider collider)
         {

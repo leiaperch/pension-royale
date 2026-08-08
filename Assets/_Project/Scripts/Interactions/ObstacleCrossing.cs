@@ -6,8 +6,7 @@ using UnityEngine;
 namespace PensionRoyale.Interactions
 {
     /// <summary>
-    /// Fait franchir un agrès à un chien : il s'élance, passe **par-dessus ou à travers**,
-    /// et ressort de l'autre côté.
+    /// Fait franchir un agrès à un chien, d'un bout à l'autre.
     ///
     /// Ça ne peut pas passer par <see cref="DogAgent"/>, et c'est tout l'enjeu : l'agent
     /// évite les obstacles, c'est son métier. Lui demander de traverser une haie revient à
@@ -15,9 +14,9 @@ namespace PensionRoyale.Interactions
     /// donc la position directement, sur un trajet court et connu d'avance — comme le fait
     /// le parcours d'agility, pour la même raison.
     ///
-    /// Le saut est une parabole et non une montée à vitesse constante, qui ressemble à un
-    /// ascenseur. Sa hauteur vient de l'agrès : une haie se saute, un tunnel se traverse à
-    /// plat, une pataugeoire se patauge.
+    /// Il ne choisit rien : ni le côté, ni l'axe, ni la hauteur. Tout lui est donné, parce
+    /// que ces choses-là se mesurent sur l'agrès et non sur le chien. Un composant qui
+    /// devine où passer finit toujours par deviner mal.
     /// </summary>
     [RequireComponent(typeof(DogView))]
     public class ObstacleCrossing : MonoBehaviour
@@ -38,20 +37,26 @@ namespace PensionRoyale.Interactions
         private void Awake() => _view = GetComponent<DogView>();
 
         /// <summary>
-        /// Franchit l'agrès en passant par son centre et en ressortant à l'opposé.
+        /// Franchit d'un point à l'autre.
         /// </summary>
-        /// <param name="centre">Le centre de l'agrès, qu'on traverse.</param>
-        /// <param name="height">
-        /// Hauteur du saut. Zéro pour ce qui se traverse à plat.
+        /// <param name="entry">Le pied de l'agrès, du côté où se tient le chien.</param>
+        /// <param name="exit">L'autre bout.</param>
+        /// <param name="height">Hauteur du saut. Zéro pour ce qui se traverse à plat.</param>
+        /// <param name="weave">
+        /// Amplitude du zigzag, en mètres de part et d'autre de l'axe. C'est ce qui fait
+        /// un slalom : sans lui, le chien traverse la rangée de piquets en ligne droite,
+        /// c'est-à-dire **à travers** les piquets.
         /// </param>
-        public void Cross(Vector3 centre, float height, Action onDone = null)
+        /// <param name="weaveCount">Nombre de passages d'un côté à l'autre.</param>
+        public void Cross(Vector3 entry, Vector3 exit, float height, float weave = 0f,
+            int weaveCount = 0, Action onDone = null)
         {
             if (_routine != null)
             {
                 StopCoroutine(_routine);
             }
 
-            _routine = StartCoroutine(CrossRoutine(centre, height, onDone));
+            _routine = StartCoroutine(CrossRoutine(entry, exit, height, weave, weaveCount, onDone));
         }
 
         public void Stop()
@@ -65,61 +70,79 @@ namespace PensionRoyale.Interactions
             IsCrossing = false;
         }
 
-        private IEnumerator CrossRoutine(Vector3 centre, float height, Action onDone)
+        private IEnumerator CrossRoutine(Vector3 entry, Vector3 exit, float height,
+            float weave, int weaveCount, Action onDone)
         {
             IsCrossing = true;
 
-            var start = transform.position;
-            var approach = centre - start;
-            approach.y = 0f;
+            var ground = transform.position.y;
+            entry.y = ground;
+            exit.y = ground;
 
-            if (approach.sqrMagnitude < 0.0001f)
+            var axis = exit - entry;
+            var total = axis.magnitude;
+
+            if (total < 0.05f)
             {
                 IsCrossing = false;
                 onDone?.Invoke();
                 yield break;
             }
 
-            approach.Normalize();
+            axis /= total;
+            var side = Vector3.Cross(Vector3.up, axis);
 
-            // On ressort à la même distance de l'autre côté : le trajet est symétrique
-            // autour de l'agrès, donc le sommet du saut tombe pile dessus.
-            var span = Vector3.Distance(start, centre);
-            var exit = centre + approach * span;
+            // Face à l'agrès avant de s'élancer, et sur sa ligne. Un chien qui saute une
+            // haie de biais a l'air de la contourner, et la mise en place se voit : elle
+            // dit « il prend son élan », ce qui est la moitié du plaisir.
+            yield return TurnTowards(entry);
+            yield return WalkTo(entry);
+            yield return TurnTowards(exit);
 
-            start.y = transform.position.y;
-            exit.y = transform.position.y;
-
-            // Face à l'agrès avant de s'élancer. Un chien qui saute de travers a l'air de
-            // glisser, et la mise en place se voit : elle dit « il prend son élan ».
-            var facing = Quaternion.LookRotation(approach);
-
-            while (Quaternion.Angle(transform.rotation, facing) > 3f)
-            {
-                transform.rotation = Quaternion.RotateTowards(
-                    transform.rotation, facing, turnSpeed * Time.deltaTime);
-                yield return null;
-            }
-
-            transform.rotation = facing;
             _view.PlayRun();
 
-            var total = span * 2f;
             var travelled = 0f;
             var stride = _view.GetStrideSpeed(true);
             _view.SetStrideRate(stride > 0.01f ? speed / stride : 1f);
+
+            var previous = transform.position;
 
             while (travelled < total)
             {
                 travelled = Mathf.Min(total, travelled + speed * Time.deltaTime);
 
                 var t = travelled / total;
-                var position = Vector3.Lerp(start, exit, t);
+                var position = entry + axis * travelled;
 
-                // Parabole : nulle aux deux bouts, maximale au passage de l'agrès.
+                // Parabole : nulle aux deux bouts, maximale au passage de l'agrès. Une
+                // montée à vitesse constante ressemble à un ascenseur.
                 position.y += height * 4f * t * (1f - t);
 
+                // Et le zigzag, s'il y en a un. Un sinus dont l'amplitude s'éteint aux
+                // deux bouts : le chien entre et ressort dans l'axe, il ne débute pas sa
+                // course déjà décalé d'un demi-mètre.
+                if (weave > 0.001f && weaveCount > 0)
+                {
+                    var fade = Mathf.Sin(Mathf.PI * t);
+                    position += side * (Mathf.Sin(t * Mathf.PI * weaveCount) * weave * fade);
+                }
+
                 transform.position = position;
+
+                // Il regarde où il va, zigzag compris : c'est ce qui distingue un chien
+                // qui slalome d'un chien qui glisse latéralement en regardant devant.
+                var step = position - previous;
+                step.y = 0f;
+
+                if (step.sqrMagnitude > 0.000001f)
+                {
+                    transform.rotation = Quaternion.RotateTowards(
+                        transform.rotation,
+                        Quaternion.LookRotation(step),
+                        turnSpeed * Time.deltaTime);
+                }
+
+                previous = position;
                 yield return null;
             }
 
@@ -129,6 +152,50 @@ namespace PensionRoyale.Interactions
             IsCrossing = false;
             _routine = null;
             onDone?.Invoke();
+        }
+
+        /// <summary>
+        /// Va se placer, en marchant. Court trajet et sans évitement : le point de départ
+        /// est au pied de l'agrès, calculé pour être libre.
+        /// </summary>
+        private IEnumerator WalkTo(Vector3 target)
+        {
+            _view.PlayWalk();
+
+            var stride = _view.GetStrideSpeed(false);
+            var pace = Mathf.Min(speed, 1.6f);
+            _view.SetStrideRate(stride > 0.01f ? pace / stride : 1f);
+
+            while (Vector3.Distance(transform.position, target) > 0.08f)
+            {
+                transform.position = Vector3.MoveTowards(
+                    transform.position, target, pace * Time.deltaTime);
+                yield return null;
+            }
+
+            _view.SetStrideRate(1f);
+        }
+
+        private IEnumerator TurnTowards(Vector3 point)
+        {
+            var direction = point - transform.position;
+            direction.y = 0f;
+
+            if (direction.sqrMagnitude < 0.0001f)
+            {
+                yield break;
+            }
+
+            var wanted = Quaternion.LookRotation(direction);
+
+            while (Quaternion.Angle(transform.rotation, wanted) > 3f)
+            {
+                transform.rotation = Quaternion.RotateTowards(
+                    transform.rotation, wanted, turnSpeed * Time.deltaTime);
+                yield return null;
+            }
+
+            transform.rotation = wanted;
         }
     }
 }
