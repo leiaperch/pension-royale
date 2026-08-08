@@ -306,6 +306,61 @@ namespace PensionRoyale
             view.ShowAccessories(Game.Accessories.ResolveWornMeshes(view.Instance, view.Breed));
         }
 
+        /// <summary>
+        /// Pose une décoration possédée dans une pièce, à un endroit précis.
+        ///
+        /// La position est **locale à la pièce**. C'est ce qui permet de reconstruire la
+        /// scène sans que les meubles restent à l'ancien endroit, et c'est la seule chose
+        /// à ne pas confondre en appelant cette méthode depuis l'écran d'aménagement.
+        /// </summary>
+        public Rooms.DecorPlacementResult PlaceDecorAt(string roomId, string itemId,
+            Vector3 localPosition, float rotationY)
+        {
+            var result = Game.Rooms.PlaceDecor(roomId, itemId, Game.Save.Inventory, Game.Shop,
+                localPosition, rotationY);
+
+            if (result != Rooms.DecorPlacementResult.Ok)
+            {
+                return result;
+            }
+
+            Save();
+            Changed?.Invoke();
+            return result;
+        }
+
+        /// <summary>
+        /// Déplace ou tourne une décoration déjà posée.
+        ///
+        /// Elle lève `Changed` comme les autres : sans ça, `RoomFurnishing` ne se
+        /// rafraîchit jamais et l'objet reste affiché à son ancienne place, alors même que
+        /// les données ont bougé.
+        /// </summary>
+        public bool MoveDecor(string roomId, string itemId, Vector3 localPosition, float rotationY)
+        {
+            if (!Game.Rooms.MoveDecor(roomId, itemId, localPosition, rotationY))
+            {
+                return false;
+            }
+
+            Save();
+            Changed?.Invoke();
+            return true;
+        }
+
+        /// <summary>Repeint une pièce, murs et sol.</summary>
+        public bool PaintRoom(string roomId, Color walls, Color floor)
+        {
+            if (!Game.Rooms.Paint(roomId, walls, floor))
+            {
+                return false;
+            }
+
+            Save();
+            Changed?.Invoke();
+            return true;
+        }
+
         /// <summary>Achète une décoration au catalogue courant. Voir <see cref="Accept"/> : même
         /// forme, la logique reste dans <see cref="PensionGame"/>.</summary>
         public PurchaseResult BuyDecor(string itemId)
