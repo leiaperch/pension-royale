@@ -148,6 +148,21 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
   la chambre du chien et passer par sa fiche. La douche s'appelle maintenant en double
   tape, comme les agrès du jardin. La salle d'élevage et l'accueil sont dans le même cas —
   vérifier qu'ils ont bien, eux aussi, de quoi agir sur place.
+- **Le `MaterialPropertyBlock` est incompatible avec le SRP Batcher, et ça ne se voit que
+  sur l'appareil.** Sur téléphone, murs et dalles — et eux seuls, c'est-à-dire exactement
+  les surfaces que `RoomFurnishing` repeignait par bloc — s'affichaient en mosaïque de
+  fragments d'atlas, laissant voir le décor derrière, pendant que chiens et meubles étaient
+  parfaits. Sur un pilote de bureau, rien. La peinture passe donc par des **instances de
+  matériau**, une par matériau partagé et par pièce, détruites avec elle.
+  La mesure d'origine, qui avait fait choisir le bloc, reste dans le code : elle dit ce que
+  **coûte** le remède, pas ce qu'il fallait choisir. Un banc d'essai sur PC ne pouvait pas
+  voir le seul argument qui comptait.
+- **Une capture de l'appareil vaut dix hypothèses.** Le diagnostic de ces murs a coûté cinq
+  fausses pistes — profondeur, mipmaps, LODGroup, rendus superposés, shaders — toutes
+  mesurées et toutes fausses. Ce qui a tranché, c'est une phrase (« surtout les murs ») et
+  deux captures d'écran. **Demander l'image avant de mesurer**, et se souvenir que le
+  détail qui désigne le coupable est souvent ce qui va *bien* : ici, que les chiens et les
+  meubles soient impeccables.
 - **`UIKit` pose toutes ses images en `raycastTarget = false`.** Un panneau qui doit
   intercepter le doigt pose sa propre cible, et **sur le `ScrollRect` lui-même** s'il y a du
   défilement : en ancêtre, l'évènement de glissé ne descend jamais.
