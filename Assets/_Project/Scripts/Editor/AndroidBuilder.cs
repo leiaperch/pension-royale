@@ -152,6 +152,24 @@ namespace PensionRoyale.EditorTools
             // pas correctement ; au-dessus, on écarte des appareils encore en usage.
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
 
+            // OpenGL ES 3 seul, et surtout pas Vulkan.
+            //
+            // Unity 6 choisit Vulkan par défaut sur Android. Sur l'appareil de test, toute
+            // la passe 3D se disloquait en blocs — décor, bâtiments, chiens, dans **toutes**
+            // les scènes, menu compris — pendant que l'interface, dessinée en surimpression,
+            // restait parfaitement nette. Un défaut qui frappe la géométrie et épargne l'UI
+            // ne vient pas d'un matériau ni d'une pièce : il vient de la couche de rendu.
+            //
+            // GLES3 est plus lent que Vulkan sur le papier. Pour un jeu de gestion qui
+            // affiche une pièce de cinq mètres en basse densité de polygones, c'est un prix
+            // qu'on ne verra jamais. Et un jeu qui s'affiche vaut mieux qu'un jeu rapide.
+            //
+            // À rouvrir le jour où l'on voudra Vulkan : ce sera un essai à faire appareil
+            // en main, pas un réglage à deviner.
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,
+                new[] { UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3 });
+
             // Le tampon de profondeur au maximum de ce que l'appareil offre.
             //
             // Sans lui, Android peut retomber sur 16 bits, et c'est précisément là que les
