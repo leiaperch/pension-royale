@@ -51,7 +51,11 @@ namespace PensionRoyale.EditorTools
         // Deux chiens côte à côte tournés vers la caméra occupent donc chacun ~2 m de
         // profondeur et moins d'un mètre de large : à x = ±1,25 ils sont séparés de 2,50 m,
         // et le panier tient entre eux sans que personne ne se marche dessus.
-        private const float StandX = 1.25f;
+        // 1,55 et non 1,25 : à 1,25 l'emprise des deux chiens, projetée à l'écran, mordait
+        // de 38 px sur le panneau des chances qui se tient entre eux (mesuré en jeu). Les
+        // écarter de 30 cm rend les 60 px qui manquaient, et un chien de 0,90 de large
+        // reste à 50 cm du mur latéral.
+        private const float StandX = 1.55f;
 
         // z = 1,30 et non plus près du fond : un chien mesure 2,05 m de long, il occupe
         // donc z ∈ [0,3 ; 2,3] et laisse 20 cm devant le mur du fond. La pièce ne fait que
@@ -237,9 +241,10 @@ namespace PensionRoyale.EditorTools
             Place("SM_Prop_FloorMat_01", new Vector3(-StandX, 0.01f, StandZ), 90f, props);
             Place("SM_Prop_FloorMat_01", new Vector3(StandX, 0.01f, StandZ), 90f, props);
 
-            // Une gamelle au pied de chaque place. Mesurées 0,46 et 0,57 de large, pivot au sol.
-            Place("SM_Prop_PetBowl_01", new Vector3(-2.05f, 0f, 0.75f), 15f, props);
-            Place("SM_Prop_PetBowl_02", new Vector3(2.05f, 0f, 0.75f), -15f, props);
+            // Une gamelle au pied de chaque place. Mesurées 0,46 et 0,57 de large, pivot au
+            // sol. Repoussées à 2,20 avec les tapis, qui s'arrêtent maintenant à 2,05.
+            Place("SM_Prop_PetBowl_01", new Vector3(-2.20f, 0f, 0.75f), 15f, props);
+            Place("SM_Prop_PetBowl_02", new Vector3(2.20f, 0f, 0.75f), -15f, props);
 
             // --- Mur du fond : le rangement de la nurserie. --------------------------
             // Étagère combinée : 1,15 × 1,85 × 0,46, pivot au sol et centré en profondeur,
@@ -289,9 +294,11 @@ namespace PensionRoyale.EditorTools
             // Les jouets, qui donnent la vie. Le bas du cadre tombe sur le sol à z = 0,30 :
             // rien de posé au sol ne descend en deçà, il serait hors champ. Balle mesurée
             // 0,10 de diamètre avec un pivot au centre, d'où le rayon en y.
-            Place("SM_Prop_Ball_01", new Vector3(-0.95f, 0.05f, 0.60f), 0f, props);
-            Place("SM_Prop_Toy_RubberBone_01", new Vector3(0.95f, 0.026f, 0.50f), 35f, props);
-            Place("SM_Prop_Cushion_01", new Vector3(1.60f, 0.045f, 0.45f), 20f, props);
+            // Ils tiennent dans le couloir central, entre les deux tapis qui commencent à
+            // |x| = 1,05 : posés plus au large ils passeraient sous un chien.
+            Place("SM_Prop_Ball_01", new Vector3(-0.80f, 0.05f, 0.45f), 0f, props);
+            Place("SM_Prop_Toy_RubberBone_01", new Vector3(0.80f, 0.026f, 0.38f), 35f, props);
+            Place("SM_Prop_Cushion_01", new Vector3(0f, 0.045f, 1.95f), 20f, props);
 
             // Plafonnier : pivot en haut de la suspension (matière de -0,678 à -0,10), il
             // se pose donc au plafond et pend jusqu'à 2,22.

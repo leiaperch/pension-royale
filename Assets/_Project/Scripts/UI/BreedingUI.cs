@@ -59,11 +59,14 @@ namespace PensionRoyale.UI
         private RectTransform _actionRow;
         private RectTransform _shelf;
         private RectTransform _shelfList;
+        private RectTransform _outlook;
+        private RectTransform _outlookBody;
         private Button _slotOne;
         private Button _slotTwo;
 
         private readonly List<GameObject> _cards = new List<GameObject>();
         private readonly List<GameObject> _actions = new List<GameObject>();
+        private readonly List<GameObject> _outlookRows = new List<GameObject>();
 
         /// <summary>
         /// Les deux parents choisis, dans l'ordre où la joueuse les a désignés — et non
@@ -292,9 +295,11 @@ namespace PensionRoyale.UI
 
             ClearRows(_cards);
             ClearRows(_actions);
+            ClearRows(_outlookRows);
 
             PaintSlots();
             BuildActions();
+            BuildOutlook();
 
             if (_shelfMode == Shelf.Portees)
             {
@@ -382,6 +387,183 @@ namespace PensionRoyale.UI
             return verdict == PairingResult.Ok
                 ? "Ces deux-là peuvent avoir une portée."
                 : "Ce couple ne peut pas :";
+        }
+
+        // ----------------------------------------------------------- les chances
+
+        /// <summary>
+        /// Ce que donnerait la portée, entre les deux tapis. Sans ça on forme un couple à
+        /// l'aveugle : la robe est justement ce qui donne envie d'une portée de plus, et
+        /// elle ne se devine pas en regardant les parents.
+        ///
+        /// Le panneau n'apparaît qu'une fois **les deux** parents posés : avant, il n'y a
+        /// rien à calculer, et un cadre vide au milieu de l'écran masquerait les chiens
+        /// pour ne rien dire.
+        /// </summary>
+        private void BuildOutlook()
+        {
+            var a = starter.Find(_firstId);
+            var b = starter.Find(_secondId);
+            var visible = a != null && b != null;
+
+            _outlook.gameObject.SetActive(visible);
+
+            if (!visible)
+            {
+                return;
+            }
+
+            var mother = LitterOutlook.MotherOf(a, b);
+            var father = LitterOutlook.FatherOf(a, b);
+
+            if (mother == null)
+            {
+                // Deux chiens du même sexe : il n'y a pas de portée à décrire, et inventer
+                // une mère pour remplir le cadre serait un affichage qui ment.
+                OutlookLine("Il faut une femelle et un mâle\npour qu'il y ait une portée.", 20,
+                    UIKit.Coral, 60f);
+
+                return;
+            }
+
+            var motherBreed = starter.BreedOf(mother);
+            var fatherBreed = starter.BreedOf(father);
+
+            OutlookHeader("ROBE DU CHIOT");
+            BuildCoatRows(mother, father, motherBreed);
+
+            OutlookHeader("CARACTÈRE");
+            BuildTemperamentRows(motherBreed, fatherBreed);
+
+            OutlookHeader("RACE");
+
+            // Le code ne connaît qu'un cas : même race des deux côtés, ou celle de la mère.
+            // Le bâtard du GDD n'existe pas encore, et annoncer un pourcentage de croisement
+            // serait inventer une règle que la fabrique n'applique pas.
+            OutlookLine(mother.BreedId == father.BreedId
+                    ? $"{starter.BreedName(mother)}, comme ses deux parents."
+                    : $"{starter.BreedName(mother)}, la race de la mère : le croisement\n" +
+                      "de deux races n'existe pas encore.",
+                18, UIKit.Ink, 46f);
+        }
+
+        /// <summary>
+        /// Les robes possibles et leurs chances. Une jauge plutôt qu'un simple pourcentage :
+        /// à côté les unes des autres, elles se comparent d'un coup d'œil, ce qui est
+        /// exactement la question qu'on se pose.
+        ///
+        /// Pas de pastille de teinte, contrairement aux peintures de l'aménagement : les
+        /// matériaux de robe sont texturés et leur couleur de base est blanche sur les
+        /// quatre races (mesuré). Une pastille montrerait donc quatre carrés blancs.
+        /// </summary>
+        private void BuildCoatRows(DogInstance mother, DogInstance father, BreedDefinition breed)
+        {
+            var count = breed != null ? breed.CoatVariants.Count : 0;
+            var chances = LitterOutlook.Coats(mother, father, count);
+
+            if (chances.Count == 0)
+            {
+                OutlookLine("Robes inconnues : la race n'en déclare aucune.", 18, UIKit.Coral, 30f);
+                return;
+            }
+
+            foreach (var chance in chances)
+            {
+                var row = UIKit.Rect(_outlookBody, "Robe", new Vector2(480f, 40f));
+                _outlookRows.Add(row.gameObject);
+
+                var name = UIKit.Label(row, $"Robe {chance.CoatIndex + 1}", 19, UIKit.Ink);
+                name.rectTransform.anchorMin = new Vector2(0f, 0f);
+                name.rectTransform.anchorMax = new Vector2(0f, 1f);
+                name.rectTransform.pivot = new Vector2(0f, 0.5f);
+                name.rectTransform.sizeDelta = new Vector2(110f, 0f);
+                name.rectTransform.anchoredPosition = Vector2.zero;
+
+                var gauge = UIKit.Gauge(row, new Vector2(250f, 22f), UIKit.Teal);
+                gauge.fillAmount = chance.Probability;
+
+                var gaugeRoot = (RectTransform)gauge.rectTransform.parent;
+                gaugeRoot.anchorMin = new Vector2(0f, 0.5f);
+                gaugeRoot.anchorMax = new Vector2(0f, 0.5f);
+                gaugeRoot.pivot = new Vector2(0f, 0.5f);
+                gaugeRoot.anchoredPosition = new Vector2(112f, 0f);
+
+                var percent = UIKit.Label(row,
+                    $"{Mathf.RoundToInt(chance.Probability * 100f)} %", 19, UIKit.Ink,
+                    TextAnchor.MiddleRight);
+                percent.rectTransform.anchorMin = new Vector2(1f, 0f);
+                percent.rectTransform.anchorMax = new Vector2(1f, 1f);
+                percent.rectTransform.pivot = new Vector2(1f, 0.5f);
+                percent.rectTransform.sizeDelta = new Vector2(110f, 0f);
+                percent.rectTransform.anchoredPosition = Vector2.zero;
+            }
+        }
+
+        /// <summary>
+        /// Le caractère attendu, en fourchette. La fabrique fait la moyenne des parents et
+        /// la fait dériver de ± 0,15 sur chaque axe : on annonce donc la moyenne, et les
+        /// deux mots que la dérive peut atteindre.
+        /// </summary>
+        private void BuildTemperamentRows(BreedDefinition motherBreed, BreedDefinition fatherBreed)
+        {
+            if (motherBreed == null || fatherBreed == null)
+            {
+                OutlookLine("Caractère inconnu : race absente du catalogue.", 18, UIKit.Coral, 30f);
+                return;
+            }
+
+            var average = LitterOutlook.Expected(motherBreed.Temperament, fatherBreed.Temperament);
+
+            OutlookLine("Énergie · " + Spread(average.energy, v => new Temperament(v, 0f, 0f).DescribeEnergy),
+                18, UIKit.Ink, 28f);
+            OutlookLine("Sociabilité · " + Spread(average.sociability, v => new Temperament(0f, v, 0f).DescribeSociability),
+                18, UIKit.Ink, 28f);
+            OutlookLine("Caractère · " + Spread(average.dominance, v => new Temperament(0f, 0f, v).DescribeDominance),
+                18, UIKit.Ink, 28f);
+
+            // Le tempérament vit sur la **race** et non sur l'individu : deux chiens de la
+            // même race ont exactement le même. Le dire plutôt que de laisser croire qu'on
+            // a choisi ces deux parents-là pour leur caractère.
+            if (motherBreed.BreedId == fatherBreed.BreedId)
+            {
+                OutlookLine("Les deux parents sont de la même race : le caractère\n" +
+                            "vient d'elle, pas d'eux.", 16,
+                    new Color(0.45f, 0.42f, 0.36f), 42f);
+            }
+        }
+
+        /// <summary>
+        /// Le mot du milieu, et les deux bornes quand la dérive peut faire changer de mot.
+        /// « Vif » tout court quand les bornes retombent sur le même mot : afficher
+        /// « Vif (de Vif à Vif) » ferait passer une certitude pour une hésitation.
+        /// </summary>
+        private static string Spread(float average, System.Func<float, string> describe)
+        {
+            LitterOutlook.Range(average, out var low, out var high);
+
+            var middle = describe(average);
+            var lowWord = describe(low);
+            var highWord = describe(high);
+
+            if (lowWord == highWord)
+            {
+                return middle;
+            }
+
+            return lowWord == middle || highWord == middle
+                ? $"{middle}, parfois {(lowWord == middle ? highWord : lowWord)}"
+                : $"{middle}, de {lowWord} à {highWord}";
+        }
+
+        private void OutlookHeader(string content) =>
+            OutlookLine(content, 17, new Color(0.45f, 0.42f, 0.36f), 26f);
+
+        private void OutlookLine(string content, int size, Color colour, float height)
+        {
+            var label = UIKit.Label(_outlookBody, content, size, colour,
+                TextAnchor.MiddleLeft, size >= 18 ? FontStyle.Bold : FontStyle.Normal);
+            label.rectTransform.sizeDelta = new Vector2(480f, height);
+            _outlookRows.Add(label.gameObject);
         }
 
         private GameObject Note(string content)
@@ -557,8 +739,60 @@ namespace PensionRoyale.UI
             _panel.offsetMax = Vector2.zero;
 
             BuildTopBar();
+            BuildOutlookPanel();
             BuildActionBar();
             BuildShelf();
+        }
+
+        /// <summary>
+        /// Le panneau des chances, au **milieu**, entre les deux tapis.
+        ///
+        /// Sa largeur est mesurée en jeu, pas calculée : à 560 de large et avec les chiens
+        /// posés à x = ±1,25 m, leur emprise projetée mordait de 38 px sur ses bords. Les
+        /// deux se sont écartés — 520 ici, ±1,55 m là-bas — et la marge relevée est
+        /// repassée en positif des deux côtés. Ne pas l'élargir sans refaire la mesure.
+        ///
+        /// En hauteur, il vit dans la bande libre entre la barre du haut (qui descend à
+        /// +412) et la barre d'action (qui monte à -132) : 500 de haut centré à +140, donc
+        /// de -110 à +390. Il ne recouvre aucune des deux.
+        ///
+        /// Il ne pose **aucune cible de clic** : c'est un panneau qui ne fait que dire, et
+        /// les images de <see cref="UIKit"/> laissent passer le doigt. Le geste de caméra
+        /// continue donc de fonctionner au travers.
+        /// </summary>
+        private void BuildOutlookPanel()
+        {
+            var content = UIKit.Surface(_panel, "Chances de la portée", new Vector2(520f, 500f),
+                UIKit.Cream, new Color(0.72f, 0.66f, 0.55f), 5f, false);
+
+            _outlook = content.parent.GetComponent<RectTransform>();
+            _outlook.anchorMin = new Vector2(0.5f, 0.5f);
+            _outlook.anchorMax = new Vector2(0.5f, 0.5f);
+            _outlook.pivot = new Vector2(0.5f, 0.5f);
+            _outlook.anchoredPosition = new Vector2(0f, 140f);
+
+            var title = UIKit.Label(content, "LA PORTÉE", 22, UIKit.Ink, TextAnchor.UpperLeft);
+            title.rectTransform.anchorMin = new Vector2(0f, 1f);
+            title.rectTransform.anchorMax = new Vector2(1f, 1f);
+            title.rectTransform.pivot = new Vector2(0.5f, 1f);
+            title.rectTransform.sizeDelta = new Vector2(0f, 34f);
+            title.rectTransform.anchoredPosition = Vector2.zero;
+
+            _outlookBody = UIKit.Rect(content, "Lignes", Vector2.zero);
+            _outlookBody.anchorMin = Vector2.zero;
+            _outlookBody.anchorMax = Vector2.one;
+            _outlookBody.offsetMin = Vector2.zero;
+            _outlookBody.offsetMax = new Vector2(0f, -38f);
+
+            var layout = _outlookBody.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.spacing = 3f;
+            layout.childForceExpandWidth = false;
+            layout.childControlWidth = false;
+            layout.childForceExpandHeight = false;
+            layout.childControlHeight = false;
+            layout.childAlignment = TextAnchor.UpperLeft;
+
+            _outlook.gameObject.SetActive(false);
         }
 
         private void BuildTopBar()

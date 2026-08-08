@@ -68,16 +68,25 @@ namespace PensionRoyale.Interactions
 
         public DogInstance Find(string dogId) => HasGame ? Game.FindDog(dogId) : null;
 
-        public string BreedName(DogInstance dog)
+        /// <summary>
+        /// La race d'un chien, ou null si elle manque au catalogue. C'est elle qui porte le
+        /// tempérament et la liste des robes, dont la station a besoin pour annoncer les
+        /// chances d'une portée.
+        /// </summary>
+        public BreedDefinition BreedOf(DogInstance dog)
         {
-            if (dog == null)
+            if (dog == null || breeds == null)
             {
-                return "—";
+                return null;
             }
 
-            return breeds != null && breeds.TryGet(dog.BreedId, out var breed)
-                ? breed.DisplayName
-                : dog.BreedId;
+            return breeds.TryGet(dog.BreedId, out var breed) ? breed : null;
+        }
+
+        public string BreedName(DogInstance dog)
+        {
+            var breed = BreedOf(dog);
+            return breed != null ? breed.DisplayName : dog != null ? dog.BreedId : "—";
         }
 
         public PairingResult CanPair(string a, string b) =>

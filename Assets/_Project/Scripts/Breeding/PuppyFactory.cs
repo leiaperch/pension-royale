@@ -54,19 +54,38 @@ namespace PensionRoyale.Breeding
 
             var random = new System.Random(litterSeed * 397 + index);
 
-            // Un gène tiré de chaque parent. Celui de la mère s'exprime une fois sur deux :
-            // sans ce tirage, toutes les robes descendraient de la lignée maternelle.
+            // Un gène tiré au hasard chez chaque parent.
             var fromMother = random.Next(2) == 0 ? mother.CoatDominant : mother.CoatRecessive;
             var fromFather = random.Next(2) == 0 ? father.CoatDominant : father.CoatRecessive;
 
-            var motherExpresses = random.Next(2) == 0;
-            var dominant = motherExpresses ? fromMother : fromFather;
-            var recessive = motherExpresses ? fromFather : fromMother;
+            // Et c'est le plus dominant des deux qui s'exprime, **pas un tirage**.
+            //
+            // La première version tirait au sort lequel se voyait, ce qui ne faisait aucune
+            // dominance : deux porteurs donnaient 50 % de la robe cachée. Mesuré sur 20 000
+            // graines. Le GDD §4.6 demande l'inverse — dominant/récessif, pour que « je veux
+            // un chiot noir » devienne un objectif sur plusieurs générations. Avec une vraie
+            // dominance, deux porteurs donnent 25 %, et il faut effectivement s'y reprendre.
+            var dominant = DominantOf(fromMother, fromFather);
+            var recessive = dominant == fromMother ? fromFather : fromMother;
 
             var puppy = new DogInstance(breed, name, dominant, DogStatus.Resident);
             puppy.SetCoatGenes(dominant, recessive);
 
             return puppy;
+        }
+
+        /// <summary>
+        /// Lequel des deux gènes se voit.
+        ///
+        /// L'ordre des robes de la race **est** l'ordre de dominance : la première domine
+        /// toutes les autres. C'est arbitraire mais lisible, et surtout ça se lit dans les
+        /// données existantes sans ajouter un champ que personne ne saurait remplir. La
+        /// conséquence de jeu est la bonne : les robes rares sont les dernières de la
+        /// liste, donc les plus dures à faire ressortir.
+        /// </summary>
+        public static int DominantOf(int a, int b)
+        {
+            return a <= b ? a : b;
         }
 
         /// <summary>

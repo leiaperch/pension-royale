@@ -222,6 +222,59 @@ namespace PensionRoyale.Tests
             }
         }
 
+        /// <summary>
+        /// Le cœur de la génétique du GDD §4.6, et ce qui manquait : deux porteurs d'une
+        /// robe cachée la sortent **une fois sur quatre**, pas une sur deux.
+        ///
+        /// La première version tirait au sort lequel des deux gènes s'exprimait, ce qui ne
+        /// faisait aucune dominance : mesuré à 50/50 sur 20 000 graines. Avec une vraie
+        /// dominance, obtenir la robe rare demande de s'y reprendre, et c'est exactement ce
+        /// qui rend « je veux un chiot noir » intéressant.
+        /// </summary>
+        [Test]
+        public void Deux_porteurs_sortent_la_robe_cachee_une_fois_sur_quatre()
+        {
+            var breed = Breed("husky");
+            var (mother, father) = Couple(breed);
+
+            // Robe 0 dominante affichée, robe 1 cachée chez les deux parents.
+            mother.SetCoatGenes(0, 1);
+            father.SetCoatGenes(0, 1);
+
+            var cachee = 0;
+            const int tirages = 4000;
+
+            for (var seed = 0; seed < tirages; seed++)
+            {
+                if (PuppyFactory.Create(mother, father, breed, seed, 0, "Test").CoatIndex == 1)
+                {
+                    cachee++;
+                }
+            }
+
+            var part = cachee / (float)tirages;
+
+            Assert.AreEqual(0.25f, part, 0.03f,
+                $"Attendu un quart de robes cachées, obtenu {part:P1}. Sans dominance " +
+                $"réelle on tombe à la moitié, et la robe rare n'a plus rien de rare.");
+        }
+
+        [Test]
+        public void Le_gene_dominant_est_celui_qui_se_voit()
+        {
+            var breed = Breed("husky");
+            var (mother, father) = Couple(breed);
+
+            mother.SetCoatGenes(2, 2);
+            father.SetCoatGenes(0, 0);
+
+            // Un seul gène possible de chaque côté : le résultat est certain.
+            var puppy = PuppyFactory.Create(mother, father, breed, 7, 0, "Test");
+
+            Assert.AreEqual(0, puppy.CoatIndex, "La robe la plus dominante s'exprime.");
+            Assert.AreEqual(2, puppy.CoatRecessive, "L'autre voyage sans se voir.");
+        }
+
         [Test]
         public void Une_robe_recessive_peut_sauter_une_generation()
         {
