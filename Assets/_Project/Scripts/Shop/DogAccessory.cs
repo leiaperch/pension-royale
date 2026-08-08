@@ -42,7 +42,12 @@ namespace PensionRoyale.Shop
         private string meshType = "Rescue";
 
         [SerializeField, Min(0)] private int price = 60;
-        [SerializeField, Min(0)] private int prestigeValue = 1;
+        [SerializeField, Min(0), Tooltip("Sans effet aujourd'hui : le prestige ne vient " +
+                                         "que des décorations posées dans les pièces. " +
+                                         "Gardé pour le jour où les accessoires compteront, " +
+                                         "mais l'écran ne l'annonce plus — il promettait " +
+                                         "des points qui n'arrivaient jamais.")]
+        private int prestigeValue = 1;
 
         [SerializeField, Tooltip("Affinité gagnée en le posant sur un chien. Un accessoire " +
                                  "n'a pas d'effet sur les besoins : il fait plaisir, c'est tout.")]

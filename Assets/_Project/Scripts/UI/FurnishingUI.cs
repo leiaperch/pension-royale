@@ -771,8 +771,8 @@ namespace PensionRoyale.UI
                 var owned = runner.Game.Save.Inventory.Owns(accessoryId);
 
                 var content = BuildCard(item.DisplayName,
-                    owned ? $"Déjà à toi · +{item.PrestigeValue} prestige"
-                          : $"{item.Price} pièces · +{item.PrestigeValue} prestige");
+                    owned ? "Déjà à toi"
+                          : $"{item.Price} pièces");
 
                 if (worn)
                 {
@@ -877,10 +877,9 @@ namespace PensionRoyale.UI
         {
             var builder = new StringBuilder();
 
-            if (item.PrestigeValue > 0)
-            {
-                builder.Append($"+{item.PrestigeValue} prestige");
-            }
+            // Aucun prestige annoncé sur un accessoire : il n'en donne pas.
+            // RoomComfort.GetTotalPrestige ne somme que les décorations posées dans les
+            // pièces, et l'écran promettait des points qui n'arrivaient jamais.
 
             var comfort = item.Comfort;
 

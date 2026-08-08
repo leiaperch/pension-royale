@@ -13,7 +13,8 @@ namespace PensionRoyale.Rooms
         NoFreeSlot,
         AlreadyInRoom,
         UnknownRoom,
-        UnknownItem
+        UnknownItem,
+        RoomLocked
     }
 
     /// <summary>

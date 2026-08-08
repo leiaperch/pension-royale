@@ -442,6 +442,27 @@ namespace PensionRoyale
             return true;
         }
 
+        /// <summary>
+        /// Ouvre une chambre fermée. Même forme que les autres achats : la règle décide,
+        /// on sauvegarde, et tout le monde est prévenu.
+        ///
+        /// Ce passe-plat n'est pas décoratif. Sans lui, l'écran appelait la règle
+        /// directement puis réveillait à la main l'afficheur de la pièce — le seul endroit
+        /// de l'interface à court-circuiter le runner, donc le seul que les autres
+        /// afficheurs ne voyaient pas passer.
+        /// </summary>
+        public bool UnlockRoom(string roomId)
+        {
+            if (!Game.UnlockRoom(roomId))
+            {
+                return false;
+            }
+
+            Save();
+            Changed?.Invoke();
+            return true;
+        }
+
         /// <summary>Repeint une pièce, murs et sol.</summary>
         public bool PaintRoom(string roomId, Color walls, Color floor)
         {

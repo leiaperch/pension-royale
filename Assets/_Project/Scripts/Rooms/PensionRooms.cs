@@ -367,6 +367,15 @@ namespace PensionRoyale.Rooms
                 return DecorPlacementResult.NotOwned;
             }
 
+            // Une pièce fermée ne se décore pas. Sans ce contrôle, on posait des
+            // décorations dans une chambre qu'on n'avait pas payée, **et elles comptaient
+            // dans le prestige** — donc les huit emplacements de la suite royale servaient
+            // à débloquer la suite royale. La contrainte d'emplacements ne bornait plus rien.
+            if (!state.Unlocked)
+            {
+                return DecorPlacementResult.RoomLocked;
+            }
+
             if (state.DecorItemIds.Contains(itemId))
             {
                 return DecorPlacementResult.AlreadyInRoom;
