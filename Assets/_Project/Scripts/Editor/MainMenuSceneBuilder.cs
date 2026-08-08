@@ -158,13 +158,20 @@ namespace PensionRoyale.EditorTools
             // Trois postures différentes : assis qui remue la queue, debout qui renifle,
             // couché qui dort. Un menu où les trois chiens font la même chose au même
             // moment se voit tout de suite.
-            SpawnDog("SK_Dog_GoldenRetrieve_01", new Vector3(-2.6f, 0f, 1.8f), 140f,
+            // Ramenés vers la caméra, et c'est tout l'enjeu du menu.
+            //
+            // Mesuré au cadrage réel du téléphone : à 14 et 17 m, ils faisaient 84 à 108
+            // pixels de haut sur 1080, soit un dixième de l'écran. Ils étaient bien dans le
+            // champ — la sonde le disait — mais un chien haut d'un dixième d'écran ne se
+            // voit pas davantage qu'un chien absent, et le GDD en fait le sujet du menu,
+            // pas l'architecture.
+            SpawnDog("SK_Dog_GoldenRetrieve_01", new Vector3(-1.2f, 0f, 9.6f), 150f,
                 BuildLoopingController("_POLYGON_Dog_Action_Sitting_TailWag", "Golden", 0f));
 
-            SpawnDog("SK_Dog_Husky_01", new Vector3(-4.8f, 0f, 4.6f), 175f,
+            SpawnDog("SK_Dog_Husky_01", new Vector3(2.4f, 0f, 11f), 170f,
                 BuildLoopingController("_POLYGON_Dog_Action_Standing_Sniff", "Husky", 0.35f));
 
-            SpawnDog("SK_Dog_Shiba_01", new Vector3(1.9f, 0f, 3.2f), 40f,
+            SpawnDog("SK_Dog_Shiba_01", new Vector3(-3.6f, 0f, 12.2f), 30f,
                 BuildLoopingController("_POLYGON_Dog_Sleep_Idle", "Shiba", 0.7f));
         }
 

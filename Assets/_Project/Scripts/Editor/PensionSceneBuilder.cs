@@ -1479,17 +1479,10 @@ namespace PensionRoyale.EditorTools
             // scène du bain. Un appel posé sur la douche marchait tout aussi bien, mais il
             // envoyait vers une baignoire qu'on n'avait jamais vue : ce qu'on désigne doit
             // être ce qui sert.
-            var tub = Place("SM_Prop_Bath_01", P(-0.2f, 0f, 2.5f), 90f, bathroom);
-
-            if (tub != null)
-            {
-                var call = tub.AddComponent<BoxCollider>();
-                call.size = new Vector3(2f, 1.2f, 1.2f);
-                call.center = new Vector3(0f, 0.6f, 0f);
-                call.isTrigger = true;
-
-                tub.AddComponent<BathCallSpot>();
-            }
+            // La baignoire est posée plus bas avec le reste du mobilier, et l'appel s'y
+            // accroche là-bas. Il y en a eu deux pendant un moment — celle-ci, ajoutée en
+            // même temps que l'appel, et l'autre qui existait depuis toujours à 7 cm — ce
+            // qui donnait deux cuves imbriquées et leurs deux plans d'eau.
 
             // L'évier de buanderie sert de table de toilettage : 1,00 × 1,70 × 0,79, pivot
             // au sol, tourné à 180° pour que sa profondeur parte vers le mur.
@@ -1547,7 +1540,19 @@ namespace PensionRoyale.EditorTools
             // par là qu'on l'aborde, et c'est cohérent avec le fait qu'on parte ensuite
             // dans la scène du bain. Rien de haut n'est posé devant, sinon le geste de
             // sélection viserait un meuble.
-            Place("SM_Prop_Bath_01", P(-0.15f, 0f, 2.55f), -8f, bathroom);
+            var tub = Place("SM_Prop_Bath_01", P(-0.15f, 0f, 2.55f), -8f, bathroom);
+
+            // C'est elle qu'on tape pour appeler un chien à laver, et c'est **la même** que
+            // celle de la scène du bain : ce qu'on désigne doit être ce qui sert.
+            if (tub != null)
+            {
+                var call = tub.AddComponent<BoxCollider>();
+                call.size = new Vector3(2f, 1.2f, 1.2f);
+                call.center = new Vector3(0f, 0.6f, 0f);
+                call.isTrigger = true;
+
+                tub.AddComponent<BathCallSpot>();
+            }
             // Le savon sur le rebord, à 0,62 m. Les 1,20 m du gabarit de la baignoire sont
             // la hauteur du **mitigeur**, pas du rebord : le savon posé là flottait en
             // l'air, à un demi-mètre au-dessus de la cuve. Le plan d'eau du prefab est à
