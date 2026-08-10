@@ -176,6 +176,16 @@ namespace PensionRoyale.UI
             Refresh();
         }
 
+        /// <summary>
+        /// Déplie la fiche. Pendant du <see cref="Hide"/>, et le seul moyen d'y arriver
+        /// autrement qu'au doigt — ce dont un diagnostic a besoin pour la photographier.
+        /// </summary>
+        public void Show()
+        {
+            _open = true;
+            Refresh();
+        }
+
         public void Hide()
         {
             _open = false;
@@ -418,25 +428,25 @@ namespace PensionRoyale.UI
             layout.childAlignment = TextAnchor.UpperLeft;
 
             MakeText(panelObject.transform, "PENSIONNAIRE", 18, muted).GetComponent<RectTransform>()
-                .sizeDelta = new Vector2(560f, 24f);
+                .sizeDelta = new Vector2(560f, 28f);
 
             _name = MakeText(panelObject.transform, "—", 52, ink);
-            _name.GetComponent<RectTransform>().sizeDelta = new Vector2(540f, 58f);
+            _name.GetComponent<RectTransform>().sizeDelta = new Vector2(540f, 76f);
 
             _breed = MakeText(panelObject.transform, "—", 22, muted);
-            _breed.GetComponent<RectTransform>().sizeDelta = new Vector2(560f, 30f);
+            _breed.GetComponent<RectTransform>().sizeDelta = new Vector2(560f, 34f);
 
             MakeRule(panelObject.transform);
 
             // Le tempérament en mots : « Pile électrique » se lit d'un coup d'œil,
             // « énergie 0,92 » demande une conversion mentale.
             _temperament = MakeText(panelObject.transform, "", 21, teal);
-            _temperament.GetComponent<RectTransform>().sizeDelta = new Vector2(540f, 60f);
+            _temperament.GetComponent<RectTransform>().sizeDelta = new Vector2(540f, 66f);
 
             MakeRule(panelObject.transform);
 
             MakeText(panelObject.transform, "SES BESOINS", 17, muted).GetComponent<RectTransform>()
-                .sizeDelta = new Vector2(540f, 22f);
+                .sizeDelta = new Vector2(540f, 26f);
 
             _needList = UIKit.Rect(panelObject.transform, "Besoins", new Vector2(540f, 86f));
             var needLayout = _needList.gameObject.AddComponent<VerticalLayoutGroup>();
@@ -458,7 +468,7 @@ namespace PensionRoyale.UI
                 lineLayout.childAlignment = TextAnchor.MiddleLeft;
 
                 var caption = MakeText(line, needNames[i], 15, muted);
-                caption.GetComponent<RectTransform>().sizeDelta = new Vector2(96f, 18f);
+                caption.GetComponent<RectTransform>().sizeDelta = new Vector2(96f, 22f);
 
                 _needBars.Add(UIKit.Gauge(line, new Vector2(420f, 18f), UIKit.Gold));
             }
@@ -467,7 +477,7 @@ namespace PensionRoyale.UI
 
             _story = MakeText(panelObject.transform, "", 22, ink);
             _story.fontStyle = FontStyle.Italic;
-            _story.GetComponent<RectTransform>().sizeDelta = new Vector2(540f, 110f);
+            _story.GetComponent<RectTransform>().sizeDelta = new Vector2(540f, 124f);
 
             MakeText(panelObject.transform, "À FAIRE PENDANT LE SÉJOUR", 18, muted).GetComponent<RectTransform>()
                 .sizeDelta = new Vector2(560f, 30f);
@@ -521,7 +531,18 @@ namespace PensionRoyale.UI
             text.color = color;
             text.alignment = TextAnchor.UpperLeft;
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
-            text.verticalOverflow = VerticalWrapMode.Truncate;
+            // Déborder plutôt que tronquer.
+            //
+            // « Tronquer » ne coupe pas une ligne, il l'efface entièrement dès qu'elle ne
+            // tient pas dans son cadre. Le jour où la police est passée à Nunito, dont les
+            // lignes sont environ 1,36 fois la taille du texte contre 1,15 pour Arial,
+            // **tous les textes au cadre ajusté ont disparu d'un coup** : le nom du chien,
+            // « SES BESOINS », les libellés des jauges. Mesuré : 0 glyphe généré, alors que
+            // le composant était actif, opaque et bien rempli.
+            //
+            // Une ligne qui dépasse d'un pixel se voit à peine. Un texte absent ne se
+            // rattrape pas.
+            text.verticalOverflow = VerticalWrapMode.Overflow;
             return text;
         }
 

@@ -22,7 +22,7 @@ namespace PensionRoyale.Diagnostics
         /// autres si quelque chose apparaît ensuite — une interface qui se monte en
         /// retard, une caméra qui dérive vers le décor.
         /// </summary>
-        private static readonly float[] Moments = { 1.5f, 4f, 8f };
+        private static readonly float[] Moments = { 1.5f, 3f, 4.5f, 6f };
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Install()
@@ -40,6 +40,82 @@ namespace PensionRoyale.Diagnostics
         /// <summary>Le porteur de la coroutine : une capture demande d'attendre.</summary>
         private class Runner : MonoBehaviour
         {
+            /// <summary>Vrai quand on a demandé le parcours guidé.</summary>
+            private static bool Guided => System.Array.IndexOf(
+                System.Environment.GetCommandLineArgs(), "-autoplay") >= 0;
+
+            /// <summary>Déplie la fiche du chien, qui ne s'ouvre autrement qu'au doigt.</summary>
+            private static void Open()
+            {
+                var sheet = FindFirstObjectByType<UI.DogSheetUI>();
+
+                if (sheet == null)
+                {
+                    Debug.LogWarning("[Diagnostic] Pas de fiche de chien dans la scène.");
+                    return;
+                }
+
+                sheet.Show();
+                Debug.Log("[Diagnostic] Fiche du chien dépliée.");
+            }
+
+            /// <summary>Relève l'état de chaque texte, une fois tout affiché.</summary>
+            private static void Dump()
+            {
+
+                // Et on relève chaque texte : contenu, taille, couleur, place occupée.
+                // Un texte qui ne s'affiche pas peut être vide, transparent, sans police,
+                // ou écrasé à zéro pixel — quatre causes qu'une capture ne distingue pas.
+                // Tous les textes de la scène, et non ceux « sous la fiche » : elle est
+                // montée sur le canevas, pas sous son propre composant. Une sonde qui ne
+                // trouve rien doit d'abord se soupçonner elle-même.
+                foreach (var text in FindObjectsByType<UnityEngine.UI.Text>(
+                             FindObjectsInactive.Include, FindObjectsSortMode.None))
+                {
+                    var rect = text.rectTransform.rect;
+
+                    // Le nombre de caractères réellement générés tranche entre les deux
+                    // causes possibles : zéro glyphe veut dire que la police n'a pas su
+                    // les tracer, un compte correct veut dire que quelque chose passe
+                    // devant ou que la couleur se confond avec le fond.
+                    var glyphes = text.cachedTextGenerator != null
+                        ? text.cachedTextGenerator.characterCount
+                        : -1;
+
+                    Debug.Log($"[Texte] « {text.text} » " +
+                              $"t{text.fontSize} " +
+                              $"glyphes {glyphes} " +
+                              $"couleur ({text.color.r:0.00},{text.color.g:0.00}," +
+                              $"{text.color.b:0.00},{text.color.a:0.00}) " +
+                              $"rect {rect.width:0}×{rect.height:0} " +
+                              $"rang {text.transform.GetSiblingIndex()} " +
+                              $"sous « {text.transform.parent?.name} »");
+                }
+            }
+
+            /// <summary>Le premier de ces boutons qui existe.</summary>
+            private static void PressAny(params string[] names)
+            {
+                foreach (var name in names)
+                {
+                    foreach (var button in FindObjectsByType<UnityEngine.UI.Button>(
+                                 FindObjectsSortMode.None))
+                    {
+                        if (button.name != name)
+                        {
+                            continue;
+                        }
+
+                        Debug.Log($"[Diagnostic] Appui sur « {name} ».");
+                        button.onClick.Invoke();
+                        return;
+                    }
+                }
+
+                Debug.LogWarning($"[Diagnostic] Aucun de ces boutons : " +
+                                 $"{string.Join(", ", names)}.");
+            }
+
             /// <summary>Appuie sur un bouton par son nom, comme le ferait un doigt.</summary>
             private static void Press(string buttonName)
             {
@@ -85,10 +161,26 @@ namespace PensionRoyale.Diagnostics
                     // bouton **lance** vraiment la partie : une capture montre un bouton,
                     // elle ne dit pas s'il est branché. Les trois boutons du menu ont eu
                     // l'air finis pendant deux jours sans l'être.
-                    if (i == 0 && System.Array.IndexOf(
-                            System.Environment.GetCommandLineArgs(), "-autoplay") >= 0)
+                    // Un parcours guidé plutôt qu'une simple capture d'écran de départ :
+                    // le menu, puis la pension, puis une chambre, puis la fiche du chien.
+                    // C'est la seule façon d'aller voir un écran qui ne s'ouvre qu'au
+                    // doigt, et donc de le juger sans l'appareil sous la main.
+                    if (!Guided)
                     {
-                        Press("Bouton Reprendre");
+                        continue;
+                    }
+
+                    switch (i)
+                    {
+                        case 0: Press("Bouton Reprendre"); break;
+                        case 1: PressAny("Bouton ›", "Bouton >"); break;
+                        case 2: Open(); break;
+
+                        // Le relevé attend la dernière image, et pas celle où la fiche
+                        // s'ouvre : un texte qu'on vient d'afficher n'a pas encore été
+                        // tracé, et son compte de glyphes vaut zéro pour cette seule
+                        // raison. Mesurer trop tôt, c'est mesurer autre chose.
+                        case 3: Dump(); break;
                     }
                 }
             }
