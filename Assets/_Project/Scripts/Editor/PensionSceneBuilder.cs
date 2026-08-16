@@ -1808,6 +1808,13 @@ namespace PensionRoyale.EditorTools
         /// raison — un volume solide de cette taille serait vu par l'évitement des chiens
         /// comme un mur, et ils refuseraient d'approcher l'agrès qu'on vient de désigner.
         /// </summary>
+        /// <summary>
+        /// De combien le chien passe au-dessus du sommet de l'agrès. Vingt-cinq
+        /// centimètres : assez pour qu'on voie le jour entre ses pattes et la barre, assez
+        /// peu pour que le saut reste crédible.
+        /// </summary>
+        private const float JumpClearance = 0.25f;
+
         private static void MakePlaySpot(string prefabName, string label, Vector3 position,
             float rotationY, Transform parent, float standoff = 0f, float height = 0.9f,
             int passes = 2, bool crossLengthwise = true, int weaves = 0)
@@ -1832,7 +1839,7 @@ namespace PensionRoyale.EditorTools
             // piquets se parcourent dans leur longueur. Sans ça, le chien sautait dans
             // l'axe d'où il venait, c'est-à-dire n'importe où — le long de la haie une
             // fois sur deux.
-            Measure(instance, out var alongRight, out var alongForward);
+            Measure(instance, out var alongRight, out var alongForward, out var tall);
 
             var lengthwise = alongRight > alongForward;
             var useRight = crossLengthwise ? lengthwise : !lengthwise;
@@ -1849,8 +1856,24 @@ namespace PensionRoyale.EditorTools
             // pour une pataugeoire large de deux mètres.
             var span = extent * 0.5f + 0.76f + 0.5f;
 
-            instance.AddComponent<GardenPlaySpot>().Configure(label, standoff, height,
-                passes, axis, span, weaves > 0 ? 0.5f : 0f, weaves);
+            // La hauteur du saut se **mesure** sur l'agrès, elle ne se choisit pas.
+            //
+            // Elle était posée à l'œil, agrès par agrès : 0,95 m pour la haie, 0,55 pour la
+            // rampe, 0,40 pour la bascule. Aucun de ces chiffres n'avait été comparé à la
+            // hauteur des objets qu'ils sont censés franchir, et une rampe d'un mètre ne se
+            // saute pas avec cinquante-cinq centimètres — le chien la traverse.
+            //
+            // Le paramètre `height` ne dit donc plus une hauteur mais **s'il faut sauter** :
+            // au-dessus de zéro, on prend le sommet mesuré plus de quoi passer.
+            var clearance = height > 0.001f ? tall + JumpClearance : 0f;
+
+            // Et l'écart du slalom se mesure de la même façon : il faut dégager la
+            // demi-largeur de la rangée de piquets, plus la largeur du chien. Un demi-mètre
+            // en dur ne dégageait rien du tout sur une rangée plus large.
+            var swing = weaves > 0 ? alongRight * 0.5f + 0.35f : 0f;
+
+            instance.AddComponent<GardenPlaySpot>().Configure(label, standoff, clearance,
+                passes, axis, span, swing, weaves);
         }
 
         /// <summary>
@@ -1860,10 +1883,11 @@ namespace PensionRoyale.EditorTools
         /// qu'elle entoure.
         /// </summary>
         private static void Measure(GameObject instance, out float alongRight,
-            out float alongForward)
+            out float alongForward, out float height)
         {
             alongRight = 0f;
             alongForward = 0f;
+            height = 0f;
 
             var right = instance.transform.right;
             var forward = instance.transform.forward;
@@ -1873,6 +1897,7 @@ namespace PensionRoyale.EditorTools
             var maxR = float.MinValue;
             var minF = float.MaxValue;
             var maxF = float.MinValue;
+            var maxY = 0f;
 
             foreach (var renderer in instance.GetComponentsInChildren<Renderer>())
             {
@@ -1894,6 +1919,7 @@ namespace PensionRoyale.EditorTools
                     maxR = Mathf.Max(maxR, r);
                     minF = Mathf.Min(minF, f);
                     maxF = Mathf.Max(maxF, f);
+                    maxY = Mathf.Max(maxY, corner.y - centre.y);
                 }
             }
 
@@ -1901,6 +1927,10 @@ namespace PensionRoyale.EditorTools
             {
                 alongRight = maxR - minR;
                 alongForward = maxF - minF;
+
+                // La hauteur se prend au-dessus du pivot, qui est au sol sur les props
+                // Synty : c'est de combien il faut monter pour passer par-dessus.
+                height = maxY;
             }
         }
 
