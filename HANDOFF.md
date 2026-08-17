@@ -37,6 +37,9 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
 
 | Sujet | Mesure | Où c'est écrit |
 |---|---|---|
+| Clip de saut | `Jump_Running` ne saute **pas** : racine à 0,0 cm, corps à +6,45 m vers l'avant. `Jump_Standing` saute : racine +1,30 m, pattes +1,06 m, 21 cm au sol. Décollage à 0,25 s, réception à 1,15 s | `DogView.JumpRootHeight`, `JumpClipProbe` |
+| Densité du décor | jardin **0,26** objet/m², chambres 0,58 à 0,80, salle de bain **1,70** — la seule pièce dont personne ne s'est plaint. Après garnissage : jardin 232 objets, chambres +2 chacune | `DecorProbe`, `PensionSceneBuilder.ScatterGarden` |
+| Ce qui bouge | **1 seul** Animator hors chien dans toute la scène, 0 particule, 0 animation d'ambiance. Désormais 225 végétaux balancés par un vent commun | `AmbientLife`, `DecorProbe` |
 | Sol de la pension | 12 atlas échantillonnés sur la zone d'UV de la dalle, couleur **et** écart-type. `03_A` gagne : teinte 30°, saturation 7 %, contraste 1 | `PensionSceneBuilder.BuildFloorMaterial` |
 | Peinture par pièce | `MaterialPropertyBlock` : 0 draw call de plus mais **8 changements d'état** ; instance de matériau : 0 setPass mais 12 matériaux à gérer | `RoomFurnishing` |
 | Vitesse des clips | marche animée pour **1,31 m/s**, course pour **4,93** | `DogView.WalkClipSpeed/RunClipSpeed` |
@@ -88,6 +91,20 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
   que le temps ne s'écoule pas. Vérifier `Time.frameCount` avant de conclure.
 
 ### Unity — des symptômes qui ne désignent jamais leur cause
+
+- **Un clip nommé « Jump » ne saute pas forcément.** `_POLYGON_Dog_Locomotion_Jump_Running`
+  avait tout du bon candidat, et il a été choisi sur ce nom-là. Il ne décolle **jamais** —
+  0,0 cm de racine — et il pousse le corps de 6,45 m vers l'avant dans sa propre coque avant
+  de le ramener d'un bond. C'est le troisième piège du même genre après la marche à 101 cm :
+  dans ce pack, le mouvement est porté par `root_joint`, un os du squelette, et
+  `applyRootMotion = false` n'y peut rien. **Mesurer le clip avant de le brancher**, avec
+  `JumpClipProbe` — il sort la courbe image par image, pas un verdict binaire.
+- **Un semis qui refuse de se poser n'est pas forcément trop contraint.** Cent trente
+  touffes demandées, seize posées : les incréments du semis, 8,62 sur 26,8 m et 3,85 sur
+  9,6 m, valaient 0,32 et 0,40 de leur étendue. La seconde se referme au bout de **cinq**
+  pas, si bien que la suite ne visitait que cinq bandes et retombait indéfiniment sur des
+  cases prises. Prendre le pas comme une fraction irrationnelle de l'étendue — nombre d'or,
+  nombre plastique — et jamais un chiffre rond.
 
 - **Un `ScriptableObject` doit être déclaré dans un fichier qui porte son nom.** Sinon la
   liaison asset↔classe se perd à la réimportation : `m_Script: {fileID: 0}`, assets chargés
@@ -294,6 +311,10 @@ jeu), `RootMotionAudit` (déplacement racine des clips), `AnimAudit` (états et 
 `RayProbe` (ce que le doigt touche), `GardenFraming` (trous dans le cadre), `TickProbe`
 (le temps s'écoule-t-il), `ObstacleProbe` (ce qui porte un collider, et à quelle hauteur),
 `NavigationProbe` (les chiens traversent-ils encore, et vont-ils droit),
+`JumpClipProbe` (la courbe d'un clip de saut, image par image), `DecorProbe` (densité par
+zone, ce qui bouge, catalogue inutilisé), `ViewpointShot` (rend les points de vue du jeu
+en PNG dans `Captures/`, **sans build ni mode Play** — c'est la façon la moins chère de
+regarder), `StrayPropProbe` (un objet de jardin égaré dans le bâtiment),
 `LocomotionRuntimeProbe` (ce que l'animator joue vraiment), `LoopSeamAudit` (la couture
 d'une boucle), `MuzzleProbe` (où est le museau quand il mange), `LocomotionExperiment`
 (banc d'essai des réglages d'import — il laisse le projet sur son dernier essai, appeler
