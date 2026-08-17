@@ -67,10 +67,16 @@ namespace PensionRoyale.EditorTools
                 (DogView.StatePlay, "_POLYGON_Dog_Action_Standing_ShakeToy"),
                 (DogView.StateShake, "_POLYGON_Dog_Action_Standing_Shake"),
 
-                // La version « en courant » du saut : le chien franchit d'une foulée. Les
-                // autres (Standing, Sitting, Walking) le font bondir sur place, ce qui
-                // n'est pas ce qu'on fait devant une haie.
-                (DogView.StateJump, "_POLYGON_Dog_Locomotion_Jump_Running"));
+                // Le saut, choisi sur mesure et non sur son nom. « Jump_Running » avait
+                // tout du bon candidat — un chien qui franchit en courant — mais la sonde
+                // dit l'inverse : sa racine ne monte **jamais** (0,0 cm) et son corps
+                // traverse 6,45 m vers l'avant dans sa propre coque avant de revenir d'un
+                // bond au bouclage. Le chien ne sautait pas, il glissait à travers l'agrès
+                // pendant qu'un code le soulevait de terre.
+                //
+                // « Jump_Standing » saute pour de bon : racine à +1,30 m, pattes à +1,06 m,
+                // et 21 cm de déplacement au sol, c'est-à-dire sur place. Voir JumpClipProbe.
+                (DogView.StateJump, "_POLYGON_Dog_Locomotion_Jump_Standing"));
 
             if (controller != null)
             {

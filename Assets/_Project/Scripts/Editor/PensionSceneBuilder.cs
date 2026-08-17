@@ -341,11 +341,44 @@ namespace PensionRoyale.EditorTools
                 // centre : c'est le bord du cadre qui donne l'impression de vide.
                 var backLeft = new[] { "SM_Prop_House_01", "SM_Prop_Bookshelf_01",
                                        "SM_Prop_House_01", "SM_Prop_Cabinet_01" };
-                Place(backLeft[i % backLeft.Length], centre + new Vector3(-1.7f, 0f, 1.35f), 180f, room.transform);
+                var leftPiece = Place(backLeft[i % backLeft.Length],
+                    centre + new Vector3(-1.7f, 0f, 1.35f), 180f, room.transform);
 
                 var backRight = new[] { "SM_Prop_BedsideTable_01", "SM_Prop_Cabinet_01",
                                         "SM_Prop_Bookshelf_02", "SM_Prop_BedsideTable_01" };
-                Place(backRight[i % backRight.Length], centre + new Vector3(2f, 0f, 2f), 180f, room.transform);
+                var rightPiece = Place(backRight[i % backRight.Length],
+                    centre + new Vector3(2f, 0f, 2f), 180f, room.transform);
+
+                // Le détail d'une pièce tient à ce qui est **posé sur** les meubles, pas au
+                // nombre de meubles. La salle de bain le prouve : c'est la seule pièce dont
+                // personne ne s'est jamais plaint, et sa densité — 1,70 objet au m² contre
+                // 0,67 dans les chambres — vient du savon, de la brosse, de l'horloge et
+                // de la pile de linge, pas d'un meuble de plus.
+                //
+                // Et un objet posé dessus ne coûte rien à la navigation : il occupe
+                // exactement l'emprise au sol de son support.
+                var onLeft = new[] { "SM_Prop_ToyBlock_01", "SM_Prop_ToyTrain_01",
+                                     "SM_Prop_ToyBlock_03", "SM_Prop_ToyBlock_02" };
+
+                // Sauf sur la niche : « poser sur le dessus » n'a de sens que sur un
+                // dessus plat. Sur un toit en pente, le cube se retrouve en équilibre sur
+                // le faîtage, et ça se lit comme un bug même si c'est exactement ce qu'on
+                // a demandé au code de faire.
+                if (backLeft[i % backLeft.Length] == "SM_Prop_House_01")
+                {
+                    Place(onLeft[i % onLeft.Length],
+                        centre + new Vector3(-2.15f, 0f, 0.95f), i * 47f, room.transform);
+                }
+                else
+                {
+                    PlaceOnTop(leftPiece, onLeft[i % onLeft.Length], room.transform,
+                        new Vector3(0.1f, 0f, -0.1f), i * 47f);
+                }
+
+                var onRight = new[] { "SM_Prop_Lamp_01", "SM_Prop_FruitBowl_01",
+                                      "SM_Prop_Lamp_03", "SM_Prop_Lamp_02" };
+                PlaceOnTop(rightPiece, onRight[i % onRight.Length], room.transform,
+                    new Vector3(-0.05f, 0f, 0.05f), i * 23f);
 
                 var lamps = new[] { "SM_Prop_LampStanding_01", "SM_Prop_LampStanding_02" };
                 Place(lamps[i % lamps.Length], centre + new Vector3(2f, 0f, -1.7f), 0f, room.transform);
@@ -826,6 +859,15 @@ namespace PensionRoyale.EditorTools
             Place("SM_Env_Tree_03", new Vector3(rightEdge + 1f, 0f, 2.5f), 120f, backdrop);
             Place("SM_Env_Bush_02", new Vector3(-17f, 0f, -2f), 0f, backdrop);
             Place("SM_Env_Bush_04", new Vector3(rightEdge, 0f, -1.6f), 40f, backdrop);
+
+            // Le jardin est la zone la plus vide de la scène, et de loin : 0,26 objet au
+            // mètre carré contre 1,70 dans la salle de bain, qui est la seule pièce dont
+            // personne ne s'est jamais plaint. Le garnissage se cale donc sur elle plutôt
+            // que sur une impression. Voir DecorProbe.
+            ScatterGarden(garden, fenceZ, gardenZ);
+
+            // Et le vent, sur tout ce qui est feuillu, jardin comme arrière-plan.
+            InstallAmbientLife(garden, backdrop);
 
             // Caméra tactile.
             var cameraObject = new GameObject("Camera pension");
@@ -1887,6 +1929,269 @@ namespace PensionRoyale.EditorTools
         /// biais, et une boîte alignée sur les axes du monde surestime toujours l'objet
         /// qu'elle entoure.
         /// </summary>
+        /// <summary>
+        /// Pose un petit objet sur le dessus d'un meuble, à la hauteur mesurée du meuble.
+        ///
+        /// La hauteur se mesure, elle ne se code pas : une table de chevet, une armoire et
+        /// une niche n'ont pas le même dessus, et une constante en poserait un flottant
+        /// au-dessus des trois. C'est le même raisonnement que pour la hauteur des sauts,
+        /// et la même conséquence quand on l'oublie.
+        /// </summary>
+        private static void PlaceOnTop(GameObject support, string prefabName,
+            Transform parent, Vector3 offset, float rotationY)
+        {
+            if (support == null)
+            {
+                return;
+            }
+
+            Measure(support, out _, out _, out var height);
+
+            Place(prefabName,
+                support.transform.position + Vector3.up * height + offset,
+                rotationY, parent);
+        }
+
+        /// <summary>
+        /// Garnit le jardin sans rien poser sur ce qui s'y trouve déjà.
+        ///
+        /// Le semis existant plaçait ses touffes à l'aveugle et se contentait d'éviter
+        /// l'allée, écrite en dur. Ici chaque candidat est confronté à l'emprise réelle
+        /// des objets déjà posés : c'est la seule façon d'en ajouter cent sans qu'un seul
+        /// ne pousse au milieu de la haie d'agility.
+        ///
+        /// Rien de ce qui est semé ne dépasse le seuil d'obstacle de 45 cm, sauf le long
+        /// des clôtures où les chiens ne vont pas : une touffe qui compte comme un mur
+        /// ferait contourner le jardin entier.
+        /// </summary>
+        private static void ScatterGarden(Transform garden, float fenceZ, float gardenZ)
+        {
+            var takenAt = new List<Vector2>();
+            var takenRadius = new List<float>();
+
+            foreach (var renderer in garden.GetComponentsInChildren<MeshRenderer>())
+            {
+                var bounds = renderer.bounds;
+
+                // Les grandes surfaces — une dalle d'herbe, un chemin — ne sont pas des
+                // obstacles à contourner, elles sont le sol sur lequel on sème.
+                if (bounds.size.x > 6f || bounds.size.z > 6f)
+                {
+                    continue;
+                }
+
+                takenAt.Add(new Vector2(bounds.center.x, bounds.center.z));
+                takenRadius.Add(Mathf.Max(bounds.extents.x, bounds.extents.z));
+            }
+
+            bool Free(float x, float z, float radius)
+            {
+                var point = new Vector2(x, z);
+
+                for (var i = 0; i < takenAt.Count; i++)
+                {
+                    if (Vector2.Distance(point, takenAt[i]) < takenRadius[i] + radius)
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            void Claim(string prefab, float x, float z, float radius, float rotation)
+            {
+                if (!Free(x, z, radius))
+                {
+                    return;
+                }
+
+                Place(prefab, new Vector3(x, 0f, z), rotation, garden);
+                takenAt.Add(new Vector2(x, z));
+                takenRadius.Add(radius);
+            }
+
+            // --- Le potager, dans l'angle que personne n'utilise. ---
+            // Un jardin de pension qui n'a que de la pelouse et des agrès ressemble à un
+            // terrain de sport. Quelques rangs de légumes racontent que quelqu'un habite
+            // là, ce qu'aucune touffe d'herbe supplémentaire ne dira jamais.
+            var vegetables = new[]
+            {
+                "SM_Env_Plant_Cabbage_01", "SM_Env_Plant_Carrot_01", "SM_Env_Plant_Lettuce_01",
+                "SM_Env_Plant_Tomato_01", "SM_Env_Plant_Onion_01", "SM_Env_Plant_Pumpkin_01"
+            };
+
+            var seed = 0;
+
+            for (var row = 0; row < 3; row++)
+            {
+                for (var col = 0; col < 5; col++)
+                {
+                    Claim(vegetables[seed % vegetables.Length],
+                        11.4f + col * 0.65f, fenceZ + 4.6f + row * 0.7f, 0.28f, seed * 41f);
+                    seed++;
+                }
+            }
+
+            // --- La bordure de l'allée. ---
+            // Une allée de dalles qui s'arrête net sur la pelouse se lit comme un autocollant.
+            for (var z = -4.2f; z > gardenZ - 4f; z -= 0.9f)
+            {
+                Claim($"SM_Env_Grass_Edge_0{seed % 3 + 1}", -1.15f, z, 0.2f, 90f);
+                Claim($"SM_Env_Grass_Edge_0{(seed + 1) % 3 + 1}", 1.15f, z, 0.2f, -90f);
+                seed++;
+            }
+
+            // --- Massifs le long des deux clôtures latérales. ---
+            for (var z = fenceZ + 1.6f; z < gardenZ + 2f; z += 1.7f)
+            {
+                Claim($"SM_Env_Bush_0{seed % 4 + 1}", -13.1f, z, 0.6f, seed * 37f);
+                Claim($"SM_Env_FlowerPatch_0{seed % 3 + 1}", 13.1f, z, 0.6f, seed * 53f);
+                seed++;
+            }
+
+            // --- Au-delà des clôtures. ---
+            // Le cadre voit jusqu'à x = ±17, soit trois mètres de pelouse rase derrière
+            // chaque clôture. Ce n'est pas du terrain de jeu — aucun chien n'y va — donc
+            // on peut y planter dense sans rien coûter à la navigation. Et c'est le bord
+            // du cadre qui donne l'impression de vide, bien plus que son centre, qu'on
+            // doit justement garder dégagé pour que les chiens y courent.
+            var outside = new[] { "SM_Env_Bush_01", "SM_Env_Tree_02", "SM_Env_Bush_03",
+                                  "SM_Env_FlowerPatch_02", "SM_Env_Bush_04",
+                                  "SM_Env_Tree_03", "SM_Env_Bush_02", "SM_Env_Hedge_02" };
+
+            // Deux rangs de chaque côté, un pas de 85 cm : la bande fait trois mètres de
+            // large sur neuf de long, il faut la traiter comme une surface et non comme
+            // une ligne. Un seul rang tous les 1,25 m ne donnait que quatorze essais.
+            for (var z = fenceZ + 0.3f; z < gardenZ + 3f; z += 0.85f)
+            {
+                for (var rank = 0; rank < 2; rank++)
+                {
+                    // Bien au large de la clôture : les piquets font deux mètres de long,
+                    // donc un rayon d'un mètre, et tout ce qu'on posait à 14,7 tombait
+                    // dedans.
+                    var depth = 15.5f + rank * 1.35f + (seed % 3) * 0.25f;
+
+                    // Rayon volontairement court : hors du terrain, les massifs ont le
+                    // droit de se toucher, c'est même ce qui en fait une masse plutôt
+                    // qu'un alignement de pots. À 0,50 le pas de 0,85 se rejetait lui-même.
+                    Claim(outside[seed % outside.Length], -depth, z, 0.32f, seed * 61f);
+                    Claim(outside[(seed + 3) % outside.Length], depth, z + 0.42f, 0.32f, seed * 29f);
+                    seed++;
+                }
+            }
+
+            // --- Et le semis de touffes et de fleurs sur toute la pelouse. ---
+            // Deux incréments irrationnels : la suite ne se referme jamais sur elle-même,
+            // donc pas de damier, et elle est identique à chaque reconstruction.
+            var ground = new[]
+            {
+                "SM_Env_Grass_Patch_01", "SM_Env_Grass_Patch_02", "SM_Env_Grass_Patch_03",
+                "SM_Env_Grass_Patch_04", "SM_Env_FlowerPatch_01", "SM_Env_FlowerPatch_02",
+                "SM_Env_FlowerPatch_03"
+            };
+
+            var placed = 0;
+
+            // Les deux incréments sont pris comme une fraction **irrationnelle** de leur
+            // propre étendue, et non choisis à la main. Un premier jet à 8,62 sur 26,8 et
+            // 3,85 sur 9,6 donnait 0,32 et 0,40 : la seconde se referme au bout de cinq
+            // pas, si bien que la suite ne visitait que cinq bandes en z et retombait
+            // indéfiniment sur des cases déjà prises. Cent trente touffes demandées, seize
+            // posées.
+            var spanX = 26.8f;
+            var spanZ = gardenZ + 3.2f - fenceZ;
+            var stepX = spanX * 0.6180339f;      // nombre d'or
+            var stepZ = spanZ * 0.7548777f;      // nombre plastique
+
+            for (var i = 0; i < 600 && placed < 130; i++)
+            {
+                var x = -13.4f + (i * stepX) % spanX;
+                var z = fenceZ + 0.8f + (i * stepZ) % spanZ;
+
+                // Les fleurs restent en périphérie : au milieu de la pelouse, elles se
+                // font piétiner par les chiens à chaque trajet.
+                var isFlower = (i % 4) == 0 && (Mathf.Abs(x) > 8f || z < fenceZ + 2.5f);
+                var prefab = isFlower ? ground[4 + i % 3] : ground[i % 4];
+
+                if (Free(x, z, isFlower ? 0.5f : 0.34f))
+                {
+                    Claim(prefab, x, z, isFlower ? 0.5f : 0.34f, i * 33f);
+                    placed++;
+                }
+            }
+
+            Debug.Log($"[Pension] Jardin garni : {placed} touffes et massifs semés, " +
+                      $"{garden.GetComponentsInChildren<MeshRenderer>().Length} objets en tout.");
+        }
+
+        /// <summary>
+        /// Installe le vent et lui confie tout ce qui a des feuilles.
+        ///
+        /// La liste est bâtie ici, à la construction, et non devinée à l'exécution : le
+        /// composant ne connaît pas les noms de prefabs, et c'est voulu. Un décor renommé
+        /// cesserait de bouger en silence, ce qui est précisément le genre de panne qu'on
+        /// ne remarque qu'après la livraison.
+        /// </summary>
+        private static void InstallAmbientLife(params Transform[] roots)
+        {
+            // Amplitude en degrés et vitesse propre, par famille. Une touffe d'herbe fait
+            // quinze centimètres de haut et peut se coucher ; un arbre en fait six et ne
+            // doit quasiment pas bouger, sinon c'est un séisme.
+            var families = new (string token, float amplitude, float speed)[]
+            {
+                ("Tree", 0.55f, 0.55f),
+                ("Hedge", 0.7f, 0.7f),
+                ("Bush", 1.5f, 0.95f),
+                ("FlowerPatch", 2.4f, 1.25f),
+                ("Plant_", 2.2f, 1.35f),
+                ("Grass_Patch", 3.2f, 1.5f),
+                ("Grass_Edge", 3.0f, 1.6f)
+            };
+
+            var swayers = new List<World.AmbientLife.Swayer>();
+            var index = 0;
+
+            foreach (var root in roots)
+            {
+                if (root == null)
+                {
+                    continue;
+                }
+
+                foreach (Transform child in root)
+                {
+                    foreach (var family in families)
+                    {
+                        if (!child.name.Contains(family.token))
+                        {
+                            continue;
+                        }
+
+                        swayers.Add(new World.AmbientLife.Swayer
+                        {
+                            target = child,
+                            amplitude = family.amplitude,
+                            speed = family.speed,
+
+                            // La phase, et elle seule, désynchronise. Un pas irrationnel
+                            // évite que deux voisins tombent sur la même valeur.
+                            phase = index * 2.39996f
+                        });
+
+                        index++;
+                        break;
+                    }
+                }
+            }
+
+            var host = new GameObject("Vent");
+            var life = host.AddComponent<World.AmbientLife>();
+            life.SetSwayers(swayers.ToArray());
+
+            Debug.Log($"[Pension] Vent : {swayers.Count} objets balancés.");
+        }
+
         private static void Measure(GameObject instance, out float alongRight,
             out float alongForward, out float height)
         {

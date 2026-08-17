@@ -28,10 +28,6 @@ namespace PensionRoyale.Interactions
         [SerializeField, Tooltip("Vitesse de rotation pendant la mise en place.")]
         private float turnSpeed = 360f;
 
-        [SerializeField, Tooltip("Longueur de la portion sautée, en mètres. À 3,6 m/s, " +
-                                 "1,80 m font un demi-seconde en l'air.")]
-        private float airborneMeters = 1.8f;
-
         private DogView _view;
         private Coroutine _routine;
 
@@ -111,15 +107,36 @@ namespace PensionRoyale.Interactions
 
             var previous = transform.position;
 
-            // Le saut se déclenche sur la distance, pas au milieu du trajet : c'est
-            // l'approche de l'agrès qui commande, et la fin du clip doit tomber sur la
-            // retombée. Le chien franchissait jusqu'ici en gardant sa foulée de course,
-            // pattes au sol, pendant qu'un code le soulevait de terre : il n'avait pas
-            // l'air de sauter, il avait l'air de léviter.
-            var jumpSpan = airborneMeters;
-            var jumpFrom = Mathf.Max(0f, total * 0.5f - jumpSpan * 0.5f);
-            var jumpTo = Mathf.Min(total, jumpFrom + jumpSpan);
-            var jumping = false;
+            // Le saut se cale sur le clip, et non l'inverse.
+            //
+            // C'est le renversement qui règle le « saut bizarre ». Jusqu'ici le code
+            // décidait d'une portion sautée en mètres, soulevait le chien sur une parabole
+            // de son cru, et lançait un clip par-dessus en espérant que ça tombe juste. Ça
+            // ne tombait jamais juste, et pour deux raisons mesurées : le clip joué ne
+            // décollait pas d'un centimètre, et il faisait glisser le corps de 6,45 m vers
+            // l'avant dans sa propre coque.
+            //
+            // Maintenant le clip fournit l'élévation, et le code ne complète que ce qui
+            // manque pour passer au-dessus de l'agrès. Sur les petits agrès il ne complète
+            // rien du tout : le chien saute pour de vrai, sans un gramme de lévitation.
+            var clipAir = Dogs.DogView.JumpAir;
+
+            // Combien de trajet consacrer au vol. Plus de la moitié et le chien décolle
+            // avant d'avoir pris son élan ; au-delà de 2,4 m le vol s'étire en planeur.
+            var wantedAir = Mathf.Min(2.4f, total * 0.55f);
+            var rate = Mathf.Clamp(speed * clipAir / Mathf.Max(0.1f, wantedAir), 0.8f, 2.2f);
+            var airDistance = speed * clipAir / rate;
+
+            var jumpFrom = Mathf.Max(0f, total * 0.5f - airDistance * 0.5f);
+
+            // Le clip commence par un ramassé : il faut le lancer **avant** le décollage,
+            // exactement du temps que dure ce ramassé. C'est ce qui donne l'élan visible.
+            var callAt = Mathf.Max(0f, jumpFrom - speed * Dogs.DogView.JumpTakeoff / rate);
+
+            var jumps = height > 0.001f;
+            var called = false;
+            var landed = false;
+            var clipTime = 0f;
 
             while (travelled < total)
             {
@@ -128,30 +145,35 @@ namespace PensionRoyale.Interactions
                 var t = travelled / total;
                 var position = entry + axis * travelled;
 
-                // La hauteur ne s'applique que sur la portion sautée, et pas sur tout le
-                // trajet : étalée d'un bout à l'autre, elle faisait décoller le chien dès
-                // le départ et le posait au sol au dernier centimètre, ce qui se lit comme
-                // une bosse et non comme un saut.
-                if (height > 0.001f && travelled >= jumpFrom && travelled <= jumpTo)
+                if (jumps && !landed)
                 {
-                    if (!jumping)
+                    if (!called && travelled >= callAt)
                     {
-                        jumping = true;
+                        called = true;
                         _view.PlayJump();
+                        _view.SetStrideRate(rate);
                     }
 
-                    var j = (travelled - jumpFrom) / Mathf.Max(0.01f, jumpTo - jumpFrom);
+                    if (called)
+                    {
+                        clipTime += Time.deltaTime * rate;
 
-                    // Parabole : nulle aux deux bouts, maximale au passage de l'agrès. Une
-                    // montée à vitesse constante ressemble à un ascenseur.
-                    position.y += height * 4f * j * (1f - j);
-                }
-                else if (jumping && travelled > jumpTo)
-                {
-                    jumping = false;
-                    Audio.GameAudio.Play(Audio.GameSound.Reception, 0.8f);
-                    _view.PlayRun();
-                    _view.SetStrideRate(stride > 0.01f ? speed / stride : 1f);
+                        var j = Mathf.Clamp01((clipTime - Dogs.DogView.JumpTakeoff) / clipAir);
+
+                        // Ce qu'il faudrait pour passer l'agrès, moins ce que le clip fait
+                        // déjà. Jamais négatif : on ne plaque pas le chien au sol pendant
+                        // qu'il saute, on se contente de ne rien ajouter.
+                        var wanted = height * 4f * j * (1f - j);
+                        position.y += Mathf.Max(0f, wanted - _view.JumpLiftAt(clipTime));
+
+                        if (clipTime >= Dogs.DogView.JumpLanding)
+                        {
+                            landed = true;
+                            Audio.GameAudio.Play(Audio.GameSound.Reception, 0.8f);
+                            _view.PlayRun();
+                            _view.SetStrideRate(stride > 0.01f ? speed / stride : 1f);
+                        }
+                    }
                 }
 
                 // Et le zigzag, s'il y en a un. Un sinus dont l'amplitude s'éteint aux
@@ -181,6 +203,13 @@ namespace PensionRoyale.Interactions
                 previous = position;
                 yield return null;
             }
+
+            // Reposé au sol, quoi qu'il soit arrivé. Le calcul ci-dessus fait retomber la
+            // réception bien avant la fin du trajet, mais un chien laissé en l'air par un
+            // arrondi resterait en l'air jusqu'à son prochain déplacement.
+            var landing = transform.position;
+            landing.y = ground;
+            transform.position = landing;
 
             _view.SetStrideRate(1f);
             _view.PlayIdle();

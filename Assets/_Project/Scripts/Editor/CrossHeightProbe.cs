@@ -70,6 +70,22 @@ namespace PensionRoyale.EditorTools
 
                 report.AppendLine($"  {spot.DisplayName,-22}{sommet,8:0.00}{spot.CrossHeight,8:0.00}" +
                                   $"{marge,8:0.00}  {verdict}{lateral}");
+
+                // Et la part du saut que le clip fournit tout seul. Ce qui reste est ce que
+                // le code ajoute sous les pattes du chien, et c'est cette part-là qui se
+                // voit comme de la lévitation quand elle est grosse.
+                if (spot.CrossHeight > 0.001f)
+                {
+                    for (var scale = 0.75f; scale <= 1.16f; scale += 0.40f)
+                    {
+                        var clip = 1.303f * scale;
+                        var ajout = Mathf.Max(0f, spot.CrossHeight - clip);
+
+                        report.AppendLine($"      échelle {scale:0.00} : clip {clip:0.00} m, " +
+                                          $"code {ajout:0.00} m " +
+                                          $"({(ajout <= 0.001f ? "saut entièrement animé" : $"{ajout / spot.CrossHeight * 100f:0} % ajouté")})");
+                    }
+                }
             }
 
             report.AppendLine();

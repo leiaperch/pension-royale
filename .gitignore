@@ -63,3 +63,8 @@ TestResults.xml
 
 # L APK et ses symboles : produits, jamais versionnes
 /Build/
+
+# Sorties de sondes et de captures (reproductibles en une commande)
+*.log
+tests.xml
+[Cc]aptures/

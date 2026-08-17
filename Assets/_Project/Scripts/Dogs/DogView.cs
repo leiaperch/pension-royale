@@ -283,12 +283,63 @@ namespace PensionRoyale.Dogs
         public void PlayRun() => Swap(StateRun);
 
         /// <summary>
-        /// Le saut. À jouer au moment de l'impulsion, pas à l'arrivée : sans lui, le chien
-        /// franchissait les agrès du jardin en gardant sa foulée de course, pattes au sol,
-        /// pendant qu'un code le soulevait de terre. Il n'avait pas l'air de sauter, il
-        /// avait l'air de léviter en courant.
+        /// Le saut. À jouer au moment de l'impulsion, pas à l'arrivée : c'est le clip qui
+        /// porte l'essentiel de l'élévation, et il commence par un ramassé.
         /// </summary>
         public void PlayJump() => Swap(StateJump);
+
+        /// <summary>
+        /// Ce que le clip de saut fait tout seul, mesuré image par image sur la racine du
+        /// squelette (<c>JumpClipProbe</c>). Pas de secondes ni de mètres devinés : le
+        /// franchissement doit se caler sur ce que l'animation fait réellement, faute de
+        /// quoi le code soulève le chien pendant que le clip le laisse à terre.
+        ///
+        /// Le pas d'échantillonnage est de 0,05 s, de 0 à la fin du clip.
+        /// </summary>
+        private static readonly float[] JumpRootHeight =
+        {
+            0.000f, 0.000f, 0.000f, 0.000f, 0.000f, 0.018f, 0.108f, 0.232f, 0.416f,
+            0.619f, 0.822f, 1.008f, 1.161f, 1.265f, 1.303f, 1.275f, 1.195f, 1.073f,
+            0.918f, 0.737f, 0.540f, 0.335f, 0.131f, 0.000f, 0.000f, 0.000f, 0.000f
+        };
+
+        private const float JumpSample = 0.05f;
+
+        /// <summary>Instant de l'impulsion dans le clip : la racine décolle.</summary>
+        public const float JumpTakeoff = 0.25f;
+
+        /// <summary>Instant de la réception : la racine est revenue au sol.</summary>
+        public const float JumpLanding = 1.15f;
+
+        /// <summary>Durée passée en l'air, à cadence normale.</summary>
+        public const float JumpAir = JumpLanding - JumpTakeoff;
+
+        /// <summary>
+        /// De combien le clip soulève ce chien-ci à cet instant du clip, en mètres.
+        ///
+        /// À l'échelle du chien : ils partagent le squelette de 0,75 à 1,15, et un shiba
+        /// ne saute pas aussi haut qu'un husky.
+        /// </summary>
+        public float JumpLiftAt(float clipTime)
+        {
+            var position = clipTime / JumpSample;
+            var index = Mathf.FloorToInt(position);
+
+            if (index < 0)
+            {
+                return 0f;
+            }
+
+            if (index >= JumpRootHeight.Length - 1)
+            {
+                return JumpRootHeight[JumpRootHeight.Length - 1] * transform.localScale.y;
+            }
+
+            var lift = Mathf.Lerp(JumpRootHeight[index], JumpRootHeight[index + 1],
+                position - index);
+
+            return lift * transform.localScale.y;
+        }
 
 
         /// <summary>Le chien s'ébroue, à la fin d'un bain.</summary>
