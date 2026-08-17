@@ -27,7 +27,10 @@ namespace PensionRoyale.EditorTools
 
             var strays = Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)
                 .Where(t => outdoors.Any(token => t.name.Contains(token)))
-                .Where(t => t.position.z > -2.9f && Mathf.Abs(t.position.x) < 22f)
+                // Le seuil descend à -4,5 : le couloir commence à -3, et une touffe posée
+                // à -3,2 dépasse dedans par son seul rayon. Le premier filtre, calé pile
+                // sur le bord du couloir, laissait donc passer exactement les coupables.
+                .Where(t => t.position.z > -4.5f && Mathf.Abs(t.position.x) < 22f)
                 .OrderBy(t => t.position.x)
                 .ToArray();
 

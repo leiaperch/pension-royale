@@ -464,8 +464,16 @@ namespace PensionRoyale.EditorTools
                 Place("SM_Prop_Basket_01", centre + new Vector3(1.6f, 0f, -1.4f), 20f, run.transform);
                 Place(i % 2 == 0 ? "SM_Prop_Ball_03" : "SM_Prop_Toy_Chicken_01",
                     centre + new Vector3(0.4f, 0f, -0.6f), i * 60f, run.transform);
-                Place("SM_Env_Grass_Patch_02", centre + new Vector3(-2f, 0f, 0.4f), 0f, run.transform);
-                Place("SM_Env_Grass_Patch_04", centre + new Vector3(2f, 0f, 0.9f), 40f, run.transform);
+                // Plus de touffes d'herbe dans le box. Elles étaient là pour dire « c'est
+                // dehors », mais le sol du box est celui de la pension : deux touffes de
+                // pelouse à taille pleine posées sur du carrelage, ça ne dit pas « enclos
+                // extérieur », ça dit « il y a de l'herbe dans les box ».
+                //
+                // Ce qui distingue un enclos d'une chambre, c'est déjà le grillage, et il
+                // y est.
+                Place(i % 2 == 0 ? "SM_Prop_Bone_01" : "SM_Prop_Toy_RubberBone_01",
+                    centre + new Vector3(-2f, 0f, 0.4f), i * 35f, run.transform);
+                Place("SM_Prop_Basket_01", centre + new Vector3(2f, 0f, 0.9f), 40f, run.transform);
 
                 // L'ancre est au fond de l'enclos : le mur du fond de la pension masque
                 // une bande d'un mètre et demi juste devant, et un chien posé là serait
@@ -776,26 +784,11 @@ namespace PensionRoyale.EditorTools
                 }
             }
 
-            // Uniquement des touffes. « SM_Env_Grass_01 » et « _02 » ne sont pas des
-            // touffes mais de grandes dalles d'herbe : semées par dizaines elles
-            // recouvraient le jardin et débordaient sur le sol du couloir.
-            var tufts = new[] { "SM_Env_Grass_Patch_01", "SM_Env_Grass_Patch_02",
-                                "SM_Env_Grass_Patch_03", "SM_Env_Grass_Patch_04" };
-
-            // Semis déterministe : la même scène à chaque reconstruction, mais sans le
-            // damier qu'une grille régulière produirait.
-            for (var i = 0; i < 64; i++)
-            {
-                var tx = -13.5f + (i * 7.3f) % 27f;
-                var tz = gardenZ + 2.8f - (i * 3.1f) % 9.4f;
-
-                if (Mathf.Abs(tx) < 2f && tz > gardenZ - 4.5f && tz < gardenZ + 0.5f)
-                {
-                    continue;   // on ne sème pas sur l'allée
-                }
-
-                Place(tufts[i % tufts.Length], new Vector3(tx, 0f, tz), i * 33f, garden);
-            }
+            // Le semis de touffes est plus bas, dans ScatterGarden, et il n'y en a plus
+            // qu'un. Celui qui était ici posait ses soixante-quatre touffes à l'aveugle et
+            // à taille pleine, et le second passait derrière en ajouter autant en les
+            // évitant : deux semis pour une pelouse, dont un seul savait ce qu'il y avait
+            // déjà et lequel devait rester ras.
 
             // --- L'arrière-plan, derrière et sur les côtés du bâtiment. ---
             // Le cadre voit jusqu'à z = +9 et x = ±17, soit au-delà des murs. Un terrain
@@ -1999,14 +1992,21 @@ namespace PensionRoyale.EditorTools
                 return true;
             }
 
-            void Claim(string prefab, float x, float z, float radius, float rotation)
+            void Claim(string prefab, float x, float z, float radius, float rotation,
+                float scale = 1f)
             {
                 if (!Free(x, z, radius))
                 {
                     return;
                 }
 
-                Place(prefab, new Vector3(x, 0f, z), rotation, garden);
+                var instance = Place(prefab, new Vector3(x, 0f, z), rotation, garden);
+
+                if (instance != null && !Mathf.Approximately(scale, 1f))
+                {
+                    instance.transform.localScale = Vector3.one * scale;
+                }
+
                 takenAt.Add(new Vector2(x, z));
                 takenRadius.Add(radius);
             }
@@ -2037,8 +2037,8 @@ namespace PensionRoyale.EditorTools
             // Une allée de dalles qui s'arrête net sur la pelouse se lit comme un autocollant.
             for (var z = -4.2f; z > gardenZ - 4f; z -= 0.9f)
             {
-                Claim($"SM_Env_Grass_Edge_0{seed % 3 + 1}", -1.15f, z, 0.2f, 90f);
-                Claim($"SM_Env_Grass_Edge_0{(seed + 1) % 3 + 1}", 1.15f, z, 0.2f, -90f);
+                Claim($"SM_Env_Grass_Edge_0{seed % 3 + 1}", -1.15f, z, 0.2f, 90f, 0.6f);
+                Claim($"SM_Env_Grass_Edge_0{(seed + 1) % 3 + 1}", 1.15f, z, 0.2f, -90f, 0.6f);
                 seed++;
             }
 
@@ -2100,11 +2100,17 @@ namespace PensionRoyale.EditorTools
             // indéfiniment sur des cases déjà prises. Cent trente touffes demandées, seize
             // posées.
             var spanX = 26.8f;
-            var spanZ = gardenZ + 3.2f - fenceZ;
+
+            // Le semis s'arrête à 1,80 m du couloir, et non au ras du bâtiment. Le premier
+            // jet montait jusqu'à z = -3,0, soit exactement le bord du couloir : une touffe
+            // de 40 cm de rayon posée là dépasse **dans la pension**, et c'est bien de
+            // l'herbe qui poussait dans les box.
+            var scatterFar = gardenZ + 1.8f;
+            var spanZ = scatterFar - fenceZ;
             var stepX = spanX * 0.6180339f;      // nombre d'or
             var stepZ = spanZ * 0.7548777f;      // nombre plastique
 
-            for (var i = 0; i < 600 && placed < 130; i++)
+            for (var i = 0; i < 900 && placed < 165; i++)
             {
                 var x = -13.4f + (i * stepX) % spanX;
                 var z = fenceZ + 0.8f + (i * stepZ) % spanZ;
@@ -2114,9 +2120,20 @@ namespace PensionRoyale.EditorTools
                 var isFlower = (i % 4) == 0 && (Mathf.Abs(x) > 8f || z < fenceZ + 2.5f);
                 var prefab = isFlower ? ground[4 + i % 3] : ground[i % 4];
 
+                // Et la taille. Les touffes du pack montent à hauteur d'assise de banc :
+                // une pelouse dont les brins arrivent au ventre du chien n'est pas une
+                // pelouse, c'est un champ. Elles sont d'autant plus rases qu'on approche du
+                // milieu du terrain, là où les chiens courent — au bord, elles peuvent
+                // rester hautes, c'est ce qui fait la lisière.
+                //
+                // Rien ne dépasse le seuil d'obstacle de 45 cm : une touffe qui compte
+                // comme un mur ferait contourner le jardin entier.
+                var edge = Mathf.Clamp01((Mathf.Abs(x) - 4f) / 8f);
+                var scale = isFlower ? 0.75f : Mathf.Lerp(0.45f, 0.85f, edge);
+
                 if (Free(x, z, isFlower ? 0.5f : 0.34f))
                 {
-                    Claim(prefab, x, z, isFlower ? 0.5f : 0.34f, i * 33f);
+                    Claim(prefab, x, z, isFlower ? 0.5f : 0.34f, i * 33f, scale);
                     placed++;
                 }
             }
@@ -2138,15 +2155,21 @@ namespace PensionRoyale.EditorTools
             // Amplitude en degrés et vitesse propre, par famille. Une touffe d'herbe fait
             // quinze centimètres de haut et peut se coucher ; un arbre en fait six et ne
             // doit quasiment pas bouger, sinon c'est un séisme.
+            //
+            // Le premier jet était trois fois trop timide : à 3,2° sur une touffe de
+            // 45 cm, le sommet parcourt deux centimètres et demi, soit deux pixels à
+            // l'écran. Ça ne se lit pas comme du vent, ça se lit comme un tremblement.
+            // Un arbre, à l'inverse, ne doit presque pas bouger : son tronc est rigide, et
+            // faire pivoter le maillage entier de deux degrés le fait tanguer comme un mât.
             var families = new (string token, float amplitude, float speed)[]
             {
-                ("Tree", 0.55f, 0.55f),
-                ("Hedge", 0.7f, 0.7f),
-                ("Bush", 1.5f, 0.95f),
-                ("FlowerPatch", 2.4f, 1.25f),
-                ("Plant_", 2.2f, 1.35f),
-                ("Grass_Patch", 3.2f, 1.5f),
-                ("Grass_Edge", 3.0f, 1.6f)
+                ("Tree", 1.0f, 0.55f),
+                ("Hedge", 1.6f, 0.85f),
+                ("Bush", 3.2f, 1.15f),
+                ("FlowerPatch", 6f, 1.7f),
+                ("Plant_", 6f, 1.8f),
+                ("Grass_Patch", 11f, 2.2f),
+                ("Grass_Edge", 10f, 2.3f)
             };
 
             var swayers = new List<World.AmbientLife.Swayer>();

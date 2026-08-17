@@ -34,7 +34,8 @@ namespace PensionRoyale.EditorTools
                 return;
             }
 
-            var wanted = new[] { "Jardin", "Jardin ouest", "Jardin est", "Chambre 1", "Accueil" };
+            var wanted = new[] { "Jardin", "Jardin ouest", "Jardin est", "Chambre 1",
+                                 "Chambre 2", "Accueil", "Chenil 1", "Chenil 2" };
 
             var viewpoints = Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)
                 .Where(t => wanted.Contains(t.name) && t.parent != null && t.parent.name == "Vues")

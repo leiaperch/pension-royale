@@ -53,6 +53,7 @@ namespace PensionRoyale.World
 
         private Quaternion[] _rest;
         private Vector3 _axis;
+        private Vector3 _wind;
 
         private void Awake()
         {
@@ -77,6 +78,7 @@ namespace PensionRoyale.World
             }
 
             // Pencher dans le sens du vent revient à tourner autour de la perpendiculaire.
+            _wind = wind;
             _axis = Vector3.Cross(Vector3.up, wind).normalized;
         }
 
@@ -103,10 +105,33 @@ namespace PensionRoyale.World
                     continue;
                 }
 
-                var angle = swayer.amplitude * gust *
-                            Mathf.Sin(time * swayer.speed + swayer.phase);
+                // Trois choses font que le vent se lit comme du vent, et il en manquait
+                // deux au premier jet.
+                //
+                // La première : le vent **pousse**, il ne balance pas. Une sinusoïde pure
+                // passe autant de temps penchée contre le vent que dans son sens, ce qui
+                // est un pendule et non une bourrasque. On décale donc l'oscillation pour
+                // qu'elle reste majoritairement du côté où le vent souffle.
+                var slow = Mathf.Sin(time * swayer.speed + swayer.phase);
 
-                swayer.target.rotation = Quaternion.AngleAxis(angle, _axis) * _rest[i];
+                // La deuxième : deux fréquences, dont les périodes ne se referment jamais
+                // l'une sur l'autre. Une seule sinusoïde est un mouvement d'essuie-glace,
+                // et l'œil le reconnaît en une seconde.
+                var flutter = Mathf.Sin(time * swayer.speed * 2.7f + swayer.phase * 1.7f);
+                var lean = 0.55f + 0.45f * (0.72f * slow + 0.28f * flutter);
+
+                var angle = swayer.amplitude * gust * lean;
+
+                // La troisième : le sommet décrit une petite ellipse et non un segment.
+                // Une torsion autour de l'axe du vent, quatre fois plus faible et sur une
+                // troisième fréquence, suffit à casser l'alignement.
+                var twist = swayer.amplitude * 0.25f * gust *
+                            Mathf.Sin(time * swayer.speed * 1.6f + swayer.phase * 0.6f);
+
+                swayer.target.rotation =
+                    Quaternion.AngleAxis(angle, _axis) *
+                    Quaternion.AngleAxis(twist, _wind) *
+                    _rest[i];
             }
         }
 
