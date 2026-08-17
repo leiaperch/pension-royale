@@ -1867,10 +1867,15 @@ namespace PensionRoyale.EditorTools
             // au-dessus de zéro, on prend le sommet mesuré plus de quoi passer.
             var clearance = height > 0.001f ? tall + JumpClearance : 0f;
 
-            // Et l'écart du slalom se mesure de la même façon : il faut dégager la
-            // demi-largeur de la rangée de piquets, plus la largeur du chien. Un demi-mètre
-            // en dur ne dégageait rien du tout sur une rangée plus large.
-            var swing = weaves > 0 ? alongRight * 0.5f + 0.35f : 0f;
+            // Et l'écart du slalom se mesure de la même façon, mais sur la dimension
+            // **perpendiculaire** au franchissement : c'est de ce côté-là qu'il faut
+            // dégager, et j'avais pris l'autre — celle qu'on parcourt. Sur une rangée de
+            // piquets longue et étroite, les deux n'ont rien à voir.
+            // La marge tient compte de la **demi-largeur du chien**, 0,30 m, et non d'un
+            // vague dégagement : sans elle l'écart valait 0,37 m et son flanc frôlait encore
+            // les piquets. C'est le corps qui doit passer à côté, pas le pivot.
+            var across = useRight ? alongForward : alongRight;
+            var swing = weaves > 0 ? across * 0.5f + 0.55f : 0f;
 
             instance.AddComponent<GardenPlaySpot>().Configure(label, standoff, clearance,
                 passes, axis, span, swing, weaves);

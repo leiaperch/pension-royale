@@ -62,8 +62,14 @@ namespace PensionRoyale.EditorTools
                             ? "frôle"
                             : "TRAVERSE";
 
+                // L'écart latéral compte autant que la hauteur pour ce qui se traverse à
+                // plat : c'est lui, et lui seul, qui dégage le passage entre les piquets.
+                var lateral = spot.WeaveCount > 0
+                    ? $", zigzag {spot.Weave:0.00} m ×{spot.WeaveCount}"
+                    : string.Empty;
+
                 report.AppendLine($"  {spot.DisplayName,-22}{sommet,8:0.00}{spot.CrossHeight,8:0.00}" +
-                                  $"{marge,8:0.00}  {verdict}");
+                                  $"{marge,8:0.00}  {verdict}{lateral}");
             }
 
             report.AppendLine();
