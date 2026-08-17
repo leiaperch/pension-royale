@@ -176,6 +176,15 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
   **au travers**, donc dans sa petite dimension, comme une haie. Pris pour un tunnel et
   parcouru dans sa longueur, le chien le traversait par le côté. La mesure de l'emprise ne
   dit pas ce qu'est l'objet : elle donne les deux axes, le sens reste une décision.
+- **Ce qui se mesure pour l'axe doit se mesurer pour la hauteur.** Les distances de saut
+  avaient été posées à l'œil — 0,95 m pour une haie haute de 1,27 — pendant que l'axe de
+  franchissement, lui, se mesurait sur le même objet au même moment. Résultat : le chien
+  passait 82 cm **à l'intérieur** de la haie et 1,16 m à l'intérieur du cerceau, sans que
+  l'évitement soit en cause (les 131 objets du jardin ont tous leur collider). Le
+  franchissement quitte volontairement l'évitement : la hauteur est alors la **seule** chose
+  qui le protège, et elle se déduit désormais du sommet mesuré plus 25 cm.
+  Même piège sur l'écart du slalom, pris sur la dimension qu'on parcourt au lieu de la
+  perpendiculaire. `CrossHeightProbe` chiffre les deux.
 - **Un agrès se franchit selon son axe, pas selon d'où l'on vient.** Le premier jet
   traversait dans la direction d'où arrivait le chien : il sautait donc la haie le long de
   sa barre une fois sur deux, et prenait le tunnel en travers. L'axe se mesure sur
