@@ -92,6 +92,19 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
 
 ### Unity — des symptômes qui ne désignent jamais leur cause
 
+- **Les « points blancs partout » n'existent que dans l'éditeur.** Semés sur la pelouse, le
+  carrelage et le terrain, en vue Scène comme en vue Game, ils ont l'air d'un défaut de
+  rendu majeur. Le même cadre rendu hors éditeur par `ViewpointShot` n'en contient aucun, et
+  le **joueur Windows** non plus — vérifié image à l'appui, au même point de vue. Ce sont
+  les gizmos des objets vides, et la scène en compte des centaines : points de vue, ancrages,
+  emplacements de jeu, fixtures, « Vent ». Le bouton **Gizmos** de la vue Game les éteint.
+  Avant de corriger un défaut visuel, le faire constater **par le joueur** : un build Windows
+  coûte cinquante secondes, et `-autoplay -pieces N` mène la visite jusqu'au jardin tout seul.
+- **Une sonde qui compte doit dire par rapport à quoi.** La première version de `SpeckProbe`
+  cherchait des pixels à plus de 0,88 de luminance et renvoyait **zéro** sur une image où les
+  points se voyaient à l'œil : ils sont clairs *par rapport au sol*, pas dans l'absolu. Un
+  seuil absolu sur une image dont on ne connaît pas l'exposition ne mesure rien.
+
 - **Un clip nommé « Jump » ne saute pas forcément.** `_POLYGON_Dog_Locomotion_Jump_Running`
   avait tout du bon candidat, et il a été choisi sur ce nom-là. Il ne décolle **jamais** —
   0,0 cm de racine — et il pousse le corps de 6,45 m vers l'avant dans sa propre coque avant
