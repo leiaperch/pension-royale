@@ -473,7 +473,9 @@ namespace PensionRoyale.EditorTools
                 // y est.
                 Place(i % 2 == 0 ? "SM_Prop_Bone_01" : "SM_Prop_Toy_RubberBone_01",
                     centre + new Vector3(-2f, 0f, 0.4f), i * 35f, run.transform);
-                Place("SM_Prop_Basket_01", centre + new Vector3(2f, 0f, 0.9f), 40f, run.transform);
+                // Et non un second panier : l'enclos en a déjà un, et le poser là le
+                // faisait chevaucher le couchage à soixante-dix centimètres de distance.
+                Place("SM_Prop_Stick_01", centre + new Vector3(2.1f, 0f, -0.3f), 40f, run.transform);
 
                 // L'ancre est au fond de l'enclos : le mur du fond de la pension masque
                 // une bande d'un mètre et demi juste devant, et un chien posé là serait

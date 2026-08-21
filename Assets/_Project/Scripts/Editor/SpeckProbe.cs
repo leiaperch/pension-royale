@@ -162,9 +162,13 @@ namespace PensionRoyale.EditorTools
                     {
                         var here = pixels[y * width + x];
 
+                        // Le seuil est **relatif** au voisinage, et non absolu. À 0,88 de
+                        // luminance en dur, la sonde renvoyait zéro sur une image où les
+                        // points se voient à l'œil : ils sont clairs par rapport au sol,
+                        // pas clairs dans l'absolu.
                         var suspect = magentaInstead
                             ? here.r > 0.7f && here.b > 0.7f && here.g < 0.35f
-                            : here.r > 0.88f && here.g > 0.88f && here.b > 0.88f;
+                            : Luminance(here) > 0.55f;
 
                         if (!suspect)
                         {
@@ -179,7 +183,7 @@ namespace PensionRoyale.EditorTools
                             pixels[(y - 1) * width + x], pixels[(y + 1) * width + x]
                         };
 
-                        if (neighbours.Any(n => Luminance(n) > Luminance(here) - 0.12f))
+                        if (neighbours.Any(n => Luminance(n) > Luminance(here) - 0.10f))
                         {
                             continue;
                         }
