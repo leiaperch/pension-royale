@@ -192,7 +192,14 @@ namespace PensionRoyale.EditorTools
 
                         if (samples.Count < 6)
                         {
-                            samples.Add($"({x},{y})");
+                            // La couleur exacte du point, et celle du sol juste à côté.
+                            // « Blanc » est une impression ; savoir si le point vaut la
+                            // couleur d'effacement de la caméra, du blanc pur, ou un vert
+                            // simplement plus clair, désigne trois causes différentes.
+                            var near = pixels[y * width + x - 2];
+
+                            samples.Add($"({x},{y}) {here.r:0.00}/{here.g:0.00}/{here.b:0.00}" +
+                                        $" sur {near.r:0.00}/{near.g:0.00}/{near.b:0.00}");
                         }
                     }
                 }

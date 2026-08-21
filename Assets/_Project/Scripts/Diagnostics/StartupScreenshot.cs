@@ -44,6 +44,27 @@ namespace PensionRoyale.Diagnostics
             private static bool Guided => System.Array.IndexOf(
                 System.Environment.GetCommandLineArgs(), "-autoplay") >= 0;
 
+            /// <summary>
+            /// Combien de fois avancer d'une pièce, avec « -pieces N ».
+            ///
+            /// Une seule avance ne mène qu'à la première chambre, et le jardin est au bout
+            /// de la visite : sans ce réglage, il n'y a aucun moyen de faire constater un
+            /// défaut du jardin par le joueur lui-même, c'est-à-dire hors de l'éditeur.
+            /// </summary>
+            private static int Steps
+            {
+                get
+                {
+                    var args = System.Environment.GetCommandLineArgs();
+                    var index = System.Array.IndexOf(args, "-pieces");
+
+                    return index >= 0 && index + 1 < args.Length &&
+                           int.TryParse(args[index + 1], out var count)
+                        ? Mathf.Clamp(count, 1, 32)
+                        : 1;
+                }
+            }
+
             /// <summary>Déplie la fiche du chien, qui ne s'ouvre autrement qu'au doigt.</summary>
             private static void Open()
             {
@@ -173,7 +194,13 @@ namespace PensionRoyale.Diagnostics
                     switch (i)
                     {
                         case 0: Press("Bouton Reprendre"); break;
-                        case 1: PressAny("Bouton ›", "Bouton >"); break;
+                        case 1:
+                            for (var step = 0; step < Steps; step++)
+                            {
+                                PressAny("Bouton ›", "Bouton >");
+                            }
+
+                            break;
                         case 2: Open(); break;
 
                         // Le relevé attend la dernière image, et pas celle où la fiche
