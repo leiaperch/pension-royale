@@ -22,6 +22,10 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 51b1e7890e5bd7a4fa93bc888e084b37, type: 2}
   - {fileID: 2100000, guid: 2b76c61460338cb41bfcb3730fdaf59a, type: 2}
   - {fileID: 2100000, guid: 2e0c1df66eda9254f9f565ea493202ce, type: 2}
+  coatNames:
+  - roux
+  - noir et feu
+  - "s\xE9same"
   temperament:
     energy: 0.5
     sociability: 0.25

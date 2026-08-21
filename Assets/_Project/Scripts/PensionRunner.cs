@@ -285,9 +285,10 @@ namespace PensionRoyale
             var dog = view.Instance;
             Save();
 
-            // À défaut de race connue, on part sur un chien moyen plutôt que sur zéro :
-            // une allure nulle figerait le concurrent sur la ligne de départ.
-            var energy = view.Breed != null ? view.Breed.Temperament.energy : 0.5f;
+            // Le tempérament propre du chien, et non plus celui de sa race : à défaut de
+            // race connue, `GetTemperament` retombe sur un chien moyen plutôt que sur
+            // zéro, qui figerait le concurrent sur la ligne de départ.
+            var energy = dog.GetTemperament(view.Breed).energy;
 
             Agility.AgilityHandoff.Request(dog.Id, dog.BreedId, dog.DisplayName,
                 dog.CoatIndex, energy);
@@ -780,7 +781,7 @@ namespace PensionRoyale
 
                     var done = false;
                     crossing.Cross(from, to, spot.CrossHeight, spot.Weave, spot.WeaveCount,
-                        () => done = true);
+                        () => done = true, spot.Climbs ? spot : null);
 
                     while (!done)
                     {

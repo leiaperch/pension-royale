@@ -54,6 +54,34 @@ namespace PensionRoyale.EditorTools
                 var sommet = bounds.max.y - spot.transform.position.y;
                 var marge = spot.CrossHeight - sommet;
 
+                if (spot.Climbs)
+                {
+                    // Un agrès qui se monte n'a pas de marge de saut : il en a un profil.
+                    // On le sort en entier, c'est lui qui dit si la montée est régulière
+                    // ou si le chien se téléporte au sommet d'une tranche à l'autre.
+                    var profil = new System.Text.StringBuilder();
+                    var precedent = 0f;
+                    var pire = 0f;
+
+                    for (var i = 0; i < spot.ProfileSamples; i++)
+                    {
+                        var h = spot.ProfileAt(i);
+                        profil.Append($"{h:0.00} ");
+
+                        if (i > 0)
+                        {
+                            pire = Mathf.Max(pire, Mathf.Abs(h - precedent));
+                        }
+
+                        precedent = h;
+                    }
+
+                    report.AppendLine($"  {spot.DisplayName,-22}{sommet,8:0.00}      —       —  " +
+                                      $"se monte, profil {profil}");
+                    report.AppendLine($"      plus grande marche entre deux relevés : {pire:0.00} m");
+                    continue;
+                }
+
                 var verdict = spot.CrossHeight <= 0.001f
                     ? "à plat, voulu"
                     : marge >= 0.15f

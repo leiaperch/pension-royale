@@ -228,16 +228,11 @@ namespace PensionRoyale.UI
             _name.text = dog.DisplayName;
             _breed.text = view.Breed != null ? view.Breed.DisplayName : dog.BreedId;
 
-            if (view.Breed != null)
-            {
-                var t = view.Breed.Temperament;
-                _temperament.text = $"{t.DescribeEnergy}  ·  {t.DescribeSociability}" +
-                                    $"\n{t.DescribeDominance}";
-            }
-            else
-            {
-                _temperament.text = string.Empty;
-            }
+            // Le tempérament est propre à ce chien : deux résidents de même race ne
+            // disent plus la même chose ici.
+            var t = dog.GetTemperament(view.Breed);
+            _temperament.text = $"{t.DescribeEnergy}  ·  {t.DescribeSociability}" +
+                                $"\n{t.DescribeDominance}";
 
             RefreshNeeds(dog);
 

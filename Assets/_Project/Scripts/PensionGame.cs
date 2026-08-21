@@ -253,7 +253,8 @@ namespace PensionRoyale
 
             var stay = new StayRecord(dog.Id, nowUtc, candidate.RequestedDays, candidate.BackgroundSeed);
             var background = GetBackground(dog, stay);
-            stay.Tasks.AddRange(StayTaskGenerator.Generate(breed, background, candidate.RequestedDays));
+            stay.Tasks.AddRange(StayTaskGenerator.Generate(breed, background, candidate.RequestedDays,
+                dog.GetTemperament(breed)));
 
             Save.Dogs.Add(dog);
             Save.Stays.Add(stay);
@@ -340,7 +341,7 @@ namespace PensionRoyale
 
             return new DogCompatibility.Profile
             {
-                temperament = breed != null ? breed.Temperament : new Temperament(0.5f, 0.5f, 0.5f),
+                temperament = dog.GetTemperament(breed),
                 size = breed != null ? breed.Size : DogSize.Medium,
                 background = GetBackground(dog.Id)
             };

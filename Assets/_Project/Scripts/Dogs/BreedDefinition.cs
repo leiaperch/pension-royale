@@ -55,6 +55,10 @@ namespace PensionRoyale.Dogs
         [SerializeField, Tooltip("Robes disponibles. La première sert de robe par défaut.")]
         private Material[] coatVariants = Array.Empty<Material>();
 
+        [SerializeField, Tooltip("Nom de chaque robe, dans le même ordre que les matériaux ci-dessus. " +
+                                  "Un index sans nom retombe sur « Robe N » plutôt que de planter l'affichage.")]
+        private string[] coatNames = Array.Empty<string>();
+
         [Header("Comportement")]
         [SerializeField] private Temperament temperament = new Temperament(0.5f, 0.5f, 0.5f);
 
@@ -107,6 +111,7 @@ namespace PensionRoyale.Dogs
             }
         }
         public IReadOnlyList<Material> CoatVariants => coatVariants;
+        public IReadOnlyList<string> CoatNames => coatNames;
         public Temperament Temperament => temperament;
         public string PreferredFoodId => preferredFoodId;
         public string ForbiddenFoodId => forbiddenFoodId;
@@ -147,6 +152,25 @@ namespace PensionRoyale.Dogs
         }
 
         /// <summary>
+        /// Nom affiché de la robe à l'index donné. Repli explicite sur « Robe N » (index
+        /// affiché à partir de 1) si la race ne déclare pas de nom à cet index : une race
+        /// mal renseignée doit rester lisible à l'écran, pas planter ni afficher une case
+        /// vide.
+        /// </summary>
+        public string GetCoatName(int index)
+        {
+            var fallback = $"Robe {index + 1}";
+
+            if (coatNames == null || index < 0 || index >= coatNames.Length)
+            {
+                return fallback;
+            }
+
+            var name = coatNames[index];
+            return string.IsNullOrWhiteSpace(name) ? fallback : name;
+        }
+
+        /// <summary>
         /// Échelle appliquée au modèle. Tous les chiens Synty partagent le même squelette,
         /// c'est l'échelle qui distingue un shiba d'un husky à l'écran.
         /// </summary>
@@ -166,6 +190,12 @@ namespace PensionRoyale.Dogs
             if (string.IsNullOrWhiteSpace(breedId))
             {
                 Debug.LogWarning($"[{name}] breedId est vide, la race sera introuvable en base.", this);
+            }
+
+            if (coatNames != null && coatVariants != null && coatNames.Length != coatVariants.Length)
+            {
+                Debug.LogWarning($"[{name}] {coatVariants.Length} robe(s) mais {coatNames.Length} nom(s) : " +
+                                  "les manquantes s'afficheront en « Robe N ».", this);
             }
 
             if (baseDailyFee < 1)

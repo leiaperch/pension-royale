@@ -433,7 +433,7 @@ namespace PensionRoyale.UI
             BuildCoatRows(mother, father, motherBreed);
 
             OutlookHeader("CARACTÈRE");
-            BuildTemperamentRows(motherBreed, fatherBreed);
+            BuildTemperamentRows(mother, father, motherBreed, fatherBreed);
 
             OutlookHeader("RACE");
 
@@ -472,7 +472,7 @@ namespace PensionRoyale.UI
                 var row = UIKit.Rect(_outlookBody, "Robe", new Vector2(480f, 40f));
                 _outlookRows.Add(row.gameObject);
 
-                var name = UIKit.Label(row, $"Robe {chance.CoatIndex + 1}", 19, UIKit.Ink);
+                var name = UIKit.Label(row, breed.GetCoatName(chance.CoatIndex), 19, UIKit.Ink);
                 name.rectTransform.anchorMin = new Vector2(0f, 0f);
                 name.rectTransform.anchorMax = new Vector2(0f, 1f);
                 name.rectTransform.pivot = new Vector2(0f, 0.5f);
@@ -503,16 +503,17 @@ namespace PensionRoyale.UI
         /// Le caractère attendu, en fourchette. La fabrique fait la moyenne des parents et
         /// la fait dériver de ± 0,15 sur chaque axe : on annonce donc la moyenne, et les
         /// deux mots que la dérive peut atteindre.
+        ///
+        /// Le tempérament est désormais propre à chaque parent : deux chiens de la même
+        /// race ne partent plus forcément du même point, la moyenne s'appuie donc sur
+        /// <see cref="DogInstance.GetTemperament"/> et non plus sur celui de la race.
         /// </summary>
-        private void BuildTemperamentRows(BreedDefinition motherBreed, BreedDefinition fatherBreed)
+        private void BuildTemperamentRows(DogInstance mother, DogInstance father,
+            BreedDefinition motherBreed, BreedDefinition fatherBreed)
         {
-            if (motherBreed == null || fatherBreed == null)
-            {
-                OutlookLine("Caractère inconnu : race absente du catalogue.", 18, UIKit.Coral, 30f);
-                return;
-            }
-
-            var average = LitterOutlook.Expected(motherBreed.Temperament, fatherBreed.Temperament);
+            var average = LitterOutlook.Expected(
+                mother.GetTemperament(motherBreed),
+                father.GetTemperament(fatherBreed));
 
             OutlookLine("Énergie · " + Spread(average.energy, v => new Temperament(v, 0f, 0f).DescribeEnergy),
                 18, UIKit.Ink, 28f);
@@ -520,16 +521,6 @@ namespace PensionRoyale.UI
                 18, UIKit.Ink, 28f);
             OutlookLine("Caractère · " + Spread(average.dominance, v => new Temperament(0f, 0f, v).DescribeDominance),
                 18, UIKit.Ink, 28f);
-
-            // Le tempérament vit sur la **race** et non sur l'individu : deux chiens de la
-            // même race ont exactement le même. Le dire plutôt que de laisser croire qu'on
-            // a choisi ces deux parents-là pour leur caractère.
-            if (motherBreed.BreedId == fatherBreed.BreedId)
-            {
-                OutlookLine("Les deux parents sont de la même race : le caractère\n" +
-                            "vient d'elle, pas d'eux.", 16,
-                    new Color(0.45f, 0.42f, 0.36f), 42f);
-            }
         }
 
         /// <summary>

@@ -57,6 +57,18 @@ namespace PensionRoyale.Dogs
         [SerializeField] private int coatDominant = -1;
         [SerializeField] private int coatRecessive = -1;
 
+        /// <summary>
+        /// Tempérament propre à ce chien. Ticket J1-22 : il vivait sur la race, ce qui
+        /// rendait deux chiens de même race strictement interchangeables et privait
+        /// l'héritage de portée de tout effet (voir <see cref="Breeding.PuppyFactory.Inherit"/>).
+        /// </summary>
+        [SerializeField] private Temperament temperament;
+
+        [SerializeField, Tooltip("Faux tant qu'aucun tempérament propre n'a été posé. Une " +
+                                 "sauvegarde antérieure à ce champ vaut faux : elle retombe " +
+                                 "alors sur le tempérament de la race.")]
+        private bool hasTemperament;
+
         public string Id => id;
         public DogSex Sex => sex;
 
@@ -119,6 +131,12 @@ namespace PensionRoyale.Dogs
             coatDominant = coatIndex;
             coatRecessive = coatIndex;
 
+            // Écart déterministe autour du tempérament de la race, tiré une fois pour
+            // toutes sur l'identifiant : deux huskies ne sont plus des clones de
+            // caractère, et recharger la même sauvegarde redonne le même écart.
+            temperament = Nudge(breed.Temperament, id);
+            hasTemperament = true;
+
             EnsureNeeds();
 
             // Un chien qui arrive n'est ni parfait ni à l'agonie : la pension a quelque
@@ -149,6 +167,56 @@ namespace PensionRoyale.Dogs
         public void AddAffinity(float delta)
         {
             affinity = Mathf.Clamp01(affinity + delta);
+        }
+
+        /// <summary>
+        /// Tempérament de ce chien précis. Une sauvegarde antérieure à ce champ n'en a
+        /// pas encore posé : elle retombe sur celui de la race transmise, ou sur un
+        /// tempérament neutre si la race elle-même est introuvable.
+        /// </summary>
+        public Temperament GetTemperament(BreedDefinition breed)
+        {
+            if (hasTemperament)
+            {
+                return temperament;
+            }
+
+            return breed != null ? breed.Temperament : new Temperament(0.5f, 0.5f, 0.5f);
+        }
+
+        /// <summary>
+        /// Fixe le tempérament propre de ce chien. Utilisé à la naissance d'un chiot, dont
+        /// le caractère hérité (<see cref="Breeding.PuppyFactory.Inherit"/>) remplace
+        /// l'écart provisoire posé par le constructeur.
+        /// </summary>
+        public void SetTemperament(Temperament value)
+        {
+            temperament = value;
+            hasTemperament = true;
+        }
+
+        /// <summary>Amplitude de l'écart individuel. Choix de conception, pas une mesure.</summary>
+        private const float IndividualDrift = 0.12f;
+
+        /// <summary>
+        /// Écarte un tempérament de base d'un cran, tiré une seule fois sur l'identifiant
+        /// du chien : la même sauvegarde redonne toujours le même écart, et deux chiens
+        /// de la même race cessent d'être des clones de caractère.
+        /// </summary>
+        private static Temperament Nudge(Temperament baseline, string dogId)
+        {
+            var random = new System.Random(dogId.GetHashCode());
+
+            return new Temperament(
+                DriftAxis(baseline.energy, random),
+                DriftAxis(baseline.sociability, random),
+                DriftAxis(baseline.dominance, random));
+        }
+
+        private static float DriftAxis(float value, System.Random random)
+        {
+            var offset = ((float)random.NextDouble() * 2f - 1f) * IndividualDrift;
+            return Mathf.Clamp01(value + offset);
         }
 
         /// <summary>

@@ -49,6 +49,13 @@ namespace PensionRoyale.Interactions
         [SerializeField, Tooltip("Nombre de passages d'un côté à l'autre pendant le slalom.")]
         private int weaveCount;
 
+        [SerializeField, Tooltip("Le dessus de l'agrès, relevé sur son maillage le long de " +
+                                 "l'axe de franchissement. Vide pour ce qui se saute.")]
+        private float[] climbProfile;
+
+        [SerializeField, Tooltip("Longueur couverte par le profil, en mètres.")]
+        private float climbExtent;
+
         public string DisplayName => displayName;
 
         public float ExtraStandoff => extraStandoff;
@@ -60,6 +67,61 @@ namespace PensionRoyale.Interactions
         public float Weave => weave;
 
         public int WeaveCount => weaveCount;
+
+        /// <summary>
+        /// Vrai pour un agrès qui se **monte** au lieu de se sauter.
+        ///
+        /// Une passerelle et une bascule ne sont pas des haies : en agility, le chien y
+        /// pose les pattes et les parcourt, et c'est même tout leur intérêt — franchies
+        /// d'un bond, elles ne se distinguent plus d'un obstacle bas quelconque. Le saut
+        /// leur faisait par-dessus le marché survoler leur propre plan incliné.
+        /// </summary>
+        public bool Climbs => climbProfile != null && climbProfile.Length >= 2 &&
+                              climbExtent > 0.01f;
+
+        /// <summary>Nombre de relevés du profil. Pour les sondes.</summary>
+        public int ProfileSamples => climbProfile != null ? climbProfile.Length : 0;
+
+        /// <summary>Le relevé numéro <paramref name="index"/>. Pour les sondes.</summary>
+        public float ProfileAt(int index) =>
+            climbProfile != null && index >= 0 && index < climbProfile.Length
+                ? climbProfile[index]
+                : 0f;
+
+        /// <summary>
+        /// À quelle hauteur se trouve le dessus de l'agrès sous ce point-là, en mètres
+        /// au-dessus de son pied. Zéro dès qu'on est sorti de son emprise.
+        ///
+        /// Le point est projeté sur l'axe **mémorisé**, et non sur le sens du trajet : le
+        /// franchissement se fait dans un sens ou dans l'autre selon le côté où se tient
+        /// le chien, alors qu'une rampe, elle, monte toujours du même bout.
+        /// </summary>
+        public float HeightAtWorld(Vector3 worldPoint)
+        {
+            if (!Climbs)
+            {
+                return 0f;
+            }
+
+            var axis = transform.TransformDirection(crossAxis);
+            axis.y = 0f;
+            axis = axis.sqrMagnitude > 0.0001f ? axis.normalized : transform.forward;
+
+            var along = Vector3.Dot(worldPoint - transform.position, axis);
+            var half = climbExtent * 0.5f;
+
+            if (along < -half || along > half)
+            {
+                return 0f;
+            }
+
+            // Interpolé entre deux relevés : en marches d'escalier, le chien monterait la
+            // rampe par à-coups de plusieurs centimètres.
+            var position = Mathf.InverseLerp(-half, half, along) * (climbProfile.Length - 1);
+            var index = Mathf.Clamp(Mathf.FloorToInt(position), 0, climbProfile.Length - 2);
+
+            return Mathf.Lerp(climbProfile[index], climbProfile[index + 1], position - index);
+        }
 
         /// <summary>
         /// Les deux bouts du franchissement, du côté où se tient le chien.
@@ -90,8 +152,12 @@ namespace PensionRoyale.Interactions
         }
 
         public void Configure(string label, float standoff, float height, int passes,
-            Vector3 axis, float span, float weaveAmplitude = 0f, int weaves = 0)
+            Vector3 axis, float span, float weaveAmplitude = 0f, int weaves = 0,
+            float[] profile = null, float profileExtent = 0f)
         {
+            climbProfile = profile;
+            climbExtent = profileExtent;
+
             displayName = label;
             extraStandoff = standoff;
             crossHeight = height;

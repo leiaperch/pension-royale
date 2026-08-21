@@ -708,12 +708,16 @@ namespace PensionRoyale.EditorTools
             // c'est le seul agrès qu'on aborde par le bout. À 0,50 le point d'arrêt
             // tombait encore dans son emprise, et aucune des cinq places du jardin n'y
             // menait en ligne droite. Mesuré, voir GardenPlayProbe.
+            // La rampe et la bascule se **montent**, elles ne se sautent pas. C'est ce qui
+            // les distingue d'une haie en agility, et les faire franchir d'un bond les
+            // ramenait au rang d'obstacle bas quelconque — le chien survolait le plan
+            // incliné qui fait tout leur intérêt.
             MakePlaySpot("SM_Prop_Obstacle_Ramp_01", "la rampe",
                 new Vector3(6.4f, 0f, gardenZ - 1.6f), 0f, garden, standoff: 1f,
-                height: 0.25f);
+                height: 0.25f, climb: true);
             MakePlaySpot("SM_Prop_Obstacle_SeeSaw_01", "la bascule",
                 new Vector3(-9.6f, 0f, gardenZ - 1.8f), 0f, garden, standoff: 0.5f,
-                height: 0.2f);
+                height: 0.2f, climb: true);
             Place("SM_Prop_Obstacle_Pole_Single_01", new Vector3(9.8f, 0f, gardenZ + 0.5f), 0f, garden);
             // Le lanceur ne se franchit pas : le chien vient le chercher, tourne autour
             // et repart. Un seul passage, sans saut.
@@ -1854,7 +1858,7 @@ namespace PensionRoyale.EditorTools
 
         private static void MakePlaySpot(string prefabName, string label, Vector3 position,
             float rotationY, Transform parent, float standoff = 0f, float height = 0.9f,
-            int passes = 2, bool crossLengthwise = true, int weaves = 0)
+            int passes = 2, bool crossLengthwise = true, int weaves = 0, bool climb = false)
         {
             var instance = Place(prefabName, position, rotationY, parent);
 
@@ -1914,8 +1918,56 @@ namespace PensionRoyale.EditorTools
             var across = useRight ? alongForward : alongRight;
             var swing = weaves > 0 ? across * 0.5f + 0.55f : 0f;
 
-            instance.AddComponent<GardenPlaySpot>().Configure(label, standoff, clearance,
-                passes, axis, span, swing, weaves);
+            // Et pour ce qui se **monte** plutôt que se sauter, le dessus de l'agrès,
+            // relevé sur son maillage. Pas sur ses colliders : rien ne garantit qu'un
+            // prefab du pack décrive sa pente autrement que par une boîte, et une boîte
+            // ferait apparaître le chien au sommet d'un coup.
+            var profile = climb ? SampleTopProfile(instance, axis, extent, 13) : null;
+
+            instance.AddComponent<GardenPlaySpot>().Configure(label, standoff,
+                climb ? 0f : clearance, passes, axis, span, swing, weaves,
+                profile, climb ? extent : 0f);
+        }
+
+        /// <summary>
+        /// Relève le dessus d'un agrès le long de son axe de franchissement.
+        ///
+        /// On échantillonne les **sommets du maillage** et on garde le point le plus haut
+        /// de chaque tranche. C'est grossier par construction — treize tranches sur un
+        /// mètre soixante — mais c'est relevé sur l'objet, et le franchissement interpole
+        /// entre deux tranches, ce qui suffit pour qu'une montée se lise comme une montée.
+        /// </summary>
+        private static float[] SampleTopProfile(GameObject instance, Vector3 localAxis,
+            float extent, int samples)
+        {
+            var axis = instance.transform.TransformDirection(localAxis);
+            axis.y = 0f;
+            axis = axis.sqrMagnitude > 0.0001f ? axis.normalized : instance.transform.forward;
+
+            var origin = instance.transform.position;
+            var heights = new float[samples];
+            var half = Mathf.Max(0.01f, extent * 0.5f);
+
+            foreach (var filter in instance.GetComponentsInChildren<MeshFilter>())
+            {
+                if (filter.sharedMesh == null)
+                {
+                    continue;
+                }
+
+                foreach (var vertex in filter.sharedMesh.vertices)
+                {
+                    var world = filter.transform.TransformPoint(vertex);
+                    var along = Vector3.Dot(world - origin, axis);
+                    var slot = Mathf.Clamp(
+                        Mathf.RoundToInt(Mathf.InverseLerp(-half, half, along) * (samples - 1)),
+                        0, samples - 1);
+
+                    heights[slot] = Mathf.Max(heights[slot], world.y - origin.y);
+                }
+            }
+
+            return heights;
         }
 
         /// <summary>

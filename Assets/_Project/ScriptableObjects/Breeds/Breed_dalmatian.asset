@@ -20,6 +20,8 @@ MonoBehaviour:
   meshObjectName: SK_Animal_Dog_Dalmatian_01
   coatVariants:
   - {fileID: 2100000, guid: be5979f5f98904940948460b95d70996, type: 2}
+  coatNames:
+  - taches noires
   temperament:
     energy: 0.85
     sociability: 0.6

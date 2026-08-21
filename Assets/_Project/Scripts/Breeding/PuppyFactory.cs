@@ -17,7 +17,8 @@ namespace PensionRoyale.Breeding
     ///   l'autre voyage. C'est ce qui fait qu'une robe peut sauter une génération et
     ///   ressortir chez un petit-enfant, et donc qu'on ait envie de plusieurs portées.
     /// - **Tempérament** : moyenne des parents plus une variation. `Temperament.Average`
-    ///   attendait ça depuis le début sans avoir jamais été appelé.
+    ///   attendait ça depuis le début, et <see cref="Inherit"/> est maintenant appelée par
+    ///   <see cref="Create"/> : le chiot ne prend plus le tempérament de sa race.
     ///
     /// Tout est tiré d'une graine : la même portée, rechargée, redonne les mêmes chiots.
     /// Sans ça, fermer et rouvrir l'application relancerait les dés jusqu'à obtenir le
@@ -71,6 +72,15 @@ namespace PensionRoyale.Breeding
             var puppy = new DogInstance(breed, name, dominant, DogStatus.Resident);
             puppy.SetCoatGenes(dominant, recessive);
 
+            // Le constructeur vient de poser un tempérament dérivé de la race du chiot :
+            // on le remplace par celui qu'il tient vraiment de ses parents. Le repli sur
+            // `breed` pour un parent sans tempérament propre (sauvegarde antérieure au
+            // champ) n'est qu'une approximation, comme l'est déjà le choix de la race de
+            // la mère pour un croisement.
+            var motherTemperament = mother.GetTemperament(breed);
+            var fatherTemperament = father.GetTemperament(breed);
+            puppy.SetTemperament(Inherit(motherTemperament, fatherTemperament, litterSeed, index));
+
             return puppy;
         }
 
@@ -91,11 +101,9 @@ namespace PensionRoyale.Breeding
         /// <summary>
         /// Le tempérament d'un chiot : la moyenne de ses parents, plus une dérive.
         ///
-        /// Séparé de <see cref="Create"/> parce que le tempérament vit sur la race et non
-        /// sur l'individu — c'est une limite connue du modèle actuel, écrite noir sur
-        /// blanc dans la passation. Cette méthode calcule ce qu'il **devrait** être, pour
-        /// que le jour où `DogInstance` portera son propre caractère, il n'y ait qu'à le
-        /// brancher.
+        /// Reste séparée de <see cref="Create"/> pour rester testable sans construire de
+        /// chiens : le calcul ne dépend que de deux tempéraments et d'une graine, jamais
+        /// d'un <see cref="DogInstance"/> ni d'une race.
         /// </summary>
         public static Temperament Inherit(Temperament mother, Temperament father,
             int litterSeed, int index)

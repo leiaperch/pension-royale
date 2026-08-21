@@ -28,6 +28,10 @@ namespace PensionRoyale.Interactions
         [SerializeField, Tooltip("Vitesse de rotation pendant la mise en place.")]
         private float turnSpeed = 360f;
 
+        [SerializeField, Tooltip("Allure sur un agrès qui se monte : une passerelle se " +
+                                 "parcourt au trot, pas au galop.")]
+        private float climbSpeed = 2.2f;
+
         private DogView _view;
         private Coroutine _routine;
 
@@ -49,14 +53,15 @@ namespace PensionRoyale.Interactions
         /// </param>
         /// <param name="weaveCount">Nombre de passages d'un côté à l'autre.</param>
         public void Cross(Vector3 entry, Vector3 exit, float height, float weave = 0f,
-            int weaveCount = 0, Action onDone = null)
+            int weaveCount = 0, Action onDone = null, GardenPlaySpot climbOn = null)
         {
             if (_routine != null)
             {
                 StopCoroutine(_routine);
             }
 
-            _routine = StartCoroutine(CrossRoutine(entry, exit, height, weave, weaveCount, onDone));
+            _routine = StartCoroutine(
+                CrossRoutine(entry, exit, height, weave, weaveCount, onDone, climbOn));
         }
 
         public void Stop()
@@ -71,7 +76,7 @@ namespace PensionRoyale.Interactions
         }
 
         private IEnumerator CrossRoutine(Vector3 entry, Vector3 exit, float height,
-            float weave, int weaveCount, Action onDone)
+            float weave, int weaveCount, Action onDone, GardenPlaySpot climbOn = null)
         {
             IsCrossing = true;
 
@@ -99,11 +104,24 @@ namespace PensionRoyale.Interactions
             yield return WalkTo(entry);
             yield return TurnTowards(exit);
 
-            _view.PlayRun();
+            // On ne monte pas une passerelle au galop. Le trot du clip de marche, poussé
+            // à 2,2 m/s, tient la patte au sol et laisse voir la montée ; le clip de
+            // course, animé pour 4,93 m/s, tournerait à 0,45 de sa cadence — au ralenti.
+            var climbing = climbOn != null && climbOn.Climbs;
+            var pace = climbing ? climbSpeed : speed;
+
+            if (climbing)
+            {
+                _view.PlayWalk();
+            }
+            else
+            {
+                _view.PlayRun();
+            }
 
             var travelled = 0f;
-            var stride = _view.GetStrideSpeed(true);
-            _view.SetStrideRate(stride > 0.01f ? speed / stride : 1f);
+            var stride = _view.GetStrideSpeed(!climbing);
+            _view.SetStrideRate(stride > 0.01f ? pace / stride : 1f);
 
             var previous = transform.position;
 
@@ -121,6 +139,7 @@ namespace PensionRoyale.Interactions
             // rien du tout : le chien saute pour de vrai, sans un gramme de lévitation.
             var clipAir = Dogs.DogView.JumpAir;
 
+
             // Combien de trajet consacrer au vol. Plus de la moitié et le chien décolle
             // avant d'avoir pris son élan ; au-delà de 2,4 m le vol s'étire en planeur.
             var wantedAir = Mathf.Min(2.4f, total * 0.55f);
@@ -133,17 +152,25 @@ namespace PensionRoyale.Interactions
             // exactement du temps que dure ce ramassé. C'est ce qui donne l'élan visible.
             var callAt = Mathf.Max(0f, jumpFrom - speed * Dogs.DogView.JumpTakeoff / rate);
 
-            var jumps = height > 0.001f;
+            var jumps = height > 0.001f && !climbing;
             var called = false;
             var landed = false;
             var clipTime = 0f;
 
             while (travelled < total)
             {
-                travelled = Mathf.Min(total, travelled + speed * Time.deltaTime);
+                travelled = Mathf.Min(total, travelled + pace * Time.deltaTime);
 
                 var t = travelled / total;
                 var position = entry + axis * travelled;
+
+                // Sur un agrès qui se monte, le chien suit le dessus relevé de l'agrès.
+                // Pas de parabole : la hauteur ne vient pas de son saut, elle vient de ce
+                // sur quoi il marche.
+                if (climbing)
+                {
+                    position.y = ground + climbOn.HeightAtWorld(position);
+                }
 
                 if (jumps && !landed)
                 {
@@ -190,7 +217,15 @@ namespace PensionRoyale.Interactions
                 // Il regarde où il va, zigzag compris : c'est ce qui distingue un chien
                 // qui slalome d'un chien qui glisse latéralement en regardant devant.
                 var step = position - previous;
-                step.y = 0f;
+
+                // La pente se lit sur le pas lui-même : en gardant sa composante verticale,
+                // le chien se cabre en montant et pique du nez en descendant, sans qu'on
+                // ait à calculer d'angle. Ailleurs on l'annule, sinon il plongerait vers le
+                // sol pendant la retombée d'un saut.
+                if (!climbing)
+                {
+                    step.y = 0f;
+                }
 
                 if (step.sqrMagnitude > 0.000001f)
                 {

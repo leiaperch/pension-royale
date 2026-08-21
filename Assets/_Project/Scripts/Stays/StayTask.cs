@@ -79,7 +79,11 @@ namespace PensionRoyale.Stays
         /// durée, accepter un séjour de cinq jours rapporterait cinq fois plus pour le même
         /// effort. Voir [D-009](../../../docs/DECISIONS.md).
         /// </summary>
-        public static List<StayTask> Generate(BreedDefinition breed, DogBackground background, float days)
+        /// <param name="individualTemperament">Tempérament propre du chien. Omis dans les
+        /// appels existants et par les tests : on retombe alors sur celui de la race, comme
+        /// avant que le tempérament ne vive sur l'individu.</param>
+        public static List<StayTask> Generate(BreedDefinition breed, DogBackground background, float days,
+            Temperament? individualTemperament = null)
         {
             var tasks = new List<StayTask>();
 
@@ -89,6 +93,7 @@ namespace PensionRoyale.Stays
                 return tasks;
             }
 
+            var temperament = individualTemperament ?? breed.Temperament;
             var wholeDays = Mathf.Max(1, Mathf.RoundToInt(days));
 
             // Deux repas par jour, un jeu par jour.
@@ -133,7 +138,7 @@ namespace PensionRoyale.Stays
                     "Le mettre avec un autre chien", "Le mettre avec un autre chien {0} fois");
             }
 
-            if (background.Has(TraitEffect.Vocal) || breed.Temperament.energy >= 0.85f)
+            if (background.Has(TraitEffect.Vocal) || temperament.energy >= 0.85f)
             {
                 Add(tasks, StayTaskType.Walk, wholeDays, "Le sortir", "Le sortir {0} fois");
             }

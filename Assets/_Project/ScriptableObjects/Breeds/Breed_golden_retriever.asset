@@ -22,6 +22,10 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 68077ee6026d15d4e9dab69e712706f2, type: 2}
   - {fileID: 2100000, guid: 38615aa6c9eb9fa4a875ada55b4b9c46, type: 2}
   - {fileID: 2100000, guid: dc92d040882f2054d85efa937b894edb, type: 2}
+  coatNames:
+  - "cr\xE8me"
+  - "dor\xE9"
+  - roux
   temperament:
     energy: 0.55
     sociability: 0.95

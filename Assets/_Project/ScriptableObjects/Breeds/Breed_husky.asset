@@ -22,6 +22,10 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 49a9334e464ad1848b8865acdab8aef8, type: 2}
   - {fileID: 2100000, guid: 167cf8f9e5c6b254080dcb7424897861, type: 2}
   - {fileID: 2100000, guid: 6817912ce18d58e4fb4dc2dfb88e224b, type: 2}
+  coatNames:
+  - gris et blanc
+  - noir et blanc
+  - rouge et blanc
   temperament:
     energy: 0.95
     sociability: 0.7
