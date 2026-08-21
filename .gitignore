@@ -68,3 +68,6 @@ TestResults.xml
 *.log
 tests.xml
 [Cc]aptures/
+
+# Intermediaires de build Android
+.utmp/
