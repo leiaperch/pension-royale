@@ -37,6 +37,8 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
 
 | Sujet | Mesure | Où c'est écrit |
 |---|---|---|
+| Profil d'escalade | La rampe se **monte** : montée de 0,04 à 0,94 m, **8 cm** de marche maximum entre deux relevés, 4 cm à l'entrée. Relevé sur les **triangles** du maillage, hauteur évaluée à chaque abscisse | `PensionSceneBuilder.SampleTopProfile`, `CrossHeightProbe` |
+| La bascule n'en est pas une | Son dessus est un plateau uni à **78 cm sur ses deux axes** : c'est une table d'agility, sans plan incliné. Elle se saute, elle ne se monte pas. Mesuré des deux côtés avant de conclure | `PensionSceneBuilder`, `CrossHeightProbe` |
 | Clip de saut | `Jump_Running` ne saute **pas** : racine à 0,0 cm, corps à +6,45 m vers l'avant. `Jump_Standing` saute : racine +1,30 m, pattes +1,06 m, 21 cm au sol. Décollage à 0,25 s, réception à 1,15 s | `DogView.JumpRootHeight`, `JumpClipProbe` |
 | Densité du décor | jardin **0,26** objet/m², chambres 0,58 à 0,80, salle de bain **1,70** — la seule pièce dont personne ne s'est plaint. Après garnissage : jardin 232 objets, chambres +2 chacune | `DecorProbe`, `PensionSceneBuilder.ScatterGarden` |
 | Ce qui bouge | **1 seul** Animator hors chien dans toute la scène, 0 particule, 0 animation d'ambiance. Désormais 225 végétaux balancés par un vent commun | `AmbientLife`, `DecorProbe` |
@@ -91,6 +93,18 @@ Ces chiffres ont coûté cher à obtenir. Les redécider à l'intuition, c'est l
   que le temps ne s'écoule pas. Vérifier `Time.frameCount` avant de conclure.
 
 ### Unity — des symptômes qui ne désignent jamais leur cause
+
+- **Échantillonner un maillage par ses sommets ment sur les surfaces planes.** Le relevé du
+  dessus de la rampe donnait `0,72 0,95 0,94 **0,00** 0,94` : sur une planche basse
+  résolution, dont le dessus n'a de sommets qu'à ses deux bouts, les tranches du milieu
+  n'en recevaient aucun. Passer aux **triangles** en leur faisant imposer leur point haut à
+  toute leur portée n'a fait qu'échanger le trou contre un plateau — deux grands triangles
+  couvrent toute la rampe. Il faut évaluer la hauteur du triangle **à chaque abscisse**, en
+  interpolant sur ses arêtes.
+- **Une sonde qui ne compare que ses propres relevés est aveugle à la marche d'entrée.**
+  `CrossHeightProbe` annonçait « 0,02 m de marche maximum » sur un profil parfaitement
+  régulier à 76 cm — où le chien montait donc de 76 cm d'un seul coup en y posant la patte.
+  Toujours se demander à quoi le premier relevé est comparé.
 
 - **Les « points blancs partout » n'existent que dans l'éditeur.** Semés sur la pelouse, le
   carrelage et le terrain, en vue Scène comme en vue Game, ils ont l'air d'un défaut de
