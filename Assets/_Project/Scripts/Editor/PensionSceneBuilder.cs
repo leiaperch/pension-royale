@@ -1100,6 +1100,38 @@ namespace PensionRoyale.EditorTools
             sheetSo.FindProperty("runner").objectReferenceValue = runner;
             sheetSo.ApplyModifiedPropertiesWithoutUndo();
 
+            // --- Les trois écrans ajoutés récemment. ---
+            // Ils compilaient et passaient leurs tests depuis un moment sans être joignables
+            // en jouant : personne ne les construisait ici, et un écran absent de la scène
+            // ne produit aucune erreur — il n'existe simplement pas. C'est l'angle mort de
+            // tout ce qui se vérifie par test unitaire.
+            var dressageObject = new GameObject("Dressage");
+            dressageObject.transform.SetParent(canvasObject.transform, false);
+            var dressage = dressageObject.AddComponent<UI.DressageUI>();
+            var dressageSo = new SerializedObject(dressage);
+            dressageSo.FindProperty("runner").objectReferenceValue = runner;
+            dressageSo.ApplyModifiedPropertiesWithoutUndo();
+
+            // Le dressage s'ouvre depuis la fiche du chien : c'est là qu'on choisit sur
+            // quel chien on travaille, et l'écran n'a de sens que sur un chien donné.
+            sheetSo = new SerializedObject(sheet);
+            sheetSo.FindProperty("dressage").objectReferenceValue = dressage;
+            sheetSo.ApplyModifiedPropertiesWithoutUndo();
+
+            var codexObject = new GameObject("Carnet");
+            codexObject.transform.SetParent(canvasObject.transform, false);
+            var codex = codexObject.AddComponent<UI.CodexUI>();
+            var codexSo = new SerializedObject(codex);
+            codexSo.FindProperty("runner").objectReferenceValue = runner;
+            codexSo.ApplyModifiedPropertiesWithoutUndo();
+
+            var offlineObject = new GameObject("Gains hors ligne");
+            offlineObject.transform.SetParent(canvasObject.transform, false);
+            var offline = offlineObject.AddComponent<UI.OfflineEarningsUI>();
+            var offlineSo = new SerializedObject(offline);
+            offlineSo.FindProperty("runner").objectReferenceValue = runner;
+            offlineSo.ApplyModifiedPropertiesWithoutUndo();
+
             var hudObject = new GameObject("Bandeau");
             hudObject.transform.SetParent(canvasObject.transform, false);
             var hud = hudObject.AddComponent<HudUI>();
