@@ -136,6 +136,32 @@ namespace PensionRoyale.EditorTools
 
             // Paysage verrouillé, décision du GDD §7.3 : on regarde **dans** une chambre en
             // 3D, le portrait l'écraserait.
+            // L'icône, rendue avec les assets du jeu par IconShot. Posée ici et non à la
+            // main dans les réglages : une icône qui ne vit que dans ProjectSettings se
+            // perd au premier conflit de fusion, et personne ne s'en aperçoit avant de
+            // regarder son téléphone.
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Project/Art/Icone.png");
+
+            if (icon != null)
+            {
+                var slots = PlayerSettings.GetIconSizes(NamedBuildTarget.Android,
+                    IconKind.Application).Length;
+
+                var icons = new Texture2D[slots];
+
+                for (var i = 0; i < slots; i++)
+                {
+                    icons[i] = icon;
+                }
+
+                PlayerSettings.SetIcons(NamedBuildTarget.Android, icons, IconKind.Application);
+                Debug.Log($"[Android] Icône posée sur {slots} tailles.");
+            }
+            else
+            {
+                Debug.LogWarning("[Android] Icône absente : lancer IconShot d'abord.");
+            }
+
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             PlayerSettings.allowedAutorotateToPortrait = false;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
