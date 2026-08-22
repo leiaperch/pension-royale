@@ -71,3 +71,6 @@ tests.xml
 
 # Intermediaires de build Android
 .utmp/
+
+# Copies de travail des sondes
+.scratch/

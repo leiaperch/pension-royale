@@ -516,16 +516,16 @@ namespace PensionRoyale.EditorTools
 
             // Le matériel de toilettage se loge dans les angles des cloisons, où il ne
             // cache rien.
-            for (var i = 1; i < roomCount; i++)
-            {
-                var x = left + roomSize * i;
-                Place(i % 2 == 0 ? "SM_Prop_TowelRack_01" : "SM_Prop_Shelf_01_Combined",
-                    new Vector3(x + 0.55f, 0f, -0.7f), 0f, corridor);
-            }
+            // Deux étagères, à leurs positions relevées dans l'éditeur, et plus de
+            // porte-serviettes ni de troisième étagère : la boucle en posait une par
+            // cloison, ce qui remplissait le couloir d'un mobilier régulier et inutile.
+            // À -0,70 elles mordaient en plus sur le passage.
+            Place("SM_Prop_Shelf_01_Combined", new Vector3(-2.62f, 0f, -2.6f), 0f, corridor);
+            Place("SM_Prop_Shelf_01_Combined", new Vector3(5.55f, 0f, -2.71f), 0f, corridor);
 
             Place("SM_Prop_PotPlant_03", new Vector3(left - 0.9f, 0f, -1.2f), 0f, corridor);
             Place("SM_Prop_PotPlant_01", new Vector3(left + totalWidth + 0.9f, 0f, -1.2f), 0f, corridor);
-            Place("SM_Prop_ParkBench_01", new Vector3(left + totalWidth * 0.5f, 0f, -2.5f), 180f, corridor);
+            // Plus de banc au milieu du couloir : retiré à la main, il coupait le passage.
 
             // --- L'accueil, à gauche : c'est par là qu'on entre. ---
             var lobby = new GameObject("Accueil").transform;
@@ -713,7 +713,7 @@ namespace PensionRoyale.EditorTools
             // ramenait au rang d'obstacle bas quelconque — le chien survolait le plan
             // incliné qui fait tout leur intérêt.
             MakePlaySpot("SM_Prop_Obstacle_Ramp_01", "la rampe",
-                new Vector3(6.4f, 0f, gardenZ - 1.6f), 0f, garden, standoff: 1f,
+                new Vector3(6.4f, 0f, -6.28f), 49f, garden, standoff: 1f,
                 height: 0.25f, climb: true);
             // La bascule est en réalité une **table** d'agility : son dessus est un plateau
             // uni à 78 cm sur ses deux axes, sans plan incliné, mesuré des deux côtés. On
@@ -731,8 +731,9 @@ namespace PensionRoyale.EditorTools
 
             // Le coin repos du jardin, côté façade, où les chiens traînent entre deux jeux.
             Place("SM_Prop_House_01", new Vector3(12.2f, 0f, gardenZ + 1.6f), -20f, garden);
-            Place("SM_Prop_ParkBench_01", new Vector3(-4.5f, 0f, gardenZ + 1.4f), 0f, garden);
-            Place("SM_Prop_ParkBench_01", new Vector3(4.5f, 0f, gardenZ + 1.4f), 0f, garden);
+            // Un seul banc de ce côté, retourné vers la pelouse. Positions relevées dans
+            // l'éditeur après replacement à la main.
+            Place("SM_Prop_ParkBench_01", new Vector3(-4.68f, 0f, -3.66f), 178f, garden);
             Place("SM_Prop_Bowl_Metal_01", new Vector3(11.4f, 0f, gardenZ + 0.6f), 0f, garden);
             Place("SM_Prop_Stick_01", new Vector3(-0.4f, 0f, gardenZ + 2.2f), 35f, garden);
             Place("SM_Prop_Ball_03", new Vector3(7.6f, 0f, gardenZ + 1.2f), 0f, garden);
@@ -760,19 +761,21 @@ namespace PensionRoyale.EditorTools
             Place("SM_Env_FlowerPatch_01", new Vector3(-11.5f, 0f, fenceZ + 0.9f), 0f, garden);
             Place("SM_Env_FlowerPatch_02", new Vector3(11.5f, 0f, fenceZ + 0.9f), 0f, garden);
             Place("SM_Env_FlowerPatch_03", new Vector3(-5.5f, 0f, fenceZ + 0.8f), 0f, garden);
-            Place("SM_Env_Bush_03", new Vector3(-2.6f, 0f, fenceZ + 1f), 0f, garden);
+            Place("SM_Env_Bush_03", new Vector3(-2.6f, 0f, -13.38f), 0f, garden);
+            Place("SM_Env_Bush_03", new Vector3(15.75f, 0f, -10.38f), 179f, garden);
+            Place("SM_Env_Bush_03", new Vector3(15.5f, 0f, -6.98f), 51f, garden);
             Place("SM_Env_Bush_01", new Vector3(3.4f, 0f, fenceZ + 1f), 0f, garden);
             Place("SM_Env_Bush_04", new Vector3(7.2f, 0f, fenceZ + 0.9f), 40f, garden);
-            Place("SM_Prop_Streetlamp_01", new Vector3(-9f, 0f, fenceZ + 1.2f), 0f, garden);
-            Place("SM_Prop_Streetlamp_01", new Vector3(9f, 0f, fenceZ + 1.2f), 0f, garden);
+            Place("SM_Prop_Streetlamp_01", new Vector3(-9f, 0f, -13.18f), 0f, garden);
+            Place("SM_Prop_Streetlamp_01", new Vector3(9f, 0f, -11.6f), 0f, garden);
 
             // Le fond du jardin : les agrès de la petite sœur, qui remplissent la bande
             // basse tout en restant cohérents avec un jardin de pension.
             Place("SM_Prop_Obstacle_TubeJump_01", new Vector3(-12.2f, 0f, fenceZ + 2.4f), 20f, garden);
-            Place("SM_Prop_Obstacle_Jump_01", new Vector3(-0.2f, 0f, fenceZ + 2.6f), 90f, garden);
+            Place("SM_Prop_Obstacle_Jump_01", new Vector3(-0.2f, 0f, -11.02f), 90f, garden);
             Place("SM_Prop_Obstacle_Poles_01", new Vector3(5.4f, 0f, fenceZ + 2.8f), 0f, garden);
             Place("SM_Prop_House_01", new Vector3(12.4f, 0f, fenceZ + 2.6f), 15f, garden);
-            Place("SM_Prop_ParkBench_01", new Vector3(-6.4f, 0f, fenceZ + 3f), 0f, garden);
+            Place("SM_Prop_ParkBench_01", new Vector3(-6.4f, 0f, -12.28f), 0f, garden);
 
             // Le centre du jardin restait une étendue verte lisse. La pataugeoire lui
             // donne un point de mire, l'allée relie la maison au parcours, et les touffes
@@ -782,18 +785,14 @@ namespace PensionRoyale.EditorTools
                 // 1,10 m de recul : la pataugeoire fait 2,10 m de large, et à 0,60 le
                 // point de sortie du franchissement retombait dans sa propre margelle.
                 // Le chien aurait fini sa traversée dans le rebord.
-                new Vector3(0f, 0f, gardenZ - 1.2f), 0f, garden, standoff: 1.1f,
+                new Vector3(-0.96f, 0f, -6.12f), 0f, garden, standoff: 1.1f,
                 height: 0f);
-            Place("SM_Prop_Outdoor_Table_01", new Vector3(-11.5f, 0f, gardenZ - 1.8f), 15f, garden);
+            Place("SM_Prop_Outdoor_Table_01", new Vector3(-11.51f, 0f, -4.99f), 15f, garden);
 
-            // L'allée part du bord de la maison et descend vers le parcours.
-            for (var x = -0.6f; x <= 0.6f; x += 1.2f)
-            {
-                for (var z = -3.6f; z > gardenZ - 4f; z -= 1.2f)
-                {
-                    Place("SM_Env_Path_01", new Vector3(x, 0.01f, z), 0f, garden);
-                }
-            }
+            // Plus d'allée de dalles : retirée à la main dans l'éditeur. Elle coupait la
+            // pelouse en deux dans l'axe de la caméra et se lisait comme un autocollant.
+            // Les bordures d'herbe qui la longeaient tombent d'elles-mêmes, ScatterGarden
+            // les posant le long de l'allée.
 
             // Le semis de touffes est plus bas, dans ScatterGarden, et il n'y en a plus
             // qu'un. Celui qui était ici posait ses soixante-quatre touffes à l'aveugle et
@@ -863,6 +862,74 @@ namespace PensionRoyale.EditorTools
             Place("SM_Env_Tree_03", new Vector3(rightEdge + 1f, 0f, 2.5f), 120f, backdrop);
             Place("SM_Env_Bush_02", new Vector3(-17f, 0f, -2f), 0f, backdrop);
             Place("SM_Env_Bush_04", new Vector3(rightEdge, 0f, -1.6f), 40f, backdrop);
+
+            // --- Ce qui a été placé à la main dans l'éditeur, puis relevé et porté ici. ---
+            //
+            // La scène est reconstruite par ce fichier à chaque fois : tout ce qu'on y
+            // déplace à la souris disparaît au rebuild suivant. Ces positions ont donc été
+            // relevées objet par objet dans la scène sauvegardée et réécrites ici, pour
+            // qu'elles survivent. Voir DumpActiveScene et SceneInventory.
+            //
+            // La hauteur compte autant que le reste : le lierre est accroché à la clôture
+            // et aux pins, pas posé au sol.
+            var placedByHand = new (string prefab, float x, float y, float z)[]
+            {
+                ("SM_Gen_Env_Bush_01",        15.39f, 0.12f, -13.43f),
+                ("SM_Gen_Env_Bush_Large_02",  11.66f, 0.45f, -14.59f),
+                ("SM_Gen_Env_Flowers_03",      2.30f, 0.02f, -11.91f),
+                ("SM_Gen_Env_Flowers_04",     13.36f, 0.07f, -13.20f),
+                ("SM_Gen_Env_Flowers_05",     -1.70f, 0.04f, -13.17f),
+                ("SM_Gen_Env_Flowers_05",     15.07f, 0.04f, -11.58f),
+                ("SM_Gen_Env_Flowers_05",      1.41f, 0.04f, -13.26f),
+                ("SM_Gen_Env_Flowers_06",     14.42f, 0.04f, -12.29f),
+                ("SM_Gen_Env_Flowers_07",      2.00f, 0.04f, -13.22f),
+                ("SM_Gen_Env_Ivy_02",         -3.83f, 4.27f, -36.02f),
+                ("SM_Gen_Env_Ivy_02",         -9.30f, 2.34f, -15.40f),
+                ("SM_Gen_Env_Ivy_03",          6.50f, 4.35f, -47.79f),
+                ("SM_Gen_Env_Ivy_12",          4.55f, 0.76f, -13.44f),
+                ("SM_Gen_Env_Ivy_12",         -7.03f, 0.76f, -13.62f),
+                ("SM_Gen_Env_Ivy_12",         13.91f, 0.76f, -13.61f),
+                ("SM_Gen_Env_Ivy_12",          7.50f, 0.76f, -13.70f),
+                ("SM_Gen_Env_Ivy_13",          0.10f, 1.73f, -14.39f),
+                ("SM_Gen_Env_Ivy_13",         -5.13f, 1.73f, -14.12f),
+                ("SM_Gen_Env_Ivy_Draped_01",   6.24f, 1.38f, -13.69f),
+                ("SM_Gen_Env_Ivy_Draped_01",   2.66f, 1.38f, -14.36f),
+                ("SM_Gen_Env_Ivy_Draped_01",  -3.42f, 1.38f, -13.90f),
+                ("SM_Gen_Env_Ivy_Draped_03",  -3.83f, 0.41f, -12.91f),
+                ("SM_Gen_Env_Leaves_01",     -10.25f, -0.03f, -5.27f),
+                ("SM_Gen_Env_Leaves_01",       1.81f, -0.02f, -13.92f),
+                ("SM_Gen_Env_Log_01",         14.95f, 0.57f, -9.08f),
+                ("SM_Gen_Env_Rock_06",       -17.59f, 0.20f, -14.17f),
+                ("SM_Gen_Env_Tree_Pine_01",   -1.47f, 0.16f, -13.89f),
+                ("SM_Gen_Env_Tree_Pine_02",    6.72f, 0.15f, -14.00f),
+                ("SM_Gen_Env_Tree_Pine_02",  -11.26f, 0.15f, -14.23f),
+                ("SM_Gen_Env_Tree_Pine_03",    3.04f, 0.19f, -13.80f),
+                ("SM_Gen_Env_Tree_Pine_03",  -15.07f, 0.19f, -14.11f),
+                ("SM_Gen_Env_Tree_Pine_03",   -7.71f, 0.19f, -14.37f),
+                ("SM_Gen_Env_Twig_02",         6.05f, -0.01f, -11.83f)
+            };
+
+            foreach (var item in placedByHand)
+            {
+                Place(item.prefab, new Vector3(item.x, item.y, item.z), 0f, garden);
+            }
+
+            // Les collines du lointain, posées bien au-delà de la clôture : elles ferment
+            // l'horizon sous le ciel uni, là où le terrain se terminait dans le vide.
+            var hills = new (string prefab, float x, float z)[]
+            {
+                ("SM_Gen_Env_Hill_02",   9.10f, -44.50f),
+                ("SM_Gen_Env_Hill_03", -18.74f, -53.67f),
+                ("SM_Gen_Env_Hill_04", -45.91f, -26.35f),
+                ("SM_Gen_Env_Hill_05",  38.76f, -27.87f),
+                ("SM_Gen_Env_Hill_05", -36.14f, -46.34f),
+                ("SM_Gen_Env_Hill_05",  34.29f, -47.23f)
+            };
+
+            foreach (var hill in hills)
+            {
+                Place(hill.prefab, new Vector3(hill.x, -0.05f, hill.z), 0f, backdrop);
+            }
 
             // Le jardin est la zone la plus vide de la scène, et de loin : 0,26 objet au
             // mètre carré contre 1,70 dans la salle de bain, qui est la seule pièce dont
@@ -2287,7 +2354,9 @@ namespace PensionRoyale.EditorTools
             }
 
             // --- La bordure de l'allée. ---
-            // Une allée de dalles qui s'arrête net sur la pelouse se lit comme un autocollant.
+            // L'allée de dalles a été retirée dans l'éditeur, mais ses bordures d'herbe ont
+            // été gardées : elles dessinent le passage sans le carreler. Elles restent donc,
+            // et c'est un choix relevé sur la scène, pas une survivance.
             for (var z = -4.2f; z > gardenZ - 4f; z -= 0.9f)
             {
                 Claim($"SM_Env_Grass_Edge_0{seed % 3 + 1}", -1.15f, z, 0.2f, 90f, 0.6f);
