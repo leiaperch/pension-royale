@@ -226,6 +226,17 @@ namespace PensionRoyale.Diagnostics
                                 Dump();
                             }
 
+                            if (System.Array.IndexOf(
+                                    System.Environment.GetCommandLineArgs(), "-chiens") >= 0)
+                            {
+                                var runner = FindFirstObjectByType<PensionRunner>();
+
+                                if (runner != null)
+                                {
+                                    Debug.Log(runner.DescribePlacement());
+                                }
+                            }
+
                             break;
                     }
                 }

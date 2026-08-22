@@ -1535,9 +1535,20 @@ namespace PensionRoyale
                 }
 
                 var anchor = GetAnchorFor(dog.Id);
-                var view = pool.Get(dog, breed,
-                    anchor != null ? anchor.position : Vector3.zero,
-                    anchor != null ? anchor.rotation : Quaternion.identity);
+
+                // Un chien sans chambre n'a pas de coque dans la pension.
+                //
+                // Il en avait une, posée à l'origine du monde faute d'ancrage : quatre
+                // chiens empilés en (0, 0, 0), au milieu du couloir, sans que rien ne le
+                // signale. La pension montre les chiens qu'elle héberge ; ceux qui ne sont
+                // logés nulle part — un chiot qui vient de naître, un chien dont le séjour
+                // s'achève — n'ont rien à y faire tant qu'on ne leur a pas donné de place.
+                if (anchor == null)
+                {
+                    continue;
+                }
+
+                var view = pool.Get(dog, breed, PlaceInRoom(dog.Id, anchor), anchor.rotation);
 
                 if (view == null)
                 {
@@ -1577,7 +1588,10 @@ namespace PensionRoyale
 
             foreach (var pair in _views)
             {
-                if (!present.Contains(pair.Key))
+                // Sans chambre non plus : un chien qu'on déloge doit disparaître de la
+                // pension, et pas retomber à l'origine du monde.
+                if (!present.Contains(pair.Key) ||
+                    (GetAnchorFor(pair.Key) == null && !IsOutside(pair.Value)))
                 {
                     pool.Release(pair.Value);
                     gone.Add(pair.Key);
@@ -1588,6 +1602,114 @@ namespace PensionRoyale
             {
                 _views.Remove(id);
             }
+        }
+
+        /// <summary>
+        /// Où poser ce chien-là dans sa chambre.
+        ///
+        /// Le chenil et la suite accueillent deux ou trois pensionnaires — c'est leur
+        /// raison d'être — et tous recevaient exactement le **même** point d'ancrage : ils
+        /// apparaissaient donc l'un dans l'autre. Chacun est décalé selon son rang parmi
+        /// les occupants, de part et d'autre de l'ancrage, sur la largeur de la chambre.
+        /// </summary>
+        private Vector3 PlaceInRoom(string dogId, Transform anchor)
+        {
+            var roomId = Game.Rooms.FindRoomOf(dogId);
+            var state = roomId != null ? Game.Rooms.FindState(roomId) : null;
+
+            if (state == null || state.OccupantDogIds.Count < 2)
+            {
+                return anchor.position;
+            }
+
+            var rank = state.OccupantDogIds.IndexOf(dogId);
+
+            if (rank < 0)
+            {
+                return anchor.position;
+            }
+
+            // 0,9 m entre deux voisins : un chien fait deux mètres de long mais moins d'un
+            // mètre de large, et les chambres font cinq mètres. Ils se côtoient sans se
+            // chevaucher, et sans qu'aucun ne se retrouve contre un mur.
+            var spread = (rank - (state.OccupantDogIds.Count - 1) * 0.5f) * 0.9f;
+
+            return anchor.position + anchor.right * spread;
+        }
+
+        /// <summary>
+        /// Où se trouve chaque chien, et où il devrait être.
+        ///
+        /// « Des chiens pas au bon endroit » ne se diagnostique pas sur une capture : on
+        /// y voit deux chiens dans une chambre sans savoir lequel des deux y a sa place,
+        /// ni si l'un est en train de traverser un mur ou simplement posé devant. La
+        /// question se pose au jeu, qui connaît l'attribution des chambres.
+        /// </summary>
+        public string DescribePlacement()
+        {
+            var report = new System.Text.StringBuilder();
+            report.AppendLine($"[Chiens] {_views.Count} coque(s) en scène.");
+
+            foreach (var pair in _views)
+            {
+                var view = pair.Value;
+
+                if (view == null || !view.IsBound)
+                {
+                    report.AppendLine($"  {pair.Key} : coque non liée.");
+                    continue;
+                }
+
+                var roomId = Game.Rooms.FindRoomOf(pair.Key);
+                var anchor = GetAnchorFor(pair.Key);
+                var here = view.transform.position;
+
+                var ecart = anchor != null
+                    ? Vector3.Distance(new Vector3(here.x, 0f, here.z),
+                        new Vector3(anchor.position.x, 0f, anchor.position.z))
+                    : -1f;
+
+                report.AppendLine($"  {view.Instance.DisplayName,-12} chambre {roomId ?? "(aucune)"}" +
+                                  $"  ancre {(anchor != null ? anchor.position.ToString("0.0") : "(aucune)")}" +
+                                  $"  position {here.ToString("0.0")}" +
+                                  $"  écart {ecart:0.00} m");
+            }
+
+            // Et le point qui compte : deux chiens dans la même chambre.
+            var parRoom = new Dictionary<string, int>();
+
+            foreach (var pair in _views)
+            {
+                var roomId = Game.Rooms.FindRoomOf(pair.Key) ?? "(aucune)";
+                parRoom.TryGetValue(roomId, out var count);
+                parRoom[roomId] = count + 1;
+            }
+
+            // Comparé à la **capacité** de la chambre et non à un, sinon la sonde crie au
+            // doublon sur le chenil et la suite royale, qui accueillent deux et trois
+            // pensionnaires par conception. Une sonde qui signale un défaut là où il n'y
+            // en a pas fait perdre autant de temps qu'une qui n'en signale aucun.
+            foreach (var entry in parRoom)
+            {
+                var capacity = 1;
+
+                for (var i = 0; roomDefinitions != null && i < roomDefinitions.Length; i++)
+                {
+                    if (roomDefinitions[i] != null && roomDefinitions[i].RoomId == entry.Key)
+                    {
+                        capacity = roomDefinitions[i].Capacity;
+                        break;
+                    }
+                }
+
+                if (entry.Value > capacity)
+                {
+                    report.AppendLine($"  SURCHARGE : {entry.Value} chiens dans « {entry.Key} », " +
+                                      $"qui en accueille {capacity}.");
+                }
+            }
+
+            return report.ToString();
         }
 
         private Transform GetAnchorFor(string dogId)
