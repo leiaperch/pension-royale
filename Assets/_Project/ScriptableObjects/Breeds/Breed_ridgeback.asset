@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f17c4f267e6d62b479e53547164dbb9a, type: 3}
+  m_Name: Breed_ridgeback
+  m_EditorClassIdentifier: 
+  breedId: ridgeback
+  displayName: "Ridgeback de Rhod\xE9sie"
+  size: 2
+  rarity: 3
+  modelPrefab: {fileID: 743369788207747138, guid: 4322fd40307633543a365e51fb46939b, type: 3}
+  meshObjectName: SK_Animal_Dog_Ridgeback_01
+  coatVariants:
+  - {fileID: 2100000, guid: 445ea62471732c64895400a1b8959d96, type: 2}
+  - {fileID: 2100000, guid: 38229f8b7799f0f4296611a16f0a288d, type: 2}
+  - {fileID: 2100000, guid: 1fc5eb42e32b5ac4f9498147abb7b92e, type: 2}
+  coatNames:
+  - froment clair
+  - froment
+  - froment roux
+  temperament:
+    energy: 0.6
+    sociability: 0.3
+    dominance: 0.9
+  preferredFoodId: 
+  forbiddenFoodId: 
+  needModifiers:
+  - need: 3
+    decayMultiplier: 0.45
+  - need: 0
+    decayMultiplier: 0.7
+  - need: 2
+    decayMultiplier: 1.1
+  baseDailyFee: 88
+  prestigeRequired: 8
+  dexEntry: "\xC9lev\xE9 pour tenir t\xEAte \xE0 un lion, il ne c\xE8de pas devant
+    un autre chien. Affectueux avec les siens, mais la ligne de cr\xEAte qui lui
+    donne son nom n'est pas la seule chose qui se h\xE9risse facilement."

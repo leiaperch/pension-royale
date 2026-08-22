@@ -51,6 +51,25 @@ namespace PensionRoyale.Dogs
         public const string StateStand = "Debout";
         public const string StateBeg = "Beau";
 
+        /// <summary>
+        /// Les petites actions de la vie du chien.
+        ///
+        /// Le pack en contient une vingtaine et le contrôleur n'en exposait que huit : un
+        /// chien au repos remuait la queue, indéfiniment, et rien d'autre. C'est ce qui
+        /// donne l'impression d'une figurine plutôt que d'un animal — pas la qualité des
+        /// clips, mais le fait qu'il n'y en ait qu'un.
+        ///
+        /// « Boit » mérite une mention : l'écuelle d'eau jouait jusqu'ici l'animation du
+        /// **repas**, faute d'autre chose. Le chien mangeait son eau.
+        /// </summary>
+        public const string StateDrink = "Boit";
+        public const string StateYawn = "Baille";
+        public const string StateScratch = "Gratte";
+        public const string StateSniff = "Renifle";
+        public const string StateBark = "Aboie";
+        public const string StateDig = "Creuse";
+        public const string StateSleep = "Dort";
+
         public const string StateToSit = "VersAssis";
         public const string StateToLie = "VersCouche";
         public const string StateToStand = "VersDebout";
@@ -97,7 +116,8 @@ namespace PensionRoyale.Dogs
         {
             StateIdle, StateWalk, StateRun, StateEat, StateReaction, StatePlay, StateShake,
             StateJump, StateSit, StateLie, StateStand, StateBeg,
-            StateToSit, StateToLie, StateToStand
+            StateToSit, StateToLie, StateToStand,
+            StateDrink, StateYawn, StateScratch, StateSniff, StateBark, StateDig, StateSleep
         };
 
         private readonly Dictionary<string, SkinnedMeshRenderer> _parts =
@@ -414,6 +434,20 @@ namespace PensionRoyale.Dogs
             _pending = null;
             onDone?.Invoke();
         }
+
+        /// <summary>
+        /// Le chien boit. Distinct du repas : l'écuelle d'eau jouait l'animation de la
+        /// gamelle, ce qui donnait un chien qui mâche son eau.
+        /// </summary>
+        public void PlayDrink(System.Action onDone = null) =>
+            PlayTimed(StateDrink, 0f, onDone);
+
+        /// <summary>
+        /// Joue une petite action qui a une fin, puis revient au repos. C'est la porte
+        /// d'entrée de la variété de repos : bâiller, se gratter, renifler, aboyer.
+        /// </summary>
+        public void PlayAction(string state, System.Action onDone = null) =>
+            PlayTimed(state, 0f, onDone);
 
         /// <summary>Le chien s'ébroue, à la fin d'un bain.</summary>
         public void PlayShake(float duration, System.Action onDone = null) =>

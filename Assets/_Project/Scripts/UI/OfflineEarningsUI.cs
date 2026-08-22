@@ -57,6 +57,13 @@ namespace PensionRoyale.UI
             var visible = runner.HasPendingOfflineEarnings;
             _panel.gameObject.SetActive(visible);
 
+            if (visible)
+            {
+                // Au premier plan : l'écran est construit avant le bandeau de pièces, et
+                // l'ordre de dessin d'un canevas suit l'ordre des enfants.
+                _panel.SetAsLastSibling();
+            }
+
             if (!visible)
             {
                 return;

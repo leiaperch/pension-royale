@@ -46,6 +46,10 @@ namespace PensionRoyale.UI
             }
 
             _view = view;
+
+            // Au premier plan : le bandeau est construit avant celui des pièces, et l'ordre
+            // de dessin d'un canevas suit l'ordre des enfants.
+            _root.SetAsLastSibling();
             _startingRound = view.Instance.DressageLevel;
 
             // Le tempérament propre du chien, pas celui de sa race : deux chiens de la même

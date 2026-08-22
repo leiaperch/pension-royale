@@ -92,7 +92,18 @@ namespace PensionRoyale.EditorTools
 
                 (DogView.StateToSit, "_POLYGON_Dog_Transition_Stand_ToSit"),
                 (DogView.StateToLie, "_POLYGON_Dog_Transition_Sit_ToSleep"),
-                (DogView.StateToStand, "_POLYGON_Dog_Transition_Sit_ToStand"));
+                (DogView.StateToStand, "_POLYGON_Dog_Transition_Sit_ToStand"),
+
+                // Les petites actions. Le pack en contient une vingtaine et le contrôleur
+                // n'en exposait aucune : un chien au repos remuait la queue et rien
+                // d'autre, ce qui se lit comme une figurine plutôt que comme un animal.
+                (DogView.StateDrink, "_POLYGON_Dog_Action_Standing_Drink"),
+                (DogView.StateYawn, "_POLYGON_Dog_Action_Standing_Yawn"),
+                (DogView.StateScratch, "_POLYGON_Dog_Action_Sitting_Scratch"),
+                (DogView.StateSniff, "_POLYGON_Dog_Action_Standing_Sniff"),
+                (DogView.StateBark, "_POLYGON_Dog_Action_Standing_Bark"),
+                (DogView.StateDig, "_POLYGON_Dog_Action_Standing_Dig"),
+                (DogView.StateSleep, "_POLYGON_Dog_Sleep_Idle"));
 
             if (controller != null)
             {
@@ -132,6 +143,13 @@ namespace PensionRoyale.EditorTools
             if (instance.GetComponent<PensionRoyale.Interactions.ObstacleCrossing>() == null)
             {
                 instance.AddComponent<PensionRoyale.Interactions.ObstacleCrossing>();
+            }
+
+            // La variété de repos : sans elle, un chien qui n'a rien à faire rejoue le
+            // même remuement de queue indéfiniment.
+            if (instance.GetComponent<PensionRoyale.Interactions.DogIdleFlavour>() == null)
+            {
+                instance.AddComponent<PensionRoyale.Interactions.DogIdleFlavour>();
             }
 
             // Volume de sélection au doigt. Volontairement plus généreux que le chien :

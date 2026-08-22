@@ -247,6 +247,14 @@ namespace PensionRoyale.UI
             _tabLabel.text = view.Instance.DisplayName;
             _panel.gameObject.SetActive(_open);
 
+            if (_open)
+            {
+                // Un écran à la fois, dans les deux sens : ouvrir une fiche referme le
+                // carnet, qui occupe tout l'écran.
+                FindFirstObjectByType<CodexUI>()?.Close();
+                _panel.SetAsLastSibling();
+            }
+
             // La navigation s'efface tant que la fiche est dépliée : elle recouvre la
             // flèche droite, qui resterait à moitié visible et intapable.
             runner.SetSheetOpen(_open);

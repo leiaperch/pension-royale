@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f17c4f267e6d62b479e53547164dbb9a, type: 3}
+  m_Name: Breed_doberman
+  m_EditorClassIdentifier: 
+  breedId: doberman
+  displayName: Dobermann
+  size: 2
+  rarity: 2
+  modelPrefab: {fileID: 6971122856119492561, guid: fdaf63f7b0ece6a46954011e9556dcb9, type: 3}
+  meshObjectName: SK_Animal_Dog_Doberman_01
+  coatVariants:
+  - {fileID: 2100000, guid: f2e4fd84a596c634bbe1bed607d13912, type: 2}
+  - {fileID: 2100000, guid: b10794e66853c7b45bdad715dd4fa0da, type: 2}
+  - {fileID: 2100000, guid: 10a0c9cfe7f19d443b4092c5a9f9a12a, type: 2}
+  coatNames:
+  - noir et feu
+  - marron et feu
+  - bleu et feu
+  temperament:
+    energy: 0.7
+    sociability: 0.4
+    dominance: 0.8
+  preferredFoodId: 
+  forbiddenFoodId: 
+  needModifiers:
+  - need: 3
+    decayMultiplier: 0.5
+  - need: 2
+    decayMultiplier: 1.4
+  baseDailyFee: 68
+  prestigeRequired: 5
+  dexEntry: "Le poil ras ne retient ni la boue ni le temps de brossage, mais la vigilance
+    ne se coupe jamais : un dobermann garde un \u0153il sur la porte m\xEAme en dormant."

@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f17c4f267e6d62b479e53547164dbb9a, type: 3}
+  m_Name: Breed_levrier
+  m_EditorClassIdentifier: 
+  breedId: levrier
+  displayName: "L\xE9vrier"
+  size: 2
+  rarity: 2
+  modelPrefab: {fileID: 6569136700162438200, guid: e93504d0f831bdc4b8521547bb37b10a, type: 3}
+  meshObjectName: SK_Animal_Dog_Greyhound_01
+  coatVariants:
+  - {fileID: 2100000, guid: d1e03adb4a569db45a3beede1dd0ddcc, type: 2}
+  - {fileID: 2100000, guid: 8324104f723b3724bb98babea014909e, type: 2}
+  - {fileID: 2100000, guid: 3587a67f2a1dc3941a9f2ea9e9fc56ce, type: 2}
+  coatNames:
+  - "bring\xE9"
+  - fauve
+  - noir
+  temperament:
+    energy: 0.25
+    sociability: 0.6
+    dominance: 0.2
+  preferredFoodId: 
+  forbiddenFoodId: 
+  needModifiers:
+  - need: 2
+    decayMultiplier: 0.4
+  - need: 0
+    decayMultiplier: 0.6
+  - need: 1
+    decayMultiplier: 1.3
+  baseDailyFee: 72
+  prestigeRequired: 6
+  dexEntry: "Deux minutes \xE0 l'allure d'un sprint, puis vingt-deux heures de canap\xE9.
+    Le plus rapide des pensionnaires est aussi celui qui use le moins sa jauge de
+    jeu."

@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f17c4f267e6d62b479e53547164dbb9a, type: 3}
+  m_Name: Breed_berger_allemand
+  m_EditorClassIdentifier: 
+  breedId: berger_allemand
+  displayName: Berger allemand
+  size: 2
+  rarity: 1
+  modelPrefab: {fileID: 6918637927261599726, guid: 7d201e7e1e2768f44847e339cdbd6996, type: 3}
+  meshObjectName: SK_Animal_Dog_GermanShepherd_01
+  coatVariants:
+  - {fileID: 2100000, guid: 1602b0d6b326f9145a7cb7249bdeb47e, type: 2}
+  - {fileID: 2100000, guid: 647a7991a88b96d4fa16d2aaccd7b875, type: 2}
+  - {fileID: 2100000, guid: c1a5beff1f9ecd34280f56cfaffe7bfe, type: 2}
+  coatNames:
+  - noir et feu
+  - sable
+  - noir uni
+  temperament:
+    energy: 0.75
+    sociability: 0.55
+    dominance: 0.75
+  preferredFoodId: 
+  forbiddenFoodId: 
+  needModifiers:
+  - need: 2
+    decayMultiplier: 1.6
+  - need: 3
+    decayMultiplier: 1.4
+  baseDailyFee: 58
+  prestigeRequired: 2
+  dexEntry: "Toujours au travail, m\xEAme sans consigne. Un berger allemand qui tourne
+    en rond depuis une heure n'attend pas une caresse, il attend une t\xE2che \u2014
+    sa jauge de jeu, faute de mieux."

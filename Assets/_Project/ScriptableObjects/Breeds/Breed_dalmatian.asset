@@ -26,6 +26,8 @@ MonoBehaviour:
     energy: 0.85
     sociability: 0.6
     dominance: 0.5
+  preferredFoodId: 
+  forbiddenFoodId: 
   needModifiers:
   - need: 2
     decayMultiplier: 1.7

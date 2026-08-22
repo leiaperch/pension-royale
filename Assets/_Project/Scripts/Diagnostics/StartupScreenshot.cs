@@ -212,6 +212,11 @@ namespace PensionRoyale.Diagnostics
                         // voir sans l'appareil sous la main.
                         case 3:
                             if (System.Array.IndexOf(
+                                    System.Environment.GetCommandLineArgs(), "-carnet") >= 0)
+                            {
+                                Press("Bouton Carnet");
+                            }
+                            else if (System.Array.IndexOf(
                                     System.Environment.GetCommandLineArgs(), "-dressage") >= 0)
                             {
                                 Press("Bouton Dresser");

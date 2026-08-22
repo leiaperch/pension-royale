@@ -79,6 +79,15 @@ namespace PensionRoyale.UI
             }
         }
 
+        /// <summary>Referme le carnet, s'il est ouvert.</summary>
+        public void Close()
+        {
+            if (_open)
+            {
+                Toggle();
+            }
+        }
+
         /// <summary>
         /// Une découverte peut survenir pendant qu'on regarde ailleurs — un chiot naît
         /// pendant une session de bain, par exemple. Le carnet se contente de rafraîchir
@@ -93,6 +102,16 @@ namespace PensionRoyale.UI
             }
         }
 
+        /// <summary>
+        /// Passe l'écran au premier plan.
+        ///
+        /// L'ordre de dessin d'un canevas suit l'ordre des enfants, et le carnet est
+        /// construit **avant** le bandeau de pièces : sans ce rappel, un fond opaque ne
+        /// suffit pas, le bandeau se dessinant encore par-dessus. Le placement des
+        /// panneaux n'y peut rien, c'est une question d'ordre.
+        /// </summary>
+        private void BringToFront() => _panel.SetAsLastSibling();
+
         private void Toggle()
         {
             _open = !_open;
@@ -100,6 +119,13 @@ namespace PensionRoyale.UI
 
             if (_open)
             {
+                // Un écran à la fois. Le carnet occupe tout l'écran ; laisser la fiche du
+                // chien ouverte dessous donnait deux panneaux superposés dont l'un
+                // n'attendait plus rien de la joueuse. C'est la même règle que pour le
+                // dressage, et son absence est la source commune des chevauchements.
+                FindFirstObjectByType<DogSheetUI>()?.Hide();
+
+                BringToFront();
                 Refresh();
             }
         }
@@ -362,6 +388,16 @@ namespace PensionRoyale.UI
             _panel.anchorMax = Vector2.one;
             _panel.offsetMin = Vector2.zero;
             _panel.offsetMax = Vector2.zero;
+
+            // Un fond opaque, et pas seulement un bloqueur transparent.
+            //
+            // Le carnet occupe tout l'écran mais laissait voir au travers : le bandeau de
+            // pièces, le nom de la pièce et les boutons du bas continuaient de s'afficher
+            // par-dessus lui, et se mélangeaient à sa propre barre de titre. Ce n'est pas
+            // une collision de placement, c'est un écran plein qui n'en était pas un.
+            var backdrop = _panel.gameObject.AddComponent<Image>();
+            backdrop.color = new Color(UIKit.Ink.r, UIKit.Ink.g, UIKit.Ink.b, 0.88f);
+            backdrop.raycastTarget = true;
 
             BuildTopBar();
             BuildDetailPanel();

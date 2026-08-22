@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f17c4f267e6d62b479e53547164dbb9a, type: 3}
+  m_Name: Breed_braque
+  m_EditorClassIdentifier: 
+  breedId: braque
+  displayName: Braque
+  size: 1
+  rarity: 1
+  modelPrefab: {fileID: 964784960176105830, guid: 7ef0eb6229057974ab1d8b3f9d5a1eff, type: 3}
+  meshObjectName: SK_Animal_Dog_Pointer_01
+  coatVariants:
+  - {fileID: 2100000, guid: dc99e1c325cbfc34ebbaf211d2de6e41, type: 2}
+  - {fileID: 2100000, guid: a69c18ddc404b0842bb192069fbd0a5b, type: 2}
+  - {fileID: 2100000, guid: e3029ea032015314cab84848bf3c45d6, type: 2}
+  coatNames:
+  - foie et blanc
+  - noir et blanc
+  - orange et blanc
+  temperament:
+    energy: 0.85
+    sociability: 0.65
+    dominance: 0.3
+  preferredFoodId: 
+  forbiddenFoodId: 
+  needModifiers:
+  - need: 2
+    decayMultiplier: 2.3
+  - need: 1
+    decayMultiplier: 1.2
+  baseDailyFee: 56
+  prestigeRequired: 3
+  dexEntry: "Le nez au sol et les pattes en mouvement. Un braque laiss\xE9 sans sortie
+    invente son propre parcours dans la chambre, et rien n'y r\xE9siste longtemps."

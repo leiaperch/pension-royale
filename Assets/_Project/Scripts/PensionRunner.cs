@@ -1254,9 +1254,14 @@ namespace PensionRoyale
                 // obstacle peut l'avoir fait arriver de biais.
                 agent.GoTo(fixture.transform.position, () =>
                 {
-                    // Durée nulle : le repas dure le temps du clip. Les 2,4 s qu'on passait
-                    // ici coupaient l'animation de 170 images aux deux tiers.
-                    view.PlayEat(0f, () =>
+                    // L'eau se boit, elle ne se mange pas. Les deux meubles passaient par
+                    // la même séquence, donc par l'animation du repas : le chien mâchait
+                    // son écuelle. Le clip existait pourtant dans le pack.
+                    //
+                    // Durée nulle dans les deux cas : la séquence dure le temps du clip.
+                    // Les 2,4 s qu'on passait ici coupaient l'animation de 170 images aux
+                    // deux tiers.
+                    System.Action finished = () =>
                     {
                         fixture.SetFilled(false);
 
@@ -1273,7 +1278,16 @@ namespace PensionRoyale
 
                         Save();
                         Changed?.Invoke();
-                    });
+                    };
+
+                    if (fixture.Kind == Interactions.FixtureKind.Ecuelle)
+                    {
+                        view.PlayDrink(finished);
+                    }
+                    else
+                    {
+                        view.PlayEat(0f, finished);
+                    }
                 }, fixture.transform.position, stopDistance: view.MuzzleDistance);
 
                 return true;

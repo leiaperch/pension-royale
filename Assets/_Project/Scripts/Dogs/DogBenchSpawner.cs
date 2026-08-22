@@ -30,8 +30,9 @@ namespace PensionRoyale.Dogs
             {
                 var breed = breeds.All[i % breeds.Count];
 
-                // Le catalogue ne contient que 4 races au jalon 1 : au-delà, on fait
-                // varier la robe pour que les chiens restent distinguables à l'œil.
+                // Le catalogue peut compter moins de races que de chiens à afficher :
+                // au-delà, on fait varier la robe pour que les chiens restent
+                // distinguables à l'œil.
                 var instance = new DogInstance(breed, $"Essai {i + 1}", i / breeds.Count, DogStatus.Guest);
 
                 var column = i % perRow;

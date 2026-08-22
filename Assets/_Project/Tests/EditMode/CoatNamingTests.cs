@@ -93,5 +93,60 @@ namespace PensionRoyale.Tests
                 Object.DestroyImmediate(breed);
             }
         }
+
+        /// <summary>
+        /// Passage de 4 à 10 races (ticket équilibrage longévité) : deux races au même
+        /// identifiant s'écraseraient silencieusement dans <see cref="BreedDatabase"/>
+        /// (voir <c>EnsureIndex</c>, qui journalise et ignore la seconde plutôt que de
+        /// planter). Un doublon ne casserait donc jamais le jeu, seulement une race.
+        /// </summary>
+        [Test]
+        public void Chaque_race_du_projet_a_un_identifiant_unique()
+        {
+            var breeds = LoadAllBreeds();
+            Assert.IsNotEmpty(breeds, "Aucune race trouvée : le test ne vérifie plus rien.");
+
+            var seen = new HashSet<string>();
+
+            foreach (var breed in breeds)
+            {
+                Assert.IsFalse(string.IsNullOrWhiteSpace(breed.BreedId),
+                    $"« {breed.DisplayName} » n'a pas d'identifiant.");
+                Assert.IsTrue(seen.Add(breed.BreedId),
+                    $"Identifiant « {breed.BreedId} » utilisé par au moins deux races.");
+            }
+        }
+
+        /// <summary>
+        /// Le pool anime le chien en activant, à l'intérieur de la coque commune, le
+        /// maillage nommé par <see cref="BreedDefinition.MeshObjectName"/> (voir
+        /// commentaire de ce champ). Une race sans nom de maillage renseigné resterait
+        /// invisible en jeu sans qu'aucune erreur ne le signale ailleurs.
+        /// </summary>
+        [Test]
+        public void Chaque_race_du_projet_renseigne_son_maillage()
+        {
+            var breeds = LoadAllBreeds();
+            Assert.IsNotEmpty(breeds, "Aucune race trouvée : le test ne vérifie plus rien.");
+
+            foreach (var breed in breeds)
+            {
+                Assert.IsFalse(string.IsNullOrWhiteSpace(breed.MeshObjectName),
+                    $"« {breed.DisplayName} » n'a pas de maillage renseigné : invisible en jeu.");
+            }
+        }
+
+        [Test]
+        public void Chaque_race_du_projet_a_un_tarif_positif()
+        {
+            var breeds = LoadAllBreeds();
+            Assert.IsNotEmpty(breeds, "Aucune race trouvée : le test ne vérifie plus rien.");
+
+            foreach (var breed in breeds)
+            {
+                Assert.Greater(breed.BaseDailyFee, 0,
+                    $"« {breed.DisplayName} » a un tarif nul ou négatif.");
+            }
+        }
     }
 }
