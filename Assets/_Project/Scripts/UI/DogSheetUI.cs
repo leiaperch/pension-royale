@@ -51,6 +51,8 @@ namespace PensionRoyale.UI
         [SerializeField] private Color teal = new Color(0.18f, 0.71f, 0.77f);
 
         private RectTransform _panel;
+        private RectTransform _card;
+        private VerticalLayoutGroup _cardLayout;
         private GameObject _tab;
         private Text _tabLabel;
         private bool _open;
@@ -189,6 +191,11 @@ namespace PensionRoyale.UI
                 return;
             }
 
+            // La fiche se replie derrière : le dressage est le seul écran du jeu dont le
+            // sujet est le chien lui-même, et la fiche lui mange la moitié de la pièce.
+            // C'est aussi ce qui distingue « ouvrir un écran » de « poser un panneau
+            // par-dessus le précédent ».
+            Hide();
             dressage.Open(view);
         }
 
@@ -364,6 +371,65 @@ namespace PensionRoyale.UI
 
                 _taskRows.Add(row);
             }
+
+            FitToContent(stay.Tasks.Count);
+        }
+
+        /// <summary>
+        /// Ajuste la hauteur de la fiche à ce qu'elle contient vraiment.
+        ///
+        /// La liste des tâches avait une hauteur **fixe** de 300 points, dimensionnée pour
+        /// les trois ou quatre tâches d'un séjour ordinaire. Un séjour à cinq tâches en
+        /// demande 306, et comme le carton empile ses enfants sans jamais mesurer si ça
+        /// rentre, la dernière ligne et son bouton sortaient par le bas — ils se posaient
+        /// sur les deux boutons du pied de fiche, puis sur le bouton « Boutique ».
+        ///
+        /// Un panneau de taille fixe qui reçoit un contenu de taille variable finit
+        /// toujours par déborder ; la seule question est quand.
+        /// </summary>
+        private void FitToContent(int taskCount)
+        {
+            if (_taskList == null || _card == null || _panel == null)
+            {
+                return;
+            }
+
+            const float rowHeight = 58f;
+            const float rowSpacing = 4f;
+
+            _taskList.sizeDelta = new Vector2(540f,
+                taskCount * rowHeight + Mathf.Max(0, taskCount - 1) * rowSpacing);
+
+            // La hauteur se compte sur les enfants eux-mêmes, et non en demandant sa
+            // hauteur préférée à la mise en page.
+            //
+            // `GetPreferredHeight` sur ce carton renvoie une valeur bien trop basse : ses
+            // enfants ne déclarent aucune hauteur préférée — le groupe est en
+            // `childControlHeight = false`, chacun garde la sienne — et la mise en page
+            // additionne donc des zéros. La fiche se refermait sur deux tâches, le masque
+            // coupant proprement tout le reste.
+            // En flottant, et non en entier : les marges d'un RectOffset sont des int, et
+            // laisser l'inférence choisir faisait un compteur entier auquel on ajoute
+            // ensuite des hauteurs fractionnaires.
+            var wanted = (float)(_cardLayout.padding.top + _cardLayout.padding.bottom);
+            var children = 0;
+
+            foreach (RectTransform child in _card)
+            {
+                if (!child.gameObject.activeSelf)
+                {
+                    continue;
+                }
+
+                wanted += child.sizeDelta.y;
+                children++;
+            }
+
+            wanted += Mathf.Max(0, children - 1) * _cardLayout.spacing + FooterHeight;
+
+            // Bornée : au-delà, la fiche passerait sous le bandeau de pièces, en haut à
+            // droite. Le masque coupe alors proprement plutôt que d'empiéter.
+            _panel.sizeDelta = new Vector2(_panel.sizeDelta.x, Mathf.Clamp(wanted, 520f, 900f));
         }
 
         // ------------------------------------------------------------- construction
@@ -386,8 +452,15 @@ namespace PensionRoyale.UI
 
             _panel = outer.parent.GetComponent<RectTransform>();
             var inner = panelObject.GetComponent<RectTransform>();
+            _card = inner;
             inner.anchorMin = Vector2.zero;
             inner.anchorMax = Vector2.one;
+
+            // Filet de sécurité : ce qui déborderait malgré l'ajustement est **coupé** au
+            // bord du carton plutôt que dessiné par-dessus le reste de l'écran. Une ligne
+            // de tâche qui s'échappait allait se poser sur le bouton « Boutique », en bas
+            // à droite, où plus rien n'indiquait à quoi elle appartenait.
+            panelObject.AddComponent<RectMask2D>();
 
             // Le carton s'arrête au-dessus des boutons du bas au lieu de descendre
             // jusqu'au bord du cadre.
@@ -406,7 +479,9 @@ namespace PensionRoyale.UI
             _panel.anchorMin = new Vector2(1f, 0.5f);
             _panel.anchorMax = new Vector2(1f, 0.5f);
             _panel.pivot = new Vector2(1f, 0.5f);
-            _panel.anchoredPosition = new Vector2(-32f, 0f);
+            // Descendue de quarante points : centrée, une fiche de 900 de haut vient
+            // toucher le bandeau de pièces, qui occupe le coin haut droit.
+            _panel.anchoredPosition = new Vector2(-32f, -40f);
 
             // La fiche est opaque au doigt. UIKit pose ses images en
             // raycastTarget = false : sans ce bloqueur, un tapotement sur le carton
@@ -462,7 +537,7 @@ namespace PensionRoyale.UI
             contestRect.pivot = new Vector2(0.5f, 0f);
             contestRect.anchoredPosition = new Vector2(138f, 14f);
 
-            var layout = panelObject.AddComponent<VerticalLayoutGroup>();
+            var layout = _cardLayout = panelObject.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(32, 32, 28, 28);
             layout.spacing = 10f;
             layout.childForceExpandHeight = false;

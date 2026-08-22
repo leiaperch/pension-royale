@@ -76,7 +76,23 @@ namespace PensionRoyale.EditorTools
                 //
                 // « Jump_Standing » saute pour de bon : racine à +1,30 m, pattes à +1,06 m,
                 // et 21 cm de déplacement au sol, c'est-à-dire sur place. Voir JumpClipProbe.
-                (DogView.StateJump, "_POLYGON_Dog_Locomotion_Jump_Standing"));
+                (DogView.StateJump, "_POLYGON_Dog_Locomotion_Jump_Standing"),
+
+                // Les poses du dressage et leurs transitions. Le pack les avait toutes
+                // depuis le début ; le contrôleur n'en exposait aucune, si bien qu'on
+                // demandait « assis » à un chien qui restait debout.
+                //
+                // « Couché » n'a pas de clip propre : ce sont les poses de sommeil qui
+                // font un chien allongé, tête levée pour celle-ci — un chien qui obéit
+                // n'a pas les yeux fermés.
+                (DogView.StateSit, "_POLYGON_Dog_Sitting"),
+                (DogView.StateLie, "_POLYGON_Dog_Sleep_HeadUp_Idle"),
+                (DogView.StateStand, "_POLYGON_Dog_Locomotion_Standing"),
+                (DogView.StateBeg, "_POLYGON_Dog_Action_Sitting_Beg"),
+
+                (DogView.StateToSit, "_POLYGON_Dog_Transition_Stand_ToSit"),
+                (DogView.StateToLie, "_POLYGON_Dog_Transition_Sit_ToSleep"),
+                (DogView.StateToStand, "_POLYGON_Dog_Transition_Sit_ToStand"));
 
             if (controller != null)
             {

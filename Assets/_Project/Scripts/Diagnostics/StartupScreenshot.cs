@@ -22,7 +22,7 @@ namespace PensionRoyale.Diagnostics
         /// autres si quelque chose apparaît ensuite — une interface qui se monte en
         /// retard, une caméra qui dérive vers le décor.
         /// </summary>
-        private static readonly float[] Moments = { 1.5f, 3f, 4.5f, 6f };
+        private static readonly float[] Moments = { 1.5f, 3f, 4.5f, 6f, 7.5f };
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Install()
@@ -207,7 +207,21 @@ namespace PensionRoyale.Diagnostics
                         // s'ouvre : un texte qu'on vient d'afficher n'a pas encore été
                         // tracé, et son compte de glyphes vaut zéro pour cette seule
                         // raison. Mesurer trop tôt, c'est mesurer autre chose.
-                        case 3: Dump(); break;
+                        // Et, si on le demande, l'écran de dressage : il ne s'ouvre que
+                        // depuis la fiche du chien, donc il n'y a aucun autre moyen de le
+                        // voir sans l'appareil sous la main.
+                        case 3:
+                            if (System.Array.IndexOf(
+                                    System.Environment.GetCommandLineArgs(), "-dressage") >= 0)
+                            {
+                                Press("Bouton Dresser");
+                            }
+                            else
+                            {
+                                Dump();
+                            }
+
+                            break;
                     }
                 }
             }

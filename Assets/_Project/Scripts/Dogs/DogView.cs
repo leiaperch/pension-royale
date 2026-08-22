@@ -38,6 +38,24 @@ namespace PensionRoyale.Dogs
         public const string StateJump = "Saut";
 
         /// <summary>
+        /// Les trois poses du dressage, et leurs transitions depuis la station debout.
+        ///
+        /// Elles n'existaient pas : le contrôleur ne portait que huit états, et le mini-jeu
+        /// de dressage se contentait donc de rejouer le repos à chaque ordre. On demandait
+        /// « assis » à un chien qui restait debout — un jeu d'obéissance où rien n'obéit.
+        ///
+        /// Le pack les avait pourtant toutes, poses **et** transitions, depuis le début.
+        /// </summary>
+        public const string StateSit = "Assis";
+        public const string StateLie = "Couche";
+        public const string StateStand = "Debout";
+        public const string StateBeg = "Beau";
+
+        public const string StateToSit = "VersAssis";
+        public const string StateToLie = "VersCouche";
+        public const string StateToStand = "VersDebout";
+
+        /// <summary>
         /// Durée du fondu entre deux animations.
         ///
         /// 0,18 s : assez pour que le passage se voie comme un mouvement et non comme une
@@ -70,10 +88,16 @@ namespace PensionRoyale.Dogs
         /// L'ordre dans lequel le constructeur pose les états, donc l'ordre des clips du
         /// contrôleur. Il sert à retrouver la durée d'un clip par son état.
         /// </summary>
+        /// <remarks>
+        /// Les nouveaux états s'ajoutent **à la fin**. La durée d'un clip se retrouve par
+        /// l'indice de son état dans ce tableau, apparié à l'ordre des clips du contrôleur :
+        /// insérer au milieu décalerait toutes les durées suivantes sans la moindre erreur.
+        /// </remarks>
         public static readonly string[] StateOrder =
         {
             StateIdle, StateWalk, StateRun, StateEat, StateReaction, StatePlay, StateShake,
-            StateJump
+            StateJump, StateSit, StateLie, StateStand, StateBeg,
+            StateToSit, StateToLie, StateToStand
         };
 
         private readonly Dictionary<string, SkinnedMeshRenderer> _parts =
@@ -353,6 +377,43 @@ namespace PensionRoyale.Dogs
             return lift * transform.localScale.y;
         }
 
+
+        /// <summary>
+        /// Prend une pose, en passant par sa transition.
+        ///
+        /// Contrairement à <see cref="PlayTimed"/>, la séquence ne revient **pas** au
+        /// repos : le chien reste assis tant qu'on ne lui demande rien d'autre, ce qui est
+        /// tout l'intérêt d'un ordre. Le fondu seul suffirait à peu près, mais la
+        /// transition donne le mouvement de l'arrière-train qui fait qu'on lit « il
+        /// s'assoit » plutôt que « il a changé de pose ».
+        /// </summary>
+        public void PlayPose(string transition, string pose, System.Action onDone = null)
+        {
+            if (animator == null || animator.runtimeAnimatorController == null)
+            {
+                onDone?.Invoke();
+                return;
+            }
+
+            EndRoutine();
+            _pending = onDone;
+            _routine = StartCoroutine(PoseRoutine(transition, pose, onDone));
+        }
+
+        private System.Collections.IEnumerator PoseRoutine(string transition, string pose,
+            System.Action onDone)
+        {
+            animator.CrossFadeInFixedTime(transition, Blend);
+
+            var duration = GetClipLength(transition, 0.6f);
+            yield return new WaitForSeconds(Mathf.Max(0.05f, duration - Blend));
+
+            animator.CrossFadeInFixedTime(pose, Blend);
+
+            _routine = null;
+            _pending = null;
+            onDone?.Invoke();
+        }
 
         /// <summary>Le chien s'ébroue, à la fin d'un bain.</summary>
         public void PlayShake(float duration, System.Action onDone = null) =>

@@ -90,29 +90,62 @@ namespace PensionRoyale.UI
         /// <summary>
         /// Montre la séquence un ordre à la fois, puis ouvre la main à la joueuse.
         ///
-        /// Le chien reste au repos pendant toute la démonstration. Le contrôleur unique
-        /// (voir <see cref="DogView"/>) ne porte que les états <c>Repos</c>, <c>Marche</c>,
-        /// <c>Course</c>, <c>Mange</c>, <c>Caresse</c>, <c>Jeu</c>, <c>Secoue</c> et
-        /// <c>Saut</c> : aucun clip « assis » ni « couché » n'existe dans ce pack. Le repos
-        /// est la seule pose immobile du lot — un vrai match pour « pas bougé », un pis-aller
-        /// pour les deux autres. Brancher les bonnes animations le jour où elles existeront
-        /// ne demande de toucher qu'ici, pas à <see cref="DressageSession"/> ni à
-        /// <see cref="DogView"/>.
+        /// Le chien **exécute** chaque ordre pendant la démonstration, puis le reproduit
+        /// quand la joueuse répond juste. Il restait au repos du début à la fin, parce que
+        /// le contrôleur n'exposait aucune pose : on demandait « assis » à un chien debout,
+        /// dans un jeu d'obéissance. Les poses et leurs transitions existaient pourtant
+        /// dans le pack depuis le premier jour.
         /// </summary>
         private IEnumerator RevealThenAnswer()
         {
             _roundLabel.text = $"Tour {_session.Round} / {_session.MaxRounds}";
-            _view?.PlayIdle();
+            Perform(DressageCommand.PasBouge);
 
             for (var i = 0; i < _session.Sequence.Count; i++)
             {
                 _sequenceLabel.text = Label(_session.Sequence[i]);
-                yield return new WaitForSeconds(0.9f);
+                Perform(_session.Sequence[i]);
+
+                // 1,4 s et non 0,9 : la transition d'un chien qui s'assoit dure près d'une
+                // seconde, et l'ordre suivant l'interrompait avant qu'on ait vu la pose.
+                // Une démonstration qu'on ne voit pas ne démontre rien.
+                yield return new WaitForSeconds(1.4f);
             }
 
             _sequenceLabel.text = "À toi !";
             SetButtonsInteractable(true);
             _reveal = null;
+        }
+
+        /// <summary>
+        /// Fait prendre au chien la pose d'un ordre, transition comprise.
+        ///
+        /// Chaque pose passe par sa transition depuis la station debout, ce qui donne le
+        /// mouvement de l'arrière-train qu'on lit comme « il s'assoit » plutôt que comme un
+        /// changement de pose. « Pas bougé » n'a pas de pose propre, et c'est voulu : ne
+        /// rien faire **est** l'ordre.
+        /// </summary>
+        private void Perform(DressageCommand command)
+        {
+            if (_view == null)
+            {
+                return;
+            }
+
+            switch (command)
+            {
+                case DressageCommand.Assis:
+                    _view.PlayPose(Dogs.DogView.StateToSit, Dogs.DogView.StateSit);
+                    break;
+
+                case DressageCommand.Couche:
+                    _view.PlayPose(Dogs.DogView.StateToLie, Dogs.DogView.StateLie);
+                    break;
+
+                default:
+                    _view.PlayPose(Dogs.DogView.StateToStand, Dogs.DogView.StateStand);
+                    break;
+            }
         }
 
         private void Answer(DressageCommand command)
@@ -132,11 +165,16 @@ namespace PensionRoyale.UI
 
             ShowJudgement(judgement.Value);
 
-            // La caresse est la seule réaction positive déjà posée sur la coque (voir
-            // PensionRunner.Pet) : elle sert ici de « bon chien » faute d'animation dédiée.
+            // Le chien fait ce qu'on vient de lui demander quand la réponse est bonne, et
+            // se contente de rester debout quand elle est mauvaise. C'est le retour le plus
+            // clair possible : on voit son ordre exécuté, ou on ne le voit pas.
             if (judgement == DressageJudgement.Correct)
             {
-                _view.PlayReaction();
+                Perform(command);
+            }
+            else
+            {
+                _view.PlayPose(Dogs.DogView.StateToStand, Dogs.DogView.StateStand);
             }
 
             if (_session.Finished)
@@ -223,13 +261,20 @@ namespace PensionRoyale.UI
             var canvas = GetComponentInParent<Canvas>();
             var parent = canvas != null ? canvas.transform : transform;
 
-            var content = UIKit.Surface(parent, "Dressage", new Vector2(680f, 560f),
+            // Un bandeau bas, et non un panneau centré.
+            //
+            // Le dressage est le seul écran du jeu où **le chien est le sujet** : on lui
+            // donne un ordre et on regarde s'il l'exécute. Un modal au milieu de l'écran
+            // le cachait entièrement, ce qui revient à jouer les yeux fermés. Tout tient
+            // donc dans une bande en bas, sous la pièce.
+            var content = UIKit.Surface(parent, "Dressage", new Vector2(1180f, 300f),
                 UIKit.Teal, UIKit.TealDark);
 
             _root = content.parent.GetComponent<RectTransform>();
-            _root.anchorMin = new Vector2(0.5f, 0.5f);
-            _root.anchorMax = new Vector2(0.5f, 0.5f);
-            _root.anchoredPosition = Vector2.zero;
+            _root.anchorMin = new Vector2(0.5f, 0f);
+            _root.anchorMax = new Vector2(0.5f, 0f);
+            _root.pivot = new Vector2(0.5f, 0f);
+            _root.anchoredPosition = new Vector2(0f, 24f);
 
             // Opaque au doigt, comme la fiche : sans ce bloqueur, une tape sur le panneau
             // traverse jusqu'à la caméra et compte comme une sélection dans la pièce.
@@ -237,37 +282,41 @@ namespace PensionRoyale.UI
             blocker.color = Color.clear;
             blocker.raycastTarget = true;
 
-            var title = UIKit.Label(content, "Dressage", 52, UIKit.Cream, TextAnchor.UpperCenter);
-            title.rectTransform.anchoredPosition = new Vector2(0f, -20f);
-            title.rectTransform.sizeDelta = new Vector2(600f, 70f);
+            // Les libellés d'UIKit sont ancrés au **centre** de leur parent : leur position
+            // se compte depuis le milieu du bandeau, pas depuis son bord haut. Le premier
+            // jet les posait « à -20 du haut » et les empilait donc tous au milieu, d'où
+            // « À toi ! / Dressage / CORRECT / Tour 1/5 » les uns sur les autres.
+            var title = UIKit.Label(content, "Dressage", 30, UIKit.Cream, TextAnchor.UpperLeft);
+            title.rectTransform.anchoredPosition = new Vector2(-440f, 112f);
+            title.rectTransform.sizeDelta = new Vector2(260f, 44f);
 
-            _roundLabel = UIKit.Label(content, string.Empty, 26, UIKit.Cream, TextAnchor.UpperCenter);
-            _roundLabel.rectTransform.anchoredPosition = new Vector2(0f, -90f);
-            _roundLabel.rectTransform.sizeDelta = new Vector2(600f, 40f);
+            _roundLabel = UIKit.Label(content, string.Empty, 22, UIKit.Cream, TextAnchor.UpperLeft);
+            _roundLabel.rectTransform.anchoredPosition = new Vector2(-440f, 72f);
+            _roundLabel.rectTransform.sizeDelta = new Vector2(260f, 34f);
 
-            _sequenceLabel = UIKit.Label(content, string.Empty, 64, UIKit.Gold, TextAnchor.MiddleCenter);
-            _sequenceLabel.rectTransform.anchoredPosition = new Vector2(0f, 20f);
-            _sequenceLabel.rectTransform.sizeDelta = new Vector2(620f, 110f);
+            _sequenceLabel = UIKit.Label(content, string.Empty, 56, UIKit.Gold, TextAnchor.MiddleCenter);
+            _sequenceLabel.rectTransform.anchoredPosition = new Vector2(0f, 78f);
+            _sequenceLabel.rectTransform.sizeDelta = new Vector2(600f, 96f);
 
-            _judgementLabel = UIKit.Label(content, string.Empty, 40, UIKit.Gold, TextAnchor.MiddleCenter);
-            _judgementLabel.rectTransform.anchoredPosition = new Vector2(0f, -60f);
-            _judgementLabel.rectTransform.sizeDelta = new Vector2(620f, 60f);
+            _judgementLabel = UIKit.Label(content, string.Empty, 30, UIKit.Gold, TextAnchor.MiddleCenter);
+            _judgementLabel.rectTransform.anchoredPosition = new Vector2(0f, 18f);
+            _judgementLabel.rectTransform.sizeDelta = new Vector2(600f, 48f);
 
-            // 190×96 : bien au-delà des 44 points minimums, et trois boutons plus leurs
-            // marges tiennent dans les 680 de large du panneau.
-            var buttonSize = new Vector2(190f, 96f);
+            // 200×96 : bien au-delà des 44 points minimums, et trois boutons plus leurs
+            // marges tiennent largement dans les 1180 de large du bandeau.
+            var buttonSize = new Vector2(200f, 96f);
 
             _sitButton = UIKit.PillButton(content, Label(DressageCommand.Assis), buttonSize,
                 UIKit.Gold, UIKit.GoldDark, UIKit.Ink, () => Answer(DressageCommand.Assis));
-            _sitButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(-215f, -190f);
+            _sitButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(-220f, -78f);
 
             _downButton = UIKit.PillButton(content, Label(DressageCommand.Couche), buttonSize,
                 UIKit.Gold, UIKit.GoldDark, UIKit.Ink, () => Answer(DressageCommand.Couche));
-            _downButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -190f);
+            _downButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -78f);
 
             _stayButton = UIKit.PillButton(content, Label(DressageCommand.PasBouge), buttonSize,
                 UIKit.Gold, UIKit.GoldDark, UIKit.Ink, () => Answer(DressageCommand.PasBouge));
-            _stayButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(215f, -190f);
+            _stayButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(220f, -78f);
 
             var quit = UIKit.PillButton(_root, "Fermer", new Vector2(148f, 56f),
                 UIKit.Coral, new Color(0.62f, 0.2f, 0.1f), Color.white, Close);
