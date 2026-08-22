@@ -62,6 +62,17 @@ namespace PensionRoyale.Dogs
         /// « Boit » mérite une mention : l'écuelle d'eau jouait jusqu'ici l'animation du
         /// **repas**, faute d'autre chose. Le chien mangeait son eau.
         /// </summary>
+        /// <summary>
+        /// Le petit saut, mesuré à +35 cm de racine contre 130 pour l'autre.
+        ///
+        /// Il en fallait un second : le grand saut soulève le chien de 1,30 m à lui tout
+        /// seul, ce qui est parfait pour une haie et absurde pour un cerceau dont le trou
+        /// est à 87 cm. Le chien survolait l'anneau entier. Aucun réglage de code ne peut
+        /// rattraper ça — l'élévation vient du clip, pas du code, et on ne peut que
+        /// **choisir** le bon clip.
+        /// </summary>
+        public const string StateHop = "Bond";
+
         public const string StateDrink = "Boit";
         public const string StateYawn = "Baille";
         public const string StateScratch = "Gratte";
@@ -117,7 +128,8 @@ namespace PensionRoyale.Dogs
             StateIdle, StateWalk, StateRun, StateEat, StateReaction, StatePlay, StateShake,
             StateJump, StateSit, StateLie, StateStand, StateBeg,
             StateToSit, StateToLie, StateToStand,
-            StateDrink, StateYawn, StateScratch, StateSniff, StateBark, StateDig, StateSleep
+            StateDrink, StateYawn, StateScratch, StateSniff, StateBark, StateDig, StateSleep,
+            StateHop
         };
 
         private readonly Dictionary<string, SkinnedMeshRenderer> _parts =
@@ -359,6 +371,30 @@ namespace PensionRoyale.Dogs
             0.918f, 0.737f, 0.540f, 0.335f, 0.131f, 0.000f, 0.000f, 0.000f, 0.000f
         };
 
+        /// <summary>
+        /// Le petit saut, relevé de la même façon sur « Jump_Walking ».
+        /// </summary>
+        private static readonly float[] HopRootHeight =
+        {
+            0.000f, 0.000f, 0.000f, 0.000f, 0.000f, 0.013f, 0.047f, 0.097f, 0.155f,
+            0.215f, 0.271f, 0.317f, 0.345f, 0.350f, 0.336f, 0.308f, 0.269f, 0.224f,
+            0.175f, 0.126f, 0.081f, 0.043f, 0.015f, 0.001f, 0.000f, 0.000f, 0.000f,
+            0.000f, 0.000f
+        };
+
+        /// <summary>Instant de l'impulsion du petit saut.</summary>
+        public const float HopTakeoff = 0.25f;
+
+        /// <summary>Instant de sa réception.</summary>
+        public const float HopLanding = 1.18f;
+
+        /// <summary>Durée passée en l'air, petit saut.</summary>
+        public const float HopAir = HopLanding - HopTakeoff;
+
+        /// <summary>Sommet des deux sauts, chien à l'échelle 1.</summary>
+        public const float JumpApexHeight = 1.303f;
+        public const float HopApexHeight = 0.350f;
+
         private const float JumpSample = 0.05f;
 
         /// <summary>Instant de l'impulsion dans le clip : la racine décolle.</summary>
@@ -376,7 +412,12 @@ namespace PensionRoyale.Dogs
         /// À l'échelle du chien : ils partagent le squelette de 0,75 à 1,15, et un shiba
         /// ne saute pas aussi haut qu'un husky.
         /// </summary>
-        public float JumpLiftAt(float clipTime)
+        public float JumpLiftAt(float clipTime) => LiftAt(JumpRootHeight, clipTime);
+
+        /// <summary>Idem pour le petit saut.</summary>
+        public float HopLiftAt(float clipTime) => LiftAt(HopRootHeight, clipTime);
+
+        private float LiftAt(float[] curve, float clipTime)
         {
             var position = clipTime / JumpSample;
             var index = Mathf.FloorToInt(position);
@@ -386,16 +427,18 @@ namespace PensionRoyale.Dogs
                 return 0f;
             }
 
-            if (index >= JumpRootHeight.Length - 1)
+            if (index >= curve.Length - 1)
             {
-                return JumpRootHeight[JumpRootHeight.Length - 1] * transform.localScale.y;
+                return curve[curve.Length - 1] * transform.localScale.y;
             }
 
-            var lift = Mathf.Lerp(JumpRootHeight[index], JumpRootHeight[index + 1],
-                position - index);
+            var lift = Mathf.Lerp(curve[index], curve[index + 1], position - index);
 
             return lift * transform.localScale.y;
         }
+
+        /// <summary>Le petit saut, joué en franchissant un cerceau ou en montant sur une table.</summary>
+        public void PlayHop() => Swap(StateHop);
 
 
         /// <summary>

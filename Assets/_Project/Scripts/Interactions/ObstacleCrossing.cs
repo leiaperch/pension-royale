@@ -137,7 +137,18 @@ namespace PensionRoyale.Interactions
             // Maintenant le clip fournit l'élévation, et le code ne complète que ce qui
             // manque pour passer au-dessus de l'agrès. Sur les petits agrès il ne complète
             // rien du tout : le chien saute pour de vrai, sans un gramme de lévitation.
-            var clipAir = Dogs.DogView.JumpAir;
+            // Lequel des deux sauts ? Celui dont le sommet ne **dépasse pas** ce qu'il faut
+            // franchir. Le grand soulève de 1,30 m à lui seul : parfait pour une haie de
+            // 1,52, absurde pour un cerceau dont le trou est à 87 cm, où le chien
+            // survolait l'anneau entier. L'élévation vient du clip, pas du code, et la
+            // seule chose qu'on puisse faire est de choisir.
+            var scale = transform.localScale.y;
+            var bigApex = Dogs.DogView.JumpApexHeight * scale;
+            var small = height > 0.001f && bigApex > height + 0.10f;
+
+            var clipAir = small ? Dogs.DogView.HopAir : Dogs.DogView.JumpAir;
+            var takeoff = small ? Dogs.DogView.HopTakeoff : Dogs.DogView.JumpTakeoff;
+            var landAt = small ? Dogs.DogView.HopLanding : Dogs.DogView.JumpLanding;
 
 
             // Combien de trajet consacrer au vol. Plus de la moitié et le chien décolle
@@ -150,9 +161,10 @@ namespace PensionRoyale.Interactions
 
             // Le clip commence par un ramassé : il faut le lancer **avant** le décollage,
             // exactement du temps que dure ce ramassé. C'est ce qui donne l'élan visible.
-            var callAt = Mathf.Max(0f, jumpFrom - speed * Dogs.DogView.JumpTakeoff / rate);
+            var callAt = Mathf.Max(0f, jumpFrom - speed * takeoff / rate);
 
             var jumps = height > 0.001f && !climbing;
+            var hopping = false;
             var called = false;
             var landed = false;
             var clipTime = 0f;
@@ -170,6 +182,28 @@ namespace PensionRoyale.Interactions
                 if (climbing)
                 {
                     position.y = ground + climbOn.HeightAtWorld(position);
+
+                    // L'animation suit la pente, elle ne se décide pas d'avance : sur une
+                    // rampe le chien trotte, sur le bord d'une table il bondit. C'est la
+                    // vitesse verticale qui départage, et elle est déjà calculée.
+                    var rise = (position.y - previous.y) / Mathf.Max(0.0001f, Time.deltaTime);
+                    var wantsHop = Mathf.Abs(rise) > 0.7f;
+
+                    if (wantsHop != hopping)
+                    {
+                        hopping = wantsHop;
+
+                        if (hopping)
+                        {
+                            _view.PlayHop();
+                            _view.SetStrideRate(1f);
+                        }
+                        else
+                        {
+                            _view.PlayWalk();
+                            _view.SetStrideRate(stride > 0.01f ? pace / stride : 1f);
+                        }
+                    }
                 }
 
                 if (jumps && !landed)
@@ -177,7 +211,16 @@ namespace PensionRoyale.Interactions
                     if (!called && travelled >= callAt)
                     {
                         called = true;
-                        _view.PlayJump();
+
+                        if (small)
+                        {
+                            _view.PlayHop();
+                        }
+                        else
+                        {
+                            _view.PlayJump();
+                        }
+
                         _view.SetStrideRate(rate);
                     }
 
@@ -185,15 +228,16 @@ namespace PensionRoyale.Interactions
                     {
                         clipTime += Time.deltaTime * rate;
 
-                        var j = Mathf.Clamp01((clipTime - Dogs.DogView.JumpTakeoff) / clipAir);
+                        var j = Mathf.Clamp01((clipTime - takeoff) / clipAir);
 
                         // Ce qu'il faudrait pour passer l'agrès, moins ce que le clip fait
                         // déjà. Jamais négatif : on ne plaque pas le chien au sol pendant
                         // qu'il saute, on se contente de ne rien ajouter.
                         var wanted = height * 4f * j * (1f - j);
-                        position.y += Mathf.Max(0f, wanted - _view.JumpLiftAt(clipTime));
+                        position.y += Mathf.Max(0f, wanted -
+                            (small ? _view.HopLiftAt(clipTime) : _view.JumpLiftAt(clipTime)));
 
-                        if (clipTime >= Dogs.DogView.JumpLanding)
+                        if (clipTime >= landAt)
                         {
                             landed = true;
                             Audio.GameAudio.Play(Audio.GameSound.Reception, 0.8f);

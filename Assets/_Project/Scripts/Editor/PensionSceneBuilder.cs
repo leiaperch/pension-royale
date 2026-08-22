@@ -703,7 +703,7 @@ namespace PensionRoyale.EditorTools
                 // dans sa longueur : c'est un cerceau qu'on saute, pas un tunnel qu'on
                 // parcourt. Pris dans la longueur, le chien le traversait par le côté.
                 new Vector3(2.2f, 0f, gardenZ + 0.6f), -6f, garden, standoff: 0.4f,
-                height: 0.35f, crossLengthwise: false);
+                height: 0.35f, crossLengthwise: false, through: true);
             // Un mètre de recul, le double des autres : la rampe fait 1,60 m de long et
             // c'est le seul agrès qu'on aborde par le bout. À 0,50 le point d'arrêt
             // tombait encore dans son emprise, et aucune des cinq places du jardin n'y
@@ -715,14 +715,14 @@ namespace PensionRoyale.EditorTools
             MakePlaySpot("SM_Prop_Obstacle_Ramp_01", "la rampe",
                 new Vector3(6.4f, 0f, gardenZ - 1.6f), 0f, garden, standoff: 1f,
                 height: 0.25f, climb: true);
-            // La bascule, elle, se saute — malgré son nom. Le relevé de son dessus donne
-            // un plateau uni à 78 cm **sur ses deux axes** : ce prefab n'est pas une
-            // bascule mais une table d'agility, sans plan incliné par lequel monter. Un
-            // chien qui la « gravit » y apparaîtrait d'un bond de 76 cm au premier pas.
-            // Mesuré des deux côtés avant de conclure, voir CrossHeightProbe.
+            // La bascule est en réalité une **table** d'agility : son dessus est un plateau
+            // uni à 78 cm sur ses deux axes, sans plan incliné, mesuré des deux côtés. On
+            // ne la gravit donc pas comme une rampe — on y monte d'un bond, on la traverse,
+            // et on en redescend. La sauter d'un bout à l'autre revenait à en faire une
+            // haie basse, ce qu'elle n'est pas.
             MakePlaySpot("SM_Prop_Obstacle_SeeSaw_01", "la bascule",
                 new Vector3(-9.6f, 0f, gardenZ - 1.8f), 0f, garden, standoff: 0.5f,
-                height: 0.2f);
+                height: 0.2f, climb: true);
             Place("SM_Prop_Obstacle_Pole_Single_01", new Vector3(9.8f, 0f, gardenZ + 0.5f), 0f, garden);
             // Le lanceur ne se franchit pas : le chien vient le chercher, tourne autour
             // et repart. Un seul passage, sans saut.
@@ -1895,7 +1895,8 @@ namespace PensionRoyale.EditorTools
 
         private static void MakePlaySpot(string prefabName, string label, Vector3 position,
             float rotationY, Transform parent, float standoff = 0f, float height = 0.9f,
-            int passes = 2, bool crossLengthwise = true, int weaves = 0, bool climb = false)
+            int passes = 2, bool crossLengthwise = true, int weaves = 0, bool climb = false,
+            bool through = false)
         {
             var instance = Place(prefabName, position, rotationY, parent);
 
@@ -1945,6 +1946,17 @@ namespace PensionRoyale.EditorTools
             // au-dessus de zéro, on prend le sommet mesuré plus de quoi passer.
             var clearance = height > 0.001f ? tall + JumpClearance : 0f;
 
+            // Sauf pour ce qui se franchit **au travers** : c'est la hauteur du trou qui
+            // commande, pas celle du sommet. Mesurée sur la verticale exacte où passe le
+            // chien.
+            if (through)
+            {
+                clearance = SampleHoleCentre(instance, out var holeSpan);
+
+                Debug.Log($"[Pension] {label} : trou centré à {clearance:0.00} m, " +
+                          $"ouverture {holeSpan:0.00} m (sommet à {tall:0.00} m).");
+            }
+
             // Et l'écart du slalom se mesure de la même façon, mais sur la dimension
             // **perpendiculaire** au franchissement : c'est de ce côté-là qu'il faut
             // dégager, et j'avais pris l'autre — celle qu'on parcourt. Sur une rangée de
@@ -1963,7 +1975,7 @@ namespace PensionRoyale.EditorTools
 
             instance.AddComponent<GardenPlaySpot>().Configure(label, standoff,
                 climb ? 0f : clearance, passes, axis, span, swing, weaves,
-                profile, climb ? extent : 0f);
+                profile, climb ? extent : 0f, through);
         }
 
         /// <summary>
@@ -2065,6 +2077,97 @@ namespace PensionRoyale.EditorTools
             var t = (at - fromAlong) / span;
 
             return t < 0f || t > 1f ? 0f : Mathf.Lerp(from.y, to.y, t) - ground;
+        }
+
+        /// <summary>
+        /// À quelle hauteur se trouve le trou d'un agrès qu'on franchit **au travers** ?
+        ///
+        /// Un cerceau ne se saute pas par-dessus : on passe dedans. Le franchissement
+        /// visait pourtant son sommet plus une marge, si bien que le chien survolait
+        /// l'anneau entier — le geste le plus reconnaissable de l'agility, remplacé par un
+        /// bond au-dessus de rien.
+        ///
+        /// On sonde à la verticale, sur la ligne exacte où passe le chien : chaque triangle
+        /// qui contient ce point en projection donne une hauteur de matière. Le plus grand
+        /// intervalle **libre** entre deux hauteurs est le trou, et son milieu est là où le
+        /// chien doit passer. Rien n'est supposé de la forme de l'anneau.
+        /// </summary>
+        private static float SampleHoleCentre(GameObject instance, out float holeSpan)
+        {
+            var origin = instance.transform.position;
+            var hits = new List<float>();
+
+            foreach (var filter in instance.GetComponentsInChildren<MeshFilter>())
+            {
+                var mesh = filter.sharedMesh;
+
+                if (mesh == null)
+                {
+                    continue;
+                }
+
+                var vertices = mesh.vertices;
+                var triangles = mesh.triangles;
+
+                for (var t = 0; t + 2 < triangles.Length; t += 3)
+                {
+                    var a = filter.transform.TransformPoint(vertices[triangles[t]]);
+                    var b = filter.transform.TransformPoint(vertices[triangles[t + 1]]);
+                    var c = filter.transform.TransformPoint(vertices[triangles[t + 2]]);
+
+                    if (HeightAbove(a, b, c, origin.x, origin.z, out var y))
+                    {
+                        hits.Add(y - origin.y);
+                    }
+                }
+            }
+
+            hits.Sort();
+
+            var bestLow = 0f;
+            var bestHigh = 0f;
+
+            for (var i = 0; i + 1 < hits.Count; i++)
+            {
+                if (hits[i + 1] - hits[i] > bestHigh - bestLow)
+                {
+                    bestLow = hits[i];
+                    bestHigh = hits[i + 1];
+                }
+            }
+
+            holeSpan = bestHigh - bestLow;
+
+            return (bestLow + bestHigh) * 0.5f;
+        }
+
+        /// <summary>
+        /// Si la verticale passant par (x, z) traverse ce triangle, à quelle hauteur ?
+        /// Coordonnées barycentriques sur la projection au sol.
+        /// </summary>
+        private static bool HeightAbove(Vector3 a, Vector3 b, Vector3 c, float x, float z,
+            out float y)
+        {
+            y = 0f;
+
+            var d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+
+            if (Mathf.Abs(d) < 1e-7f)
+            {
+                return false;   // triangle vu par la tranche : aucune surface au sol
+            }
+
+            var u = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d;
+            var v = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d;
+            var w = 1f - u - v;
+
+            if (u < 0f || v < 0f || w < 0f)
+            {
+                return false;
+            }
+
+            y = u * a.y + v * b.y + w * c.y;
+            return true;
         }
 
         private static int Slot(float along, float half, int samples) =>

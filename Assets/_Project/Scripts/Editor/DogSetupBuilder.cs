@@ -103,7 +103,12 @@ namespace PensionRoyale.EditorTools
                 (DogView.StateSniff, "_POLYGON_Dog_Action_Standing_Sniff"),
                 (DogView.StateBark, "_POLYGON_Dog_Action_Standing_Bark"),
                 (DogView.StateDig, "_POLYGON_Dog_Action_Standing_Dig"),
-                (DogView.StateSleep, "_POLYGON_Dog_Sleep_Idle"));
+                (DogView.StateSleep, "_POLYGON_Dog_Sleep_Idle"),
+
+                // Le petit saut, pour ce qui se franchit bas : +35 cm de racine contre 130
+                // pour l'autre. Sans lui, le chien survolait le cerceau, dont le trou est
+                // à 87 cm — l'élévation venant du clip, on ne peut que choisir le bon.
+                (DogView.StateHop, "_POLYGON_Dog_Locomotion_Jump_Walking"));
 
             if (controller != null)
             {

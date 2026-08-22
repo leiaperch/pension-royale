@@ -56,6 +56,10 @@ namespace PensionRoyale.Interactions
         [SerializeField, Tooltip("Longueur couverte par le profil, en mètres.")]
         private float climbExtent;
 
+        [SerializeField, Tooltip("Vrai pour ce qui se franchit **au travers** : un cerceau. " +
+                                 "La hauteur est alors celle du trou, pas celle du sommet.")]
+        private bool crossesThrough;
+
         public string DisplayName => displayName;
 
         public float ExtraStandoff => extraStandoff;
@@ -76,8 +80,25 @@ namespace PensionRoyale.Interactions
         /// d'un bond, elles ne se distinguent plus d'un obstacle bas quelconque. Le saut
         /// leur faisait par-dessus le marché survoler leur propre plan incliné.
         /// </summary>
+        /// <summary>Vrai pour un agrès qu'on franchit au travers plutôt que par-dessus.</summary>
+        public bool CrossesThrough => crossesThrough;
+
         public bool Climbs => climbProfile != null && climbProfile.Length >= 2 &&
                               climbExtent > 0.01f;
+
+        /// <summary>
+        /// Longueur de la montée et de la descente, de part et d'autre de l'agrès.
+        /// Quatre-vingt-dix centimètres : la longueur d'une foulée, assez pour que le bond
+        /// se lise, assez peu pour qu'il reste un bond et non une rampe.
+        /// </summary>
+        private const float MountSpan = 0.9f;
+
+        /// <summary>
+        /// La courbe d'abord : lente au départ, franche à l'arrivée sur le plateau. Un
+        /// lissage symétrique ferait décoller le chien dès le premier centimètre.
+        /// </summary>
+        private float Ends(int edge, float t) =>
+            climbProfile[edge] * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t));
 
         /// <summary>Nombre de relevés du profil. Pour les sondes.</summary>
         public int ProfileSamples => climbProfile != null ? climbProfile.Length : 0;
@@ -110,9 +131,28 @@ namespace PensionRoyale.Interactions
             var along = Vector3.Dot(worldPoint - transform.position, axis);
             var half = climbExtent * 0.5f;
 
-            if (along < -half || along > half)
+            if (along < -half - MountSpan || along > half + MountSpan)
             {
                 return 0f;
+            }
+
+            // Les deux abords, pour ce qui se monte **d'un bond**.
+            //
+            // Une table d'agility a le dessus plat et les bords francs : son relevé passe
+            // de zéro à soixante-dix-huit centimètres d'un échantillon à l'autre, et le
+            // chien y apparaissait d'un coup. Il ne se contente donc plus de la longer :
+            // il monte sur les quatre-vingt-dix derniers centimètres, traverse, puis
+            // redescend. C'est ce que fait un chien devant une table, et c'est la seule
+            // chose que le relevé ne pouvait pas dire tout seul.
+            if (along < -half)
+            {
+                return Ends(0, Mathf.InverseLerp(-half - MountSpan, -half, along));
+            }
+
+            if (along > half)
+            {
+                return Ends(climbProfile.Length - 1,
+                    Mathf.InverseLerp(half + MountSpan, half, along));
             }
 
             // Interpolé entre deux relevés : en marches d'escalier, le chien monterait la
@@ -153,10 +193,11 @@ namespace PensionRoyale.Interactions
 
         public void Configure(string label, float standoff, float height, int passes,
             Vector3 axis, float span, float weaveAmplitude = 0f, int weaves = 0,
-            float[] profile = null, float profileExtent = 0f)
+            float[] profile = null, float profileExtent = 0f, bool through = false)
         {
             climbProfile = profile;
             climbExtent = profileExtent;
+            crossesThrough = through;
 
             displayName = label;
             extraStandoff = standoff;

@@ -85,9 +85,23 @@ namespace PensionRoyale.EditorTools
 
                     report.AppendLine($"  {spot.DisplayName,-22}{sommet,8:0.00}      —       —  " +
                                       $"se monte, profil {profil}");
+                    // La marche d'entrée ne condamne plus l'agrès : au-delà de vingt
+                    // centimètres, le chien y monte **d'un bond** au lieu de la gravir,
+                    // comme devant une table d'agility. Ce qu'elle dit, c'est lequel des
+                    // deux gestes on verra.
                     report.AppendLine($"      plus grande marche interne : {pire:0.00} m, " +
                                       $"marche à l'entrée : {entree:0.00} m " +
-                                      $"{(entree > 0.2f ? "— TROP HAUT, ça ne se monte pas" : "")}");
+                                      $"— {(entree > 0.2f ? "on y monte d'un bond" : "on la gravit")}");
+                    continue;
+                }
+
+                if (spot.CrossesThrough)
+                {
+                    // Un cerceau se franchit **dans** son trou : comparer sa hauteur de
+                    // passage au sommet de l'anneau n'a aucun sens, et la sonde annonçait
+                    // « TRAVERSE » sur le comportement voulu.
+                    report.AppendLine($"  {spot.DisplayName,-22}{sommet,8:0.00}{spot.CrossHeight,8:0.00}" +
+                                      $"       —  passe dans le trou");
                     continue;
                 }
 
