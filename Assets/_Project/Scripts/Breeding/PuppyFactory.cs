@@ -45,8 +45,16 @@ namespace PensionRoyale.Breeding
         /// La graine mélange celle de la portée et le rang du chiot : deux petits de la
         /// même portée ne sont pas jumeaux, mais chacun reste reproductible.
         /// </summary>
+        /// <param name="birthUtc">
+        /// Date de naissance, en UTC : point de départ du stade de croissance
+        /// (<see cref="Dogs.DogGrowth"/>, GDD §4.6). À passer l'échéance réelle de la
+        /// portée (<see cref="Litter.DueUtc"/>), pas l'instant où la partie rattrape
+        /// l'absence, sinon un chiot livré après trois jours application fermée serait
+        /// daté d'aujourd'hui et repartirait pour un plein cycle de croissance qu'il a
+        /// déjà vécu hors écran.
+        /// </param>
         public static DogInstance Create(DogInstance mother, DogInstance father,
-            BreedDefinition breed, int litterSeed, int index, string name)
+            BreedDefinition breed, int litterSeed, int index, string name, DateTime birthUtc)
         {
             if (mother == null || father == null || breed == null)
             {
@@ -71,6 +79,7 @@ namespace PensionRoyale.Breeding
 
             var puppy = new DogInstance(breed, name, dominant, DogStatus.Resident);
             puppy.SetCoatGenes(dominant, recessive);
+            puppy.SetBirthUtc(birthUtc);
 
             // Le constructeur vient de poser un tempérament dérivé de la race du chiot :
             // on le remplace par celui qu'il tient vraiment de ses parents. Le repli sur

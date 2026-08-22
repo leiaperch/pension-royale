@@ -28,6 +28,14 @@ namespace PensionRoyale.Saves
 
         [SerializeField] private int version = CurrentVersion;
         [SerializeField] private long savedAtUtcTicks;
+
+        [SerializeField, Tooltip("Horodatage de la dernière session ouverte, distinct de " +
+                                 "SavedAtUtc : c'est lui qui sert de référence au gain hors " +
+                                 "ligne, pas la date de la dernière écriture sur disque. " +
+                                 "À zéro sur une sauvegarde d'avant ce champ : ComputeOfflineEarnings " +
+                                 "traite ça comme une absence de session précédente, gain nul.")]
+        private long lastSessionUtcTicks;
+
         [SerializeField] private int prestige;
         [SerializeField] private Wallet wallet = new Wallet(200);
         [SerializeField] private List<DogInstance> dogs = new List<DogInstance>();
@@ -54,6 +62,18 @@ namespace PensionRoyale.Saves
         {
             get => new DateTime(savedAtUtcTicks, DateTimeKind.Utc);
             set => savedAtUtcTicks = value.Ticks;
+        }
+
+        /// <summary>
+        /// Dernière fois qu'une session a démarré. Ticks à 0 = jamais enregistré (partie
+        /// neuve, ou sauvegarde écrite avant l'ajout du champ) : à charge de l'appelant de
+        /// ne rien rattraper dans ce cas, comme <see cref="Dogs.DogInstance.LastEvaluatedUtc"/>
+        /// le fait déjà pour les besoins.
+        /// </summary>
+        public DateTime LastSessionUtc
+        {
+            get => new DateTime(lastSessionUtcTicks, DateTimeKind.Utc);
+            set => lastSessionUtcTicks = value.Ticks;
         }
 
         public int Prestige

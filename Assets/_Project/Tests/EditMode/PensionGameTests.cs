@@ -10,6 +10,9 @@ using PensionRoyale.Stays;
 using UnityEditor;
 using UnityEngine;
 
+// ReSharper disable once RedundantUsingDirective : utilisé par les tests de gain hors ligne.
+using PensionRoyale.Economy;
+
 namespace PensionRoyale.Tests
 {
     /// <summary>
@@ -304,6 +307,73 @@ namespace PensionRoyale.Tests
             Assert.GreaterOrEqual(dog.GetAverageNeed(), 0.2f,
                 "Le plancher des besoins doit tenir même à travers l'orchestrateur.");
             Assert.LessOrEqual(game.Queue.Count, 3, "Et la file reste plafonnée.");
+        }
+
+        // -------------------------------------------------------------- hors ligne
+
+        [Test]
+        public void La_toute_premiere_session_ne_rapporte_rien_mais_pose_l_horodatage()
+        {
+            var game = NewGame();
+
+            var first = game.ComputeOfflineEarnings(Start);
+            Assert.AreEqual(0, first.total, "Rien à rattraper avant la toute première session.");
+
+            // L'horodatage est désormais posé : une seconde absence mesurée à partir de
+            // Start doit rapporter quelque chose s'il y a un pensionnaire à héberger.
+            game.Queue.LastRefillUtc = Start;
+            game.Tick(Start.AddHours(1));
+            game.Accept(game.Queue.Candidates[0].CandidateId, Start.AddHours(1), out _);
+
+            var second = game.ComputeOfflineEarnings(Start.AddHours(5));
+            Assert.Greater(second.total, 0, "Un pensionnaire hébergé pendant l'absence doit rapporter.");
+        }
+
+        [Test]
+        public void Une_sauvegarde_sans_horodatage_de_session_tolere_un_gain_nul()
+        {
+            // Simule une sauvegarde écrite avant l'ajout du champ : le JSON ne le contient
+            // pas du tout, exactement comme une vraie sauvegarde ancienne.
+            var reloaded = JsonUtility.FromJson<SaveGame>("{\"version\":1,\"prestige\":0}");
+            var game = NewGame(reloaded);
+
+            Assert.DoesNotThrow(() => game.ComputeOfflineEarnings(Start.AddDays(2)));
+            Assert.AreEqual(0, game.ComputeOfflineEarnings(Start.AddDays(3)).total);
+        }
+
+        [Test]
+        public void Le_gain_hors_ligne_depend_du_nombre_de_pensionnaires_reellement_heberges()
+        {
+            var game = NewGame();
+            game.ComputeOfflineEarnings(Start);
+
+            var videQuatreHeures = game.ComputeOfflineEarnings(Start.AddHours(4));
+            Assert.AreEqual(0, videQuatreHeures.total, "Une pension vide ne doit rien rapporter.");
+
+            game.Queue.LastRefillUtc = Start.AddHours(4);
+            game.Tick(Start.AddHours(5));
+            game.Accept(game.Queue.Candidates[0].CandidateId, Start.AddHours(5), out _);
+
+            var pleineQuatreHeures = game.ComputeOfflineEarnings(Start.AddHours(9));
+            Assert.Greater(pleineQuatreHeures.total, 0,
+                "Un pensionnaire présent pendant l'absence doit rapporter quelque chose.");
+        }
+
+        [Test]
+        public void Encaisser_le_gain_hors_ligne_credite_la_bourse_une_seule_fois()
+        {
+            var game = NewGame();
+            game.Queue.LastRefillUtc = Start;
+            game.Tick(Start.AddHours(1));
+            game.Accept(game.Queue.Candidates[0].CandidateId, Start.AddHours(1), out _);
+
+            game.ComputeOfflineEarnings(Start.AddHours(1));
+            var earnings = game.ComputeOfflineEarnings(Start.AddHours(6));
+            Assert.Greater(earnings.total, 0);
+
+            var avant = game.Wallet.Coins;
+            game.CollectOfflineEarnings(earnings);
+            Assert.AreEqual(avant + earnings.total, game.Wallet.Coins);
         }
     }
 }

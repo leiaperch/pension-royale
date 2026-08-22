@@ -69,6 +69,19 @@ namespace PensionRoyale.Dogs
                                  "alors sur le tempérament de la race.")]
         private bool hasTemperament;
 
+        /// <summary>
+        /// Date UTC de naissance, en ticks. Backlog point 4, GDD §4.6 : sert à déduire le
+        /// stade de croissance (voir <see cref="DogGrowth"/>), jamais stocké en double.
+        ///
+        /// 0 = inconnue : un chien qui n'est pas né d'une portée (acheté à la file
+        /// d'attente) n'a pas de naissance suivie, tout comme une sauvegarde antérieure à
+        /// ce champ. Les deux cas se lisent adulte, le même repli que partout ailleurs
+        /// dans cette classe pour un champ manquant.
+        /// </summary>
+        [SerializeField, Tooltip("Date UTC de naissance, en ticks. 0 = inconnue (chien acheté, " +
+                                 "ou sauvegarde antérieure à ce champ) : se lit alors adulte.")]
+        private long birthUtcTicks;
+
         public string Id => id;
         public DogSex Sex => sex;
 
@@ -99,6 +112,19 @@ namespace PensionRoyale.Dogs
         {
             get => new DateTime(lastEvaluatedUtcTicks, DateTimeKind.Utc);
             set => lastEvaluatedUtcTicks = value.Ticks;
+        }
+
+        /// <summary>Date de naissance, ou null si inconnue (voir <see cref="birthUtcTicks"/>).</summary>
+        public DateTime? BirthUtc => birthUtcTicks == 0 ? (DateTime?)null : new DateTime(birthUtcTicks, DateTimeKind.Utc);
+
+        /// <summary>
+        /// Pose la date de naissance. Réservée à la fabrique de chiots
+        /// (<see cref="Breeding.PuppyFactory"/>) : un chien acheté n'en a pas besoin, il
+        /// se lit adulte par défaut.
+        /// </summary>
+        public void SetBirthUtc(DateTime value)
+        {
+            birthUtcTicks = value.Ticks;
         }
 
         /// <summary>Constructeur sans argument requis par la désérialisation JSON.</summary>

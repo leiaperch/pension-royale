@@ -72,6 +72,60 @@ namespace PensionRoyale
         /// <summary>Levé quand un séjour peut se conclure, pour que l'interface le signale.</summary>
         public event Action<DogInstance> StayReady;
 
+        // -------------------------------------------------------------- hors ligne
+
+        /// <summary>
+        /// Calcule le gain accumulé pendant l'absence, à appeler une fois au démarrage de
+        /// la session, avant toute autre logique. Enregistre <paramref name="nowUtc"/> comme
+        /// nouvelle référence dans tous les cas, y compris quand le gain est nul : c'est ce
+        /// qui borne l'absence suivante, qu'elle ait été collectée ou non.
+        ///
+        /// Aucune session précédente enregistrée (partie neuve, ou sauvegarde d'avant ce
+        /// champ) : aucun gain, on se contente de démarrer l'horloge. Même garde que
+        /// <see cref="Dogs.NeedDecay.Evaluate"/> face à un chien jamais évalué.
+        /// </summary>
+        public Economy.OfflineEarningsResult ComputeOfflineEarnings(DateTime nowUtc)
+        {
+            var last = Save.LastSessionUtc;
+
+            if (last.Ticks == 0)
+            {
+                Save.LastSessionUtc = nowUtc;
+                return default;
+            }
+
+            var elapsed = nowUtc - last;
+            var result = Economy.OfflineEarningsCalculator.Compute(elapsed, CountGuests(), Prestige);
+
+            Save.LastSessionUtc = nowUtc;
+            return result;
+        }
+
+        /// <summary>Encaisse un gain hors ligne déjà calculé. L'écran de retour appelle ceci
+        /// au moment où la joueuse tape « Encaisser », pas avant.</summary>
+        public void CollectOfflineEarnings(Economy.OfflineEarningsResult earnings) =>
+            Wallet.AddCoins(earnings.total);
+
+        /// <summary>
+        /// Pensionnaires actuellement en séjour. Un résident n'en fait pas partie (GDD
+        /// §2.1) : c'est le même partage que dans <see cref="Tick"/>, ce n'est pas lui qui
+        /// occupe une chambre payante pendant l'absence.
+        /// </summary>
+        private int CountGuests()
+        {
+            var count = 0;
+
+            for (var i = 0; i < Save.Dogs.Count; i++)
+            {
+                if (Save.Dogs[i].Status == DogStatus.Guest)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
         // ------------------------------------------------------------------ boucle
 
         /// <summary>
@@ -456,7 +510,11 @@ namespace PensionRoyale
             for (var i = 0; i < count; i++)
             {
                 var name = PuppyNames.Pick(litter.Seed, i);
-                Save.Dogs.Add(PuppyFactory.Create(mother, father, breed, litter.Seed, i, name));
+
+                // La date d'échéance de la portée, pas l'instant du rattrapage : un chiot
+                // livré après une absence doit naître à l'heure où sa portée était prête,
+                // sinon son stade de croissance repartirait de zéro à chaque retour.
+                Save.Dogs.Add(PuppyFactory.Create(mother, father, breed, litter.Seed, i, name, litter.DueUtc));
             }
 
             return count;

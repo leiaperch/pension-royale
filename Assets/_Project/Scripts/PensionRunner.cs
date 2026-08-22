@@ -49,6 +49,16 @@ namespace PensionRoyale
 
         public PensionGame Game { get; private set; }
 
+        /// <summary>
+        /// Gain hors ligne calculé au démarrage de cette session, en attente d'être
+        /// encaissé. Total nul tant qu'il n'y a rien à montrer (partie neuve, pension vide
+        /// durant l'absence, ou horloge reculée) : voir <see cref="HasPendingOfflineEarnings"/>.
+        /// </summary>
+        public Economy.OfflineEarningsResult PendingOfflineEarnings { get; private set; }
+
+        /// <summary>Vrai tant que le gain hors ligne calculé au démarrage n'a pas été encaissé.</summary>
+        public bool HasPendingOfflineEarnings => PendingOfflineEarnings.total > 0;
+
         /// <summary>Chien actuellement sélectionné, null si aucun.</summary>
         public DogView Selected { get; private set; }
 
@@ -120,6 +130,11 @@ namespace PensionRoyale
             Game = new PensionGame(save, breeds, traits, needSettings, roomDefinitions,
                 decorItems, accessories);
 
+            // Avant tout le reste : EnsureFirstArrival et EnsureStarterResident ne touchent
+            // pas au nombre de pensionnaires en séjour, mais mieux vaut mesurer l'absence
+            // avant qu'une autre logique de démarrage n'ait la moindre chance d'y toucher.
+            PendingOfflineEarnings = Game.ComputeOfflineEarnings(_clock.UtcNow);
+
             if (cameraRig != null)
             {
                 cameraRig.Tapped += OnTapped;
@@ -179,6 +194,26 @@ namespace PensionRoyale
         private void OnApplicationQuit() => Save();
 
         public void Save() => SaveSystem.Save(Game.Save, SavePath, _clock.UtcNow);
+
+        /// <summary>
+        /// Encaisse le gain hors ligne affiché à l'ouverture. Sans effet si tout a déjà été
+        /// encaissé, ce qui protège un double appui accidentel sur le bouton de l'écran.
+        /// </summary>
+        public void CollectOfflineEarnings()
+        {
+            if (!HasPendingOfflineEarnings)
+            {
+                return;
+            }
+
+            Game.CollectOfflineEarnings(PendingOfflineEarnings);
+            PendingOfflineEarnings = default;
+
+            Audio.GameAudio.Play(Audio.GameSound.Pieces);
+
+            Save();
+            Changed?.Invoke();
+        }
 
         /// <summary>
         /// Signale un soin, et le fait entendre quand il achève une ligne du séjour.

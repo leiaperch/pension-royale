@@ -56,4 +56,17 @@ namespace PensionRoyale.Dogs
         Play,
         Grooming
     }
+
+    /// <summary>
+    /// Stade de croissance d'un chiot (GDD §4.6). Toujours déduit de l'âge réel du chien,
+    /// jamais stocké à part sur <see cref="DogInstance"/> : voir <see cref="DogGrowth"/>.
+    /// Un chien sans date de naissance connue (achat, sauvegarde antérieure au champ) se
+    /// lit adulte.
+    /// </summary>
+    public enum GrowthStage
+    {
+        Puppy,
+        Young,
+        Adult
+    }
 }

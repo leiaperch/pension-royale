@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -121,7 +122,13 @@ namespace PensionRoyale.Dogs
         /// Habille la coque pour un chien donné. Sûr à appeler en boucle sur le même
         /// objet : l'ancien maillage est éteint avant d'allumer le nouveau.
         /// </summary>
-        public void Bind(DogInstance instance, BreedDefinition breed)
+        /// <param name="growth">
+        /// Facultatif. Si fourni, l'échelle de race est réduite selon le stade de
+        /// croissance du chien (GDD §4.6, backlog point 4) au moment du Bind. Laissé de
+        /// côté ici (agility, bain, élevage) le chien s'affiche à l'échelle adulte de sa
+        /// race, comme avant ce ticket.
+        /// </param>
+        public void Bind(DogInstance instance, BreedDefinition breed, GrowthSettings growth = null)
         {
             if (instance == null || breed == null)
             {
