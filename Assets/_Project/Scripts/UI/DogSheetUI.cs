@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using PensionRoyale.Dogs;
 using PensionRoyale.Stays;
@@ -31,6 +32,11 @@ namespace PensionRoyale.UI
     {
         [SerializeField] private PensionRunner runner;
         [SerializeField] private Font font;
+
+        [SerializeField, Tooltip("Facultatif. Si présent, la fiche affiche le stade de " +
+                                 "croissance du chien (GDD §4.6) à côté de sa race. Sans " +
+                                 "réglages, tous les chiens se lisent adultes.")]
+        private GrowthSettings growthSettings;
 
         [Header("Couleurs, voir l'identité visuelle")]
         [SerializeField] private Color card = new Color(0.96f, 0.94f, 0.89f);
@@ -226,7 +232,16 @@ namespace PensionRoyale.UI
             var stay = runner.Game.Save.FindStay(dog.Id);
 
             _name.text = dog.DisplayName;
-            _breed.text = view.Breed != null ? view.Breed.DisplayName : dog.BreedId;
+
+            var breedName = view.Breed != null ? view.Breed.DisplayName : dog.BreedId;
+            var stage = DogGrowth.GetStage(dog, growthSettings, DateTime.UtcNow);
+
+            // Affiché seulement une fois que le chien a un stade à montrer : sans
+            // réglages assignés, tout le monde se lirait « Adulte », ce qui n'apprend
+            // rien et alourdirait la fiche de tous les pensionnaires pour rien.
+            _breed.text = growthSettings != null
+                ? $"{breedName}  ·  {DogGrowth.Describe(stage)}"
+                : breedName;
 
             // Le tempérament est propre à ce chien : deux résidents de même race ne
             // disent plus la même chose ici.

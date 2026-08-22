@@ -51,10 +51,11 @@ namespace PensionRoyale.Breeding
         /// portée (<see cref="Litter.DueUtc"/>), pas l'instant où la partie rattrape
         /// l'absence, sinon un chiot livré après trois jours application fermée serait
         /// daté d'aujourd'hui et repartirait pour un plein cycle de croissance qu'il a
-        /// déjà vécu hors écran.
+        /// déjà vécu hors écran. Omise (valeur par défaut, ticks à 0), le chiot se lit
+        /// adulte comme n'importe quel chien sans naissance suivie.
         /// </param>
         public static DogInstance Create(DogInstance mother, DogInstance father,
-            BreedDefinition breed, int litterSeed, int index, string name, DateTime birthUtc)
+            BreedDefinition breed, int litterSeed, int index, string name, DateTime birthUtc = default)
         {
             if (mother == null || father == null || breed == null)
             {

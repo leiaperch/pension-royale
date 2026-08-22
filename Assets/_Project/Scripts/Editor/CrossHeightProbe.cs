@@ -76,9 +76,18 @@ namespace PensionRoyale.EditorTools
                         precedent = h;
                     }
 
+                    // La marche d'**entrée** compte autant que les marches internes, et la
+                    // sonde ne la voyait pas : elle ne comparait que des relevés entre eux.
+                    // Un profil parfaitement régulier à 76 cm d'un bout à l'autre affichait
+                    // donc « 0,02 m de marche maximum » alors que le chien montait de
+                    // soixante-seize centimètres d'un coup en y posant la patte.
+                    var entree = Mathf.Max(spot.ProfileAt(0), spot.ProfileAt(spot.ProfileSamples - 1));
+
                     report.AppendLine($"  {spot.DisplayName,-22}{sommet,8:0.00}      —       —  " +
                                       $"se monte, profil {profil}");
-                    report.AppendLine($"      plus grande marche entre deux relevés : {pire:0.00} m");
+                    report.AppendLine($"      plus grande marche interne : {pire:0.00} m, " +
+                                      $"marche à l'entrée : {entree:0.00} m " +
+                                      $"{(entree > 0.2f ? "— TROP HAUT, ça ne se monte pas" : "")}");
                     continue;
                 }
 

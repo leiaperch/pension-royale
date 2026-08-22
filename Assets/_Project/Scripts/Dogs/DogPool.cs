@@ -30,6 +30,11 @@ namespace PensionRoyale.Dogs
                                  "automatiquement suivis par le service des besoins.")]
         private NeedService needService;
 
+        [SerializeField, Tooltip("Facultatif. Si présent, un chiot sorti du pool s'affiche " +
+                                 "plus petit selon son stade de croissance (GDD §4.6). Sans " +
+                                 "réglages, tous les chiens s'affichent à l'échelle adulte.")]
+        private GrowthSettings growthSettings;
+
         private readonly Stack<DogView> _available = new Stack<DogView>();
         private readonly List<DogView> _inUse = new List<DogView>();
 
@@ -76,7 +81,7 @@ namespace PensionRoyale.Dogs
 
             view.transform.SetPositionAndRotation(position, rotation);
             view.gameObject.SetActive(true);
-            view.Bind(instance, breed);
+            view.Bind(instance, breed, growthSettings);
 
             if (needService != null)
             {

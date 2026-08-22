@@ -123,10 +123,10 @@ namespace PensionRoyale.Dogs
         /// objet : l'ancien maillage est éteint avant d'allumer le nouveau.
         /// </summary>
         /// <param name="growth">
-        /// Facultatif. Si fourni, l'échelle de race est réduite selon le stade de
-        /// croissance du chien (GDD §4.6, backlog point 4) au moment du Bind. Laissé de
-        /// côté ici (agility, bain, élevage) le chien s'affiche à l'échelle adulte de sa
-        /// race, comme avant ce ticket.
+        /// Facultatif. Si fourni, réduit l'échelle de race selon le stade de croissance
+        /// du chien au moment du Bind (GDD §4.6, backlog point 4). Sans lui (agility,
+        /// bain, élevage), le chien s'affiche à l'échelle adulte de sa race, comme avant
+        /// ce ticket.
         /// </param>
         public void Bind(DogInstance instance, BreedDefinition breed, GrowthSettings growth = null)
         {
@@ -163,8 +163,13 @@ namespace PensionRoyale.Dogs
             }
 
             // Tous les chiens Synty partagent le même squelette : c'est l'échelle qui
-            // distingue un shiba d'un husky à l'écran.
-            transform.localScale = Vector3.one * breed.GetScale();
+            // distingue un shiba d'un husky à l'écran, et maintenant aussi un chiot d'un
+            // adulte de la même race (GDD §4.6). Foulée, saut, portée du museau et hauteur
+            // des moustaches d'évitement sont tous proportionnels à cette échelle (voir
+            // DogAgent, DogNavigation) : un chiot plus petit se déplace donc aussi plus
+            // lentement et sonde plus bas, sans code séparé pour ça.
+            var growthFactor = DogGrowth.GetScaleFactor(instance, growth, DateTime.UtcNow);
+            transform.localScale = Vector3.one * (breed.GetScale() * growthFactor);
             name = $"Chien {instance.DisplayName} ({breed.BreedId})";
 
             // Une coque recyclée par le pool garderait sinon la pose du chien précédent.

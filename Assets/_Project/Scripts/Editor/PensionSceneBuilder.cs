@@ -715,9 +715,14 @@ namespace PensionRoyale.EditorTools
             MakePlaySpot("SM_Prop_Obstacle_Ramp_01", "la rampe",
                 new Vector3(6.4f, 0f, gardenZ - 1.6f), 0f, garden, standoff: 1f,
                 height: 0.25f, climb: true);
+            // La bascule, elle, se saute — malgré son nom. Le relevé de son dessus donne
+            // un plateau uni à 78 cm **sur ses deux axes** : ce prefab n'est pas une
+            // bascule mais une table d'agility, sans plan incliné par lequel monter. Un
+            // chien qui la « gravit » y apparaîtrait d'un bond de 76 cm au premier pas.
+            // Mesuré des deux côtés avant de conclure, voir CrossHeightProbe.
             MakePlaySpot("SM_Prop_Obstacle_SeeSaw_01", "la bascule",
                 new Vector3(-9.6f, 0f, gardenZ - 1.8f), 0f, garden, standoff: 0.5f,
-                height: 0.2f, climb: true);
+                height: 0.2f);
             Place("SM_Prop_Obstacle_Pole_Single_01", new Vector3(9.8f, 0f, gardenZ + 0.5f), 0f, garden);
             // Le lanceur ne se franchit pas : le chien vient le chercher, tourne autour
             // et repart. Un seul passage, sans saut.
@@ -1922,7 +1927,7 @@ namespace PensionRoyale.EditorTools
             // relevé sur son maillage. Pas sur ses colliders : rien ne garantit qu'un
             // prefab du pack décrive sa pente autrement que par une boîte, et une boîte
             // ferait apparaître le chien au sommet d'un coup.
-            var profile = climb ? SampleTopProfile(instance, axis, extent, 13) : null;
+            var profile = climb ? SampleTopProfile(instance, axis, extent, 33) : null;
 
             instance.AddComponent<GardenPlaySpot>().Configure(label, standoff,
                 climb ? 0f : clearance, passes, axis, span, swing, weaves,
@@ -1932,10 +1937,18 @@ namespace PensionRoyale.EditorTools
         /// <summary>
         /// Relève le dessus d'un agrès le long de son axe de franchissement.
         ///
-        /// On échantillonne les **sommets du maillage** et on garde le point le plus haut
-        /// de chaque tranche. C'est grossier par construction — treize tranches sur un
-        /// mètre soixante — mais c'est relevé sur l'objet, et le franchissement interpole
-        /// entre deux tranches, ce qui suffit pour qu'une montée se lise comme une montée.
+        /// On balaie les **triangles** et non les sommets, et c'est toute la difficulté.
+        /// Un premier jet prenait le point le plus haut parmi les sommets tombant dans
+        /// chaque tranche : sur une planche basse résolution, dont le dessus n'a de
+        /// sommets qu'à ses deux bouts, les tranches du milieu n'en recevaient aucun et
+        /// restaient à zéro. Le relevé de la rampe sortait « 0,72 0,95 0,94 **0,00** 0,94 »
+        /// — un trou d'un mètre en plein milieu, où le chien serait tombé au sol avant de
+        /// remonter d'un bond. Mesuré, et c'est ce qui l'a montré.
+        ///
+        /// Chaque triangle couvre donc toutes les tranches qu'il traverse. C'est très
+        /// légèrement optimiste sur une pente — un triangle impose son point haut à toute
+        /// sa portée — mais avec trente-trois tranches sur un mètre soixante, une tranche
+        /// fait cinq centimètres et l'écart reste sous le centimètre.
         /// </summary>
         private static float[] SampleTopProfile(GameObject instance, Vector3 localAxis,
             float extent, int samples)
@@ -1950,20 +1963,44 @@ namespace PensionRoyale.EditorTools
 
             foreach (var filter in instance.GetComponentsInChildren<MeshFilter>())
             {
-                if (filter.sharedMesh == null)
+                var mesh = filter.sharedMesh;
+
+                if (mesh == null)
                 {
                     continue;
                 }
 
-                foreach (var vertex in filter.sharedMesh.vertices)
-                {
-                    var world = filter.transform.TransformPoint(vertex);
-                    var along = Vector3.Dot(world - origin, axis);
-                    var slot = Mathf.Clamp(
-                        Mathf.RoundToInt(Mathf.InverseLerp(-half, half, along) * (samples - 1)),
-                        0, samples - 1);
+                var vertices = mesh.vertices;
+                var triangles = mesh.triangles;
 
-                    heights[slot] = Mathf.Max(heights[slot], world.y - origin.y);
+                for (var t = 0; t + 2 < triangles.Length; t += 3)
+                {
+                    var a = filter.transform.TransformPoint(vertices[triangles[t]]);
+                    var b = filter.transform.TransformPoint(vertices[triangles[t + 1]]);
+                    var c = filter.transform.TransformPoint(vertices[triangles[t + 2]]);
+
+                    var da = Vector3.Dot(a - origin, axis);
+                    var db = Vector3.Dot(b - origin, axis);
+                    var dc = Vector3.Dot(c - origin, axis);
+
+                    var first = Slot(Mathf.Min(da, Mathf.Min(db, dc)), half, samples);
+                    var last = Slot(Mathf.Max(da, Mathf.Max(db, dc)), half, samples);
+
+                    for (var slot = first; slot <= last; slot++)
+                    {
+                        // La hauteur du triangle **à cette abscisse-là**, et non son point
+                        // le plus haut. Imposer le sommet du triangle à toute sa portée
+                        // transformait la rampe en plateau : ses deux grands triangles
+                        // couvrent toute sa longueur, si bien que le chien apparaissait au
+                        // sommet dès le premier pas et redescendait d'une falaise de 84 cm
+                        // à l'arrivée.
+                        var at = Mathf.Lerp(-half, half, slot / (float)(samples - 1));
+                        var height = EdgeHeight(a, b, da, db, at, origin.y);
+                        height = Mathf.Max(height, EdgeHeight(b, c, db, dc, at, origin.y));
+                        height = Mathf.Max(height, EdgeHeight(c, a, dc, da, at, origin.y));
+
+                        heights[slot] = Mathf.Max(heights[slot], height);
+                    }
                 }
             }
 
@@ -1971,11 +2008,38 @@ namespace PensionRoyale.EditorTools
         }
 
         /// <summary>
-        /// L'emprise d'un objet dans ses deux directions horizontales locales, mesurée sur
-        /// ses rendus. Les bornes du monde ne suffisent pas : les agrès sont posés de
-        /// biais, et une boîte alignée sur les axes du monde surestime toujours l'objet
-        /// qu'elle entoure.
+        /// À quelle hauteur une arête du triangle passe-t-elle au-dessus de l'abscisse
+        /// <paramref name="at"/>, mesurée le long de l'axe de franchissement ? Zéro si
+        /// l'arête ne la traverse pas.
+        ///
+        /// C'est ce qui donne le **profil** d'un triangle plutôt que son point culminant :
+        /// le plan d'abscisse constante coupe le triangle sur un segment, et le haut de ce
+        /// segment est forcément sur une de ses trois arêtes.
         /// </summary>
+        private static float EdgeHeight(Vector3 from, Vector3 to, float fromAlong,
+            float toAlong, float at, float ground)
+        {
+            var span = toAlong - fromAlong;
+
+            if (Mathf.Abs(span) < 0.0001f)
+            {
+                // Arête perpendiculaire à l'axe : elle ne traverse rien, sauf si elle est
+                // pile sur l'abscisse — auquel cas ses deux bouts comptent.
+                return Mathf.Abs(at - fromAlong) < 0.0001f
+                    ? Mathf.Max(from.y, to.y) - ground
+                    : 0f;
+            }
+
+            var t = (at - fromAlong) / span;
+
+            return t < 0f || t > 1f ? 0f : Mathf.Lerp(from.y, to.y, t) - ground;
+        }
+
+        private static int Slot(float along, float half, int samples) =>
+            Mathf.Clamp(
+                Mathf.RoundToInt(Mathf.InverseLerp(-half, half, along) * (samples - 1)),
+                0, samples - 1);
+
         /// <summary>
         /// Pose un petit objet sur le dessus d'un meuble, à la hauteur mesurée du meuble.
         ///
