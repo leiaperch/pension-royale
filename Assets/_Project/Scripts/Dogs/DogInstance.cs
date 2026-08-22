@@ -70,6 +70,21 @@ namespace PensionRoyale.Dogs
         private bool hasTemperament;
 
         /// <summary>
+        /// Plus haut tour de dressage réussi (GDD §4.3, <see cref="Dressage.DressageSession"/>).
+        ///
+        /// Vit ici et pas dans la sauvegarde de séjour : un résident garde ce champ tant
+        /// qu'il vit dans <see cref="Saves.SaveGame.Dogs"/>, ce qui suffit à faire persister
+        /// son dressage d'une visite à l'autre. Un pensionnaire qui repart est retiré de
+        /// <c>Save.Dogs</c> par <c>PensionGame.EndStay</c> — son instance entière disparaît,
+        /// donc ce champ avec elle. La remise à zéro promise par le GDD ne demande ainsi
+        /// aucun code séparé : elle découle de la suppression du chien, pas d'une remise à
+        /// zéro écrite quelque part.
+        /// </summary>
+        [SerializeField, Tooltip("Plus haut tour de dressage réussi. Repart de zéro si le " +
+                                 "chien lui-même est retiré de la sauvegarde (fin de séjour).")]
+        private int dressageLevel;
+
+        /// <summary>
         /// Date UTC de naissance, en ticks. Backlog point 4, GDD §4.6 : sert à déduire le
         /// stade de croissance (voir <see cref="DogGrowth"/>), jamais stocké en double.
         ///
@@ -219,6 +234,22 @@ namespace PensionRoyale.Dogs
         {
             temperament = value;
             hasTemperament = true;
+        }
+
+        /// <summary>Plus haut tour de dressage réussi. Voir <see cref="dressageLevel"/>.</summary>
+        public int DressageLevel => dressageLevel;
+
+        /// <summary>
+        /// Enregistre le tour atteint si c'est un progrès. Un tour déjà dépassé lors d'une
+        /// séance précédente ne doit pas faire redescendre le niveau du chien — la séance
+        /// suivante reprend toujours au plus loin qu'il ait été.
+        /// </summary>
+        public void AdvanceDressageLevel(int round)
+        {
+            if (round > dressageLevel)
+            {
+                dressageLevel = round;
+            }
         }
 
         /// <summary>Amplitude de l'écart individuel. Choix de conception, pas une mesure.</summary>

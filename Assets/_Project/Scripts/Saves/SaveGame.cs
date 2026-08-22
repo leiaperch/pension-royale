@@ -52,6 +52,11 @@ namespace PensionRoyale.Saves
                                  "réelles : elle doit survivre à la fermeture du jeu.")]
         private List<Breeding.Litter> litters = new List<Breeding.Litter>();
 
+        [SerializeField, Tooltip("Le carnet de collection : races et robes déjà rencontrées. " +
+                                 "Absent d'une sauvegarde antérieure à ce champ, auquel cas il " +
+                                 "se recharge vide plutôt que de faire planter le chargement.")]
+        private Dogs.BreedCodex codex = new Dogs.BreedCodex();
+
         public int Version
         {
             get => version;
@@ -98,6 +103,10 @@ namespace PensionRoyale.Saves
 
         /// <summary>Les portées en cours de gestation.</summary>
         public List<Breeding.Litter> Litters => litters;
+
+        /// <summary>Le carnet de collection. Jamais null : une sauvegarde d'avant ce champ
+        /// retombe sur l'instance créée par l'initialiseur ci-dessus.</summary>
+        public Dogs.BreedCodex Codex => codex;
 
         public StayRecord FindStay(string dogId)
         {

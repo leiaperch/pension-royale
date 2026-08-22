@@ -33,6 +33,11 @@ namespace PensionRoyale.UI
         [SerializeField] private PensionRunner runner;
         [SerializeField] private Font font;
 
+        [SerializeField, Tooltip("Facultatif. Si présent, un bouton « Dresser » ouvre le " +
+                                 "mini-jeu de dressage (GDD §4.3, backlog point 3) sur le " +
+                                 "chien sélectionné.")]
+        private DressageUI dressage;
+
         [SerializeField, Tooltip("Facultatif. Si présent, la fiche affiche le stade de " +
                                  "croissance du chien (GDD §4.6) à côté de sa race. Sans " +
                                  "réglages, tous les chiens se lisent adultes.")]
@@ -169,6 +174,22 @@ namespace PensionRoyale.UI
             }
 
             runner.SendToAgility(view);
+        }
+
+        /// <summary>
+        /// Ouvre le dressage sur le chien sélectionné. Contrairement au concours, aucune
+        /// scène à charger : l'écran se pose sur la chambre, il suffit de le montrer.
+        /// </summary>
+        private void SendToDressage()
+        {
+            var view = runner != null ? runner.Selected : null;
+
+            if (view == null || !view.IsBound || dressage == null)
+            {
+                return;
+            }
+
+            dressage.Open(view);
         }
 
         private void Toggle()
@@ -405,6 +426,17 @@ namespace PensionRoyale.UI
             closeRect.anchorMax = new Vector2(1f, 1f);
             closeRect.pivot = new Vector2(1f, 1f);
             closeRect.anchoredPosition = new Vector2(-4f, -4f);
+
+            // Sous « Fermer », dans le même coin : le bas du cadre est déjà occupé par
+            // « Sortir au jardin » et « Concours », qui se touchent presque à 620 de large.
+            var train = UIKit.PillButton(outer, "Dresser", new Vector2(148f, 56f),
+                UIKit.Teal, UIKit.TealDark, Color.white, SendToDressage);
+
+            var trainRect = train.GetComponent<RectTransform>();
+            trainRect.anchorMin = new Vector2(1f, 1f);
+            trainRect.anchorMax = new Vector2(1f, 1f);
+            trainRect.pivot = new Vector2(1f, 1f);
+            trainRect.anchoredPosition = new Vector2(-4f, -68f);
 
             // Le jardin, en bas du cadre extérieur pour la même raison que « Fermer » :
             // le carton empile ses enfants, le bouton s'y serait rangé au fil du texte.

@@ -280,6 +280,38 @@ namespace PensionRoyale
         }
 
         /// <summary>
+        /// Signale une séance de dressage réussie (backlog point 3, GDD §4.3).
+        ///
+        /// Contrairement au bain et au parcours, pas de changement de scène : le mini-jeu
+        /// vit dans un écran posé sur la chambre (<c>Dressage.DressageController</c>,
+        /// <c>UI.DressageUI</c>), qui tient ses propres règles hors MonoBehaviour
+        /// (<c>Dressage.DressageSession</c>) et n'a besoin de ce runner que pour faire
+        /// compter la réussite, comme n'importe quel autre soin.
+        ///
+        /// Aucune tâche « Dresser » n'existe dans <see cref="StayTaskType"/> — l'ajouter
+        /// suppose de toucher <c>PensionGame</c>, hors-scope de ce chantier — donc la
+        /// réussite coche la tâche « Jouer avec lui » : c'est, des tâches existantes, celle
+        /// qui se rapproche le plus d'une séance de jeu structuré avec son chien.
+        /// </summary>
+        public void ReportDressage(DogView view, int coins)
+        {
+            if (view == null || !view.IsBound)
+            {
+                return;
+            }
+
+            ReportCare(view.Instance.Id, StayTaskType.Play);
+
+            if (coins > 0)
+            {
+                Game.Wallet.AddCoins(coins);
+            }
+
+            Save();
+            Changed?.Invoke();
+        }
+
+        /// <summary>
         /// Emmène un chien au bain. La partie est sauvegardée avant de quitter la scène :
         /// le changement de scène détruit tout, et perdre une partie parce qu'on a lavé
         /// un chien serait difficile à pardonner.

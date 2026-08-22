@@ -65,12 +65,37 @@ namespace PensionRoyale
         public BreedDatabase Breeds => _breeds;
         public Wallet Wallet => Save.Wallet;
         public ArrivalQueue Queue => Save.Queue;
+        public BreedCodex Codex => Save.Codex;
 
         /// <summary>Prestige recalculé à partir des décorations posées.</summary>
         public int Prestige => RoomComfort.GetTotalPrestige(Rooms.States, _shop);
 
         /// <summary>Levé quand un séjour peut se conclure, pour que l'interface le signale.</summary>
         public event Action<DogInstance> StayReady;
+
+        /// <summary>
+        /// Levé quand une robe inédite vient d'être enregistrée au carnet — race et index
+        /// de robe. L'écran du carnet s'en sert pour une notification, pas pour se
+        /// rafraîchir : il relit <see cref="Codex"/> à l'ouverture de toute façon.
+        /// </summary>
+        public event Action<BreedDefinition, int> CodexDiscovery;
+
+        /// <summary>
+        /// Levé une seule fois, la première fois que toutes les robes de toutes les races
+        /// du catalogue sont découvertes.
+        /// </summary>
+        public event Action CodexCompleted;
+
+        /// <summary>
+        /// Récompenses du carnet. Décision de conception, pas une mesure : réutilisent la
+        /// seule monnaie du jeu plutôt que d'en inventer une seconde. La récompense par
+        /// race est de l'ordre de quelques jours de pension pour une race courante
+        /// (<see cref="BreedDefinition.BaseDailyFee"/> tourne autour de 40), la récompense
+        /// de complétion totale est nettement plus rare et donc plus haute.
+        /// </summary>
+        public const int BreedCompletionReward = 150;
+
+        public const int FullCodexCompletionReward = 500;
 
         // -------------------------------------------------------------- hors ligne
 
@@ -208,6 +233,7 @@ namespace PensionRoyale
 
                 Save.Dogs.Add(dog);
                 Rooms.Place(kennel.RoomId, dog.Id, breed.Size, DogStatus.Resident);
+                RegisterDiscovery(breed, dog.CoatIndex, utcNow);
                 return;
             }
         }
@@ -314,6 +340,7 @@ namespace PensionRoyale
             Save.Stays.Add(stay);
             Rooms.Place(Rooms.FindFreeRoomFor(breed.Size).RoomId, dog.Id, breed.Size);
             Queue.Remove(candidateId);
+            RegisterDiscovery(breed, dog.CoatIndex, nowUtc);
 
             return AcceptResult.Ok;
         }
@@ -486,7 +513,7 @@ namespace PensionRoyale
                     continue;
                 }
 
-                born += Deliver(litter, mother, father);
+                born += Deliver(litter, mother, father, nowUtc);
                 Save.Litters.RemoveAt(i);
                 LitterReady?.Invoke(litter);
             }
@@ -494,7 +521,7 @@ namespace PensionRoyale
             return born;
         }
 
-        private int Deliver(Litter litter, DogInstance mother, DogInstance father)
+        private int Deliver(Litter litter, DogInstance mother, DogInstance father, DateTime nowUtc)
         {
             // Même race des deux côtés = la race. Sinon celle de la mère, faute de table
             // de croisements : le bâtard unique du GDD viendra avec elle.
@@ -514,7 +541,13 @@ namespace PensionRoyale
                 // La date d'échéance de la portée, pas l'instant du rattrapage : un chiot
                 // livré après une absence doit naître à l'heure où sa portée était prête,
                 // sinon son stade de croissance repartirait de zéro à chaque retour.
-                Save.Dogs.Add(PuppyFactory.Create(mother, father, breed, litter.Seed, i, name, litter.DueUtc));
+                var puppy = PuppyFactory.Create(mother, father, breed, litter.Seed, i, name, litter.DueUtc);
+                Save.Dogs.Add(puppy);
+
+                // Une portée referme sa case du carnet dès la naissance, jamais avant : le
+                // backlog est explicite (« livrer un chiot ne referme jamais sa case »),
+                // mais naître en est une, que le chiot soit ensuite livré ou gardé.
+                RegisterDiscovery(breed, puppy.CoatIndex, nowUtc);
             }
 
             return count;
@@ -559,6 +592,40 @@ namespace PensionRoyale
                 case StayTaskType.Social: return "Copain";
                 case StayTaskType.Walk:   return "Sortir";
                 default:                  return type.ToString();
+            }
+        }
+
+        // -------------------------------------------------------------- carnet
+
+        /// <summary>
+        /// Note la rencontre d'une robe au carnet, et remet les récompenses qu'elle
+        /// déclenche. Unique point d'appel — <see cref="EnsureStarterResident"/>,
+        /// <see cref="Accept"/> et <see cref="Deliver"/> — plutôt que de le refaire à
+        /// chaque endroit où un chien rejoint <see cref="Saves.SaveGame.Dogs"/> : c'est ce
+        /// qui garantit qu'aucun nouveau chien n'est oublié du carnet.
+        /// </summary>
+        private void RegisterDiscovery(BreedDefinition breed, int coatIndex, DateTime nowUtc)
+        {
+            if (breed == null || !Save.Codex.RegisterSighting(breed.BreedId, coatIndex, nowUtc))
+            {
+                return;
+            }
+
+            CodexDiscovery?.Invoke(breed, coatIndex);
+
+            var progress = CodexProgressCalculator.For(breed, Save.Codex);
+
+            if (progress.IsComplete)
+            {
+                Wallet.AddCoins(BreedCompletionReward);
+            }
+
+            if (!Save.Codex.FullCompletionRewardGranted &&
+                CodexProgressCalculator.IsFullyComplete(_breeds, Save.Codex))
+            {
+                Save.Codex.MarkFullCompletionRewardGranted();
+                Wallet.AddCoins(FullCodexCompletionReward);
+                CodexCompleted?.Invoke();
             }
         }
 
