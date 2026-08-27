@@ -726,8 +726,13 @@ namespace PensionRoyale.EditorTools
             Place("SM_Prop_Obstacle_Pole_Single_01", new Vector3(9.8f, 0f, gardenZ + 0.5f), 0f, garden);
             // Le lanceur ne se franchit pas : le chien vient le chercher, tourne autour
             // et repart. Un seul passage, sans saut.
+            // Reculé le long de la clôture gauche : à sa place précédente, le dégagement
+            // mesuré autour de lui valait **zéro** — la table de jardin, déplacée à la
+            // main, était venue se coller à soixante-sept centimètres, et aucune des cinq
+            // places du jardin ne menait plus au lanceur. Ici il en reste un mètre, ce qui
+            // est le maximum disponible dans ce coin. Voir GardenFreeSpace.
             MakePlaySpot("SM_Prop_Ball_Thrower_01", "le lanceur de balles",
-                new Vector3(-11.8f, 0f, gardenZ + 1.4f), 20f, garden, height: 0f, passes: 1);
+                new Vector3(-12.6f, 0f, -8.2f), 20f, garden, height: 0f, passes: 1);
 
             // Le coin repos du jardin, côté façade, où les chiens traînent entre deux jeux.
             Place("SM_Prop_House_01", new Vector3(12.2f, 0f, gardenZ + 1.6f), -20f, garden);
@@ -1042,7 +1047,14 @@ namespace PensionRoyale.EditorTools
             // en avant pour qu'on ait la place de lancer une balle derrière lui.
             var gardenSpot = new GameObject("Ancrage jardin").transform;
             gardenSpot.SetParent(garden, false);
-            gardenSpot.position = new Vector3(0f, 0f, gardenZ + 2.6f);
+            // Reculé dans la bande dégagée, et non posé devant la maison.
+            //
+            // À gardenZ + 2,6 il ne restait que 71 cm de dégagement autour de lui, contre
+            // 4,50 m que la promenade demandait : le balayage du sol donne la plus grande
+            // zone libre au fond du jardin, rayon 2,25 m centrée en (-6,75 ; -9,30). On
+            // garde x = 0 pour que les cinq couloirs restent centrés sur la largeur, et on
+            // prend la profondeur mesurée. Voir GardenFreeSpace.
+            gardenSpot.position = new Vector3(0f, 0f, -9.3f);
             so.FindProperty("gardenAnchor").objectReferenceValue = gardenSpot;
             so.ApplyModifiedPropertiesWithoutUndo();
 
@@ -2347,8 +2359,13 @@ namespace PensionRoyale.EditorTools
             {
                 for (var col = 0; col < 5; col++)
                 {
+                    // Passé **derrière** la clôture. Le potager occupait le coin droit de
+                    // la pelouse, et ses légumes comptent comme des obstacles : un plant
+                    // de carotte fait 94 cm de haut, largement au-dessus du seuil de 45.
+                    // Quinze rangs de légumes au milieu du terrain de jeu, c'est autant
+                    // de pelouse que les chiens ne peuvent plus parcourir.
                     Claim(vegetables[seed % vegetables.Length],
-                        11.4f + col * 0.65f, fenceZ + 4.6f + row * 0.7f, 0.28f, seed * 41f);
+                        15.4f + col * 0.65f, fenceZ + 4.6f + row * 0.7f, 0.28f, seed * 41f);
                     seed++;
                 }
             }

@@ -1098,12 +1098,95 @@ namespace PensionRoyale
             var lane = new[] { 0f, -7.5f, 7.5f, -3.5f, 3.5f };
             var x = lane[rank % lane.Length];
 
-            var spot = gardenAnchor.position + new Vector3(x, 0f, 0f);
+            var spot = Free(gardenAnchor.position + new Vector3(x, 0f, 0f));
 
-            // Et un territoire large, où l'on court une fois sur trois. Un rayon de 2,2 m
-            // dans un jardin de cette taille donnait un chien qui piétine — c'est le seul
-            // endroit du jeu où il a la place de galoper, autant s'en servir.
-            MoveTo(view, spot, 4.5f, 0.35f, new Vector2(1.2f, 3.5f));
+            // Le rayon de promenade se **mesure** sur place, il ne se décrète plus.
+            //
+            // Il valait 4,50 m en dur, choisi quand le jardin était vide. Le jardin s'est
+            // garni depuis — semis, décor placé à la main, agrès redisposés — et l'ancrage
+            // s'est retrouvé dans un recoin où il ne restait que 71 cm de dégagement. La
+            // promenade continuait d'y tirer des destinations à 4,50 m : 87 tirages sur
+            // 40 trajets tombaient dans un obstacle, le chien passait son temps à chercher
+            // au lieu de marcher, et ça se lit comme « il va n'importe où ».
+            //
+            // Mesuré plutôt que corrigé une fois : le jardin bougera encore.
+            MoveTo(view, spot, FreeRadius(spot), 0.35f, new Vector2(1.2f, 3.5f));
+        }
+
+        /// <summary>
+        /// De combien de place dispose-t-on autour de ce point, en mètres ?
+        ///
+        /// Douze directions, échantillonnées de vingt-cinq en vingt-cinq centimètres, et
+        /// on garde le plus court dégagement. On n'utilise pas de <c>SphereCast</c> : un
+        /// lancer qui démarre à l'intérieur d'un volume ne rapporte rien du tout, piège
+        /// déjà payé sur l'évitement.
+        /// </summary>
+        private static float FreeRadius(Vector3 spot, float wanted = 4.5f)
+        {
+            var best = wanted;
+
+            for (var a = 0; a < 12; a++)
+            {
+                var direction = Quaternion.Euler(0f, a * 30f, 0f) * Vector3.forward;
+
+                for (var d = 0.5f; d <= wanted; d += 0.25f)
+                {
+                    if (!Blocked(spot + direction * d))
+                    {
+                        continue;
+                    }
+
+                    best = Mathf.Min(best, d - 0.25f);
+                    break;
+                }
+            }
+
+            // Jamais moins d'un mètre : en deçà, le chien ne peut plus faire un pas et
+            // reste planté, ce qui est pire que de frôler un buisson.
+            return Mathf.Clamp(best, 1f, wanted);
+        }
+
+        /// <summary>
+        /// Le point libre le plus proche de celui-ci. Un chien posé dans un massif ne
+        /// pourra jamais en sortir : l'évitement l'empêche d'avancer dans toutes les
+        /// directions à la fois.
+        /// </summary>
+        private static Vector3 Free(Vector3 wanted)
+        {
+            if (!Blocked(wanted))
+            {
+                return wanted;
+            }
+
+            for (var radius = 0.5f; radius <= 3f; radius += 0.5f)
+            {
+                for (var a = 0; a < 12; a++)
+                {
+                    var candidate = wanted +
+                        Quaternion.Euler(0f, a * 30f, 0f) * Vector3.forward * radius;
+
+                    if (!Blocked(candidate))
+                    {
+                        return candidate;
+                    }
+                }
+            }
+
+            return wanted;
+        }
+
+        private static bool Blocked(Vector3 point)
+        {
+            foreach (var hit in Physics.OverlapSphere(point + Vector3.up * 0.5f, 0.42f))
+            {
+                if (!hit.isTrigger &&
+                    hit.bounds.size.y >= Interactions.DogNavigation.MinObstacleHeight)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
