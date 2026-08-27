@@ -81,6 +81,15 @@ namespace PensionRoyale.Dogs
         [Header("Dex")]
         [SerializeField, TextArea(3, 6)] private string dexEntry;
 
+        [Header("Accessoires")]
+        [SerializeField, Tooltip("Vide dans presque tous les cas : la fin du nom des gilets " +
+                                 "se déduit du maillage (« Famille_01 »). À remplir seulement " +
+                                 "quand le pack s'écarte de ce motif pour cette race — mesuré " +
+                                 "une fois sur le berger allemand, dont les gilets s'appellent " +
+                                 "« Shepherd_02 » et pas « GermanShepherd_01 ». Voir AccessoryTests, " +
+                                 "qui confronte chaque race réelle du projet à la coque.")]
+        private string accessoryVestSuffixOverride = "";
+
         public string BreedId => breedId;
         public string DisplayName => displayName;
         public DogSize Size => size;
@@ -110,6 +119,27 @@ namespace PensionRoyale.Dogs
                 return parts.Length >= 4 ? parts[3] : string.Empty;
             }
         }
+
+        /// <summary>
+        /// La fin du nom d'un gilet pour cette race, après le type
+        /// (`SK_Chr_Attach_Vest_{Type}_`) : normalement <see cref="AccessoryFamily"/> suivi
+        /// de « _01 », sauf override explicite pour les races où le pack ne suit pas ce
+        /// motif. Vide si la race n'a pas de famille du tout.
+        /// </summary>
+        public string AccessoryVestSuffix
+        {
+            get
+            {
+                if (!string.IsNullOrEmpty(accessoryVestSuffixOverride))
+                {
+                    return accessoryVestSuffixOverride;
+                }
+
+                var family = AccessoryFamily;
+                return string.IsNullOrEmpty(family) ? string.Empty : $"{family}_01";
+            }
+        }
+
         public IReadOnlyList<Material> CoatVariants => coatVariants;
         public IReadOnlyList<string> CoatNames => coatNames;
         public Temperament Temperament => temperament;

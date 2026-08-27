@@ -1114,6 +1114,50 @@ namespace PensionRoyale
         }
 
         /// <summary>
+        /// L'état des séjours : combien de tâches sont faites, et le séjour est-il
+        /// concluable ?
+        ///
+        /// « Rendre le chien ne marche pas quand les tâches sont finies » a deux
+        /// explications possibles, et une capture ne les distingue pas : ou bien la
+        /// conclusion est cassée, ou bien il reste des tâches qu'on ne voyait pas — la
+        /// liste était plafonnée sans défilement, donc les dernières étaient invisibles.
+        /// </summary>
+        public string DescribeStays()
+        {
+            var report = new System.Text.StringBuilder();
+            var now = System.DateTime.UtcNow;
+
+            report.AppendLine($"[Séjours] {Game.Save.Stays.Count} séjour(s).");
+
+            foreach (var stay in Game.Save.Stays)
+            {
+                var dog = Game.FindDog(stay.DogId);
+                var done = 0;
+
+                foreach (var task in stay.Tasks)
+                {
+                    if (task.IsDone)
+                    {
+                        done++;
+                    }
+                }
+
+                report.AppendLine($"  {(dog != null ? dog.DisplayName : stay.DogId),-12} " +
+                                  $"{done}/{stay.Tasks.Count} tâches faites, " +
+                                  $"échéance passée : {(stay.IsOver(now) ? "oui" : "non")}, " +
+                                  $"concluable : {(stay.CanConclude(now) ? "OUI" : "non")}");
+
+                foreach (var task in stay.Tasks)
+                {
+                    report.AppendLine($"      {(task.IsDone ? "fait" : "  à faire")}  " +
+                                      $"{task.Label} ({task.DoneCount}/{task.TargetCount})");
+                }
+            }
+
+            return report.ToString();
+        }
+
+        /// <summary>
         /// De combien de place dispose-t-on autour de ce point, en mètres ?
         ///
         /// Douze directions, échantillonnées de vingt-cinq en vingt-cinq centimètres, et

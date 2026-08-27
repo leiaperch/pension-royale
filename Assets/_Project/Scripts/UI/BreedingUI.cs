@@ -19,8 +19,9 @@ namespace PensionRoyale.UI
     ///
     /// - <see cref="starter"/> renseigné → **la station**, dans la scène d'élevage : deux
     ///   emplacements de parents, le verdict du couple, les portées en cours.
-    /// - <see cref="runner"/> renseigné → **la porte**, dans la pension : un seul bouton,
-    ///   qui n'apparaît que lorsqu'on se tient dans la salle d'élevage.
+    /// - <see cref="runner"/> renseigné → **la porte**, dans la pension : elle n'a plus son
+    ///   propre bouton — <see cref="PensionMenuUI"/> la propose dans son menu, seulement
+    ///   quand <see cref="IsAvailable"/> dit qu'on se tient dans la salle d'élevage.
     ///
     /// Comme partout ailleurs, un couple refusé n'est jamais un bouton grisé : l'écran dit
     /// pourquoi, avec le motif de <see cref="BreedingRules.Explain"/>.
@@ -52,7 +53,6 @@ namespace PensionRoyale.UI
         /// </summary>
         private const float BarWidth = 1440f;
 
-        private RectTransform _door;
         private RectTransform _panel;
         private RectTransform _topBar;
         private RectTransform _actionBar;
@@ -83,6 +83,10 @@ namespace PensionRoyale.UI
         private Shelf _shelfMode = Shelf.Chiens;
         private float _nextPoll;
 
+        /// <summary>Mode porte : vrai quand on se tient dans la salle d'élevage. Voir
+        /// <see cref="IsAvailable"/>.</summary>
+        private bool _available;
+
         private bool IsStation => starter != null;
 
         private void Awake()
@@ -90,10 +94,10 @@ namespace PensionRoyale.UI
             if (IsStation)
             {
                 BuildStation();
-                return;
             }
 
-            BuildDoor();
+            // Mode porte : plus de pastille à construire, seul l'état de disponibilité
+            // compte désormais — voir <see cref="IsAvailable"/>.
         }
 
         private void OnEnable()
@@ -148,19 +152,37 @@ namespace PensionRoyale.UI
         // ------------------------------------------------------------------- porte
 
         /// <summary>
-        /// La porte n'est là que quand on est dans la salle : même critère que la sélection
-        /// automatique du runner, l'ancrage le plus proche du point visé. Un bouton
-        /// d'élevage affiché depuis la salle de bain n'aurait aucun sens, et la salle
+        /// L'entrée de l'élevage n'est disponible que dans la salle : même critère que la
+        /// sélection automatique du runner, l'ancrage le plus proche du point visé.
+        /// Proposer l'élevage depuis la salle de bain n'aurait aucun sens, et la salle
         /// perdrait la seule chose qui la distingue.
+        ///
+        /// Mode porte uniquement. <see cref="PensionMenuUI"/> lit <see cref="IsAvailable"/>
+        /// pour savoir s'il montre l'entrée « Élevage » dans son menu — il n'y a plus de
+        /// bouton propre à afficher ou masquer ici.
         /// </summary>
         private void UpdateDoor()
         {
-            if (_door == null || runner == null)
+            if (runner == null)
             {
                 return;
             }
 
-            _door.gameObject.SetActive(!runner.IsFurnishing && InRoom());
+            _available = !runner.IsFurnishing && InRoom();
+        }
+
+        /// <summary>Vrai quand l'entrée de l'élevage doit apparaître dans le menu. Mode
+        /// porte uniquement.</summary>
+        public bool IsAvailable => _available;
+
+        /// <summary>Franchit la porte. Mode porte uniquement, mêmes conditions que
+        /// <see cref="IsAvailable"/> — appeler autrement n'a pas de sens et ne fait rien.</summary>
+        public void Enter()
+        {
+            if (_available)
+            {
+                EnterBreedingScene();
+            }
         }
 
         private bool InRoom()
@@ -193,27 +215,6 @@ namespace PensionRoyale.UI
 
             BreedingHandoff.Request(runner.Game);
             SceneManager.LoadScene(BreedingHandoff.BreedingScene);
-        }
-
-        private void BuildDoor()
-        {
-            var canvas = GetComponentInParent<Canvas>();
-            var parent = canvas != null ? canvas.transform : transform;
-
-            // Bas droite, au-dessus de « Boutique » : c'est le coin des départs, et le seul
-            // ancrage libre. Voir l'inventaire complet dans la passation.
-            // Turquoise et non or : l'or de la pension est déjà pris par « Accepter » à
-            // l'accueil, et deux actions principales sur le même écran n'en font aucune.
-            var button = UIKit.PillButton(parent, "Élevage", new Vector2(240f, 72f),
-                UIKit.Teal, UIKit.TealDark, Color.white, EnterBreedingScene);
-
-            button.gameObject.name = "Bouton Élevage";
-            _door = button.GetComponent<RectTransform>();
-            _door.anchorMin = new Vector2(1f, 0f);
-            _door.anchorMax = new Vector2(1f, 0f);
-            _door.pivot = new Vector2(1f, 0f);
-            _door.anchoredPosition = new Vector2(-32f, 116f);
-            _door.gameObject.SetActive(false);
         }
 
         // -------------------------------------------------------------- sélection

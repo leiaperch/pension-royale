@@ -77,10 +77,14 @@ namespace PensionRoyale.Shop
                 return $"SK_Chr_Attach_Head_{meshType}_{ResolveSize(breed.Size)}_01";
             }
 
-            var family = breed.AccessoryFamily;
-            return string.IsNullOrEmpty(family)
+            // La fin du nom (famille + suffixe) vient de la race : la plupart suivent le
+            // motif « Famille_01 », et une race peut la redéfinir quand le pack s'en
+            // écarte (voir BreedDefinition.AccessoryVestSuffix, mesuré sur le berger
+            // allemand, dont les gilets s'appellent « Shepherd_02 »).
+            var suffix = breed.AccessoryVestSuffix;
+            return string.IsNullOrEmpty(suffix)
                 ? string.Empty
-                : $"SK_Chr_Attach_Vest_{meshType}_{family}_01";
+                : $"SK_Chr_Attach_Vest_{meshType}_{suffix}";
         }
 
         /// <summary>

@@ -145,6 +145,19 @@ namespace PensionRoyale.UI
 
         // ------------------------------------------------------------- ouverture
 
+        /// <summary>
+        /// Ouvre l'aménagement, s'il est fermé. L'écran n'a plus sa propre porte à l'écran
+        /// — elle vit désormais dans <see cref="PensionMenuUI"/>, qui regroupe carnet,
+        /// boutique et élevage derrière un seul bouton — d'où ce point d'entrée public.
+        /// </summary>
+        public void Open()
+        {
+            if (!_open)
+            {
+                Toggle();
+            }
+        }
+
         private void Toggle()
         {
             _open = !_open;
@@ -921,14 +934,6 @@ namespace PensionRoyale.UI
         {
             var canvas = GetComponentInParent<Canvas>();
             var parent = canvas != null ? canvas.transform : transform;
-
-            var toggle = UIKit.PillButton(parent, "Boutique", new Vector2(200f, 72f),
-                UIKit.Teal, UIKit.TealDark, Color.white, Toggle);
-            var toggleRect = toggle.GetComponent<RectTransform>();
-            toggleRect.anchorMin = new Vector2(1f, 0f);
-            toggleRect.anchorMax = new Vector2(1f, 0f);
-            toggleRect.pivot = new Vector2(1f, 0f);
-            toggleRect.anchoredPosition = new Vector2(-32f, 32f);
 
             _panel = UIKit.Rect(parent, "Aménagement", Vector2.zero);
             _panel.anchorMin = Vector2.zero;

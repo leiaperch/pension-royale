@@ -195,6 +195,10 @@ namespace PensionRoyale.Diagnostics
                     {
                         case 0: Press("Bouton Reprendre"); break;
                         case 1:
+                            // L'écran de retour d'abord : il occupe le centre et masque le
+                            // panneau des départs tant qu'on ne l'a pas encaissé.
+                            PressAny("Bouton Encaisser");
+
                             for (var step = 0; step < Steps; step++)
                             {
                                 PressAny("Bouton ›", "Bouton >");
@@ -214,6 +218,9 @@ namespace PensionRoyale.Diagnostics
                             if (System.Array.IndexOf(
                                     System.Environment.GetCommandLineArgs(), "-carnet") >= 0)
                             {
+                                // Le carnet vit maintenant dans le menu déplié, plus au
+                                // premier niveau : il faut ouvrir le menu avant.
+                                Press("Bouton Menu");
                                 Press("Bouton Carnet");
                             }
                             else if (System.Array.IndexOf(
@@ -224,6 +231,17 @@ namespace PensionRoyale.Diagnostics
                             else
                             {
                                 Dump();
+                            }
+
+                            if (System.Array.IndexOf(
+                                    System.Environment.GetCommandLineArgs(), "-sejours") >= 0)
+                            {
+                                var game = FindFirstObjectByType<PensionRunner>();
+
+                                if (game != null)
+                                {
+                                    Debug.Log(game.DescribeStays());
+                                }
                             }
 
                             if (System.Array.IndexOf(

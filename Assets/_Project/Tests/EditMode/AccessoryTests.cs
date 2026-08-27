@@ -125,6 +125,53 @@ namespace PensionRoyale.Tests
             }
         }
 
+        /// <summary>
+        /// Les quatre races du test précédent sont écrites à la main et ne couvrent pas
+        /// le catalogue réel : <c>Breed_berger_allemand.asset</c>, ajouté après ce fichier,
+        /// a pour maillage « SK_Animal_Dog_GermanShepherd_01 », dont la famille déduite est
+        /// « GermanShepherd ». Or le pack ne décline le berger allemand qu'en « Shepherd »,
+        /// et seulement en « _02 » — mesuré directement dans <c>Dog.prefab</c>, où
+        /// « SK_Chr_Attach_Vest_HighVis_GermanShepherd_01 » n'existe pas, mais
+        /// « SK_Chr_Attach_Vest_HighVis_Shepherd_02 » si. Un accessoire vendu pour cette
+        /// race s'essayait donc dans le vide, sans la moindre erreur.
+        ///
+        /// Ce test scanne les vraies races du projet, pas une liste recopiée : c'est ce
+        /// qui l'aurait attrapé avant qu'une joueuse ne l'attrape à sa place.
+        /// </summary>
+        [Test]
+        public void Chaque_race_reelle_du_projet_resout_ses_gilets_vers_un_maillage_existant()
+        {
+            var meshes = ShellMeshes();
+            var guids = AssetDatabase.FindAssets("t:BreedDefinition");
+
+            Assert.Greater(guids.Length, 0, "Aucune race trouvée : le catalogue est-il au bon endroit ?");
+
+            foreach (var guid in guids)
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                var breed = AssetDatabase.LoadAssetAtPath<BreedDefinition>(path);
+
+                if (breed == null || string.IsNullOrEmpty(breed.AccessoryFamily))
+                {
+                    continue;
+                }
+
+                foreach (var type in new[] { "Rescue", "Police", "HighVis", "Military", "Saddle", "War" })
+                {
+                    var resolved = Accessory(AccessorySlot.Corps, type).ResolveMeshName(breed);
+
+                    if (string.IsNullOrEmpty(resolved))
+                    {
+                        continue;
+                    }
+
+                    Assert.IsTrue(meshes.Contains(resolved),
+                        $"« {breed.BreedId} » ({path}) : le maillage « {resolved} » n'existe pas " +
+                        "sur la coque. L'accessoire serait vendu et l'essayage n'afficherait rien.");
+                }
+            }
+        }
+
         [Test]
         public void Une_race_sans_famille_ne_resout_aucun_gilet()
         {

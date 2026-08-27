@@ -1258,6 +1258,23 @@ namespace PensionRoyale.EditorTools
             breedingSo.FindProperty("worldCamera").objectReferenceValue = camera;
             breedingSo.ApplyModifiedPropertiesWithoutUndo();
 
+            // Le menu unique du coin bas droit, qui remplace les trois portes séparées du
+            // carnet, de la boutique et de l'élevage. Construit **en dernier** : il doit
+            // connaître les trois écrans, et il doit se dessiner au-dessus d'eux.
+            //
+            // « Il y a des boutons de partout » était fondé, et l'un d'eux était même
+            // posé exactement sous un autre : le carnet et l'onglet du chien occupaient
+            // tous deux le coin bas gauche, aux mêmes coordonnées.
+            var menuObject = new GameObject("Menu");
+            menuObject.transform.SetParent(canvasObject.transform, false);
+            var menu = menuObject.AddComponent<UI.PensionMenuUI>();
+            var menuSo = new SerializedObject(menu);
+            menuSo.FindProperty("runner").objectReferenceValue = runner;
+            menuSo.FindProperty("codex").objectReferenceValue = codex;
+            menuSo.FindProperty("shop").objectReferenceValue = shop;
+            menuSo.FindProperty("breedingDoor").objectReferenceValue = breeding;
+            menuSo.ApplyModifiedPropertiesWithoutUndo();
+
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
 

@@ -88,12 +88,25 @@ namespace PensionRoyale.UI
 
             _rows.Clear();
 
-            _panel.gameObject.SetActive(_ready.Count > 0);
+            // Un écran à la fois, et le retour passe devant.
+            //
+            // Les gains hors ligne et les départs occupent tous deux le centre de l'écran,
+            // et les gains passent au premier plan en s'affichant : le panneau des départs
+            // se retrouvait dessous, invisible, alors que quatre séjours étaient prêts à
+            // être conclus. « Rendre le chien ne marche pas » était donc exact du point de
+            // vue de la joueuse, sans qu'aucune ligne de la conclusion soit fautive.
+            var waiting = runner.HasPendingOfflineEarnings;
 
-            if (_ready.Count == 0)
+            _panel.gameObject.SetActive(_ready.Count > 0 && !waiting);
+
+            if (_ready.Count == 0 || waiting)
             {
                 return;
             }
+
+            // Et au premier plan : l'ordre de dessin d'un canevas suit l'ordre des enfants,
+            // et les départs sont construits avant la boutique et le menu.
+            _panel.SetAsLastSibling();
 
             _panel.sizeDelta = new Vector2(480f, 100f + _ready.Count * 176f);
 

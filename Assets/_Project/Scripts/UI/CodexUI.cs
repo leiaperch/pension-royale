@@ -27,7 +27,6 @@ namespace PensionRoyale.UI
         /// <summary>Largeur des barres, alignée sur les autres écrans plein écran.</summary>
         private const float BarWidth = 1440f;
 
-        private RectTransform _door;
         private RectTransform _panel;
         private RectTransform _topBar;
         private Text _progressLabel;
@@ -83,6 +82,19 @@ namespace PensionRoyale.UI
         public void Close()
         {
             if (_open)
+            {
+                Toggle();
+            }
+        }
+
+        /// <summary>
+        /// Ouvre le carnet, s'il est fermé. Le carnet n'a plus sa propre porte à l'écran —
+        /// elle vit désormais dans <see cref="PensionMenuUI"/>, qui regroupe carnet,
+        /// boutique et élevage derrière un seul bouton — d'où ce point d'entrée public.
+        /// </summary>
+        public void Open()
+        {
+            if (!_open)
             {
                 Toggle();
             }
@@ -359,26 +371,7 @@ namespace PensionRoyale.UI
             var canvas = GetComponentInParent<Canvas>();
             var parent = canvas != null ? canvas.transform : transform;
 
-            BuildDoor(parent);
             BuildPanel(parent);
-        }
-
-        /// <summary>
-        /// Bas gauche : le seul coin encore libre. Réception occupe le haut gauche,
-        /// navigation le haut centre, bourse le haut droit, boutique et élevage le bas
-        /// droit — voir l'inventaire dans la passation.
-        /// </summary>
-        private void BuildDoor(Transform parent)
-        {
-            var button = UIKit.PillButton(parent, "Carnet", new Vector2(200f, 72f),
-                UIKit.Teal, UIKit.TealDark, Color.white, Toggle);
-
-            button.gameObject.name = "Bouton Carnet";
-            _door = button.GetComponent<RectTransform>();
-            _door.anchorMin = new Vector2(0f, 0f);
-            _door.anchorMax = new Vector2(0f, 0f);
-            _door.pivot = new Vector2(0f, 0f);
-            _door.anchoredPosition = new Vector2(32f, 32f);
         }
 
         private void BuildPanel(Transform parent)

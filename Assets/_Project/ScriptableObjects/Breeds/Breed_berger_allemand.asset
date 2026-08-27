@@ -39,6 +39,7 @@ MonoBehaviour:
     decayMultiplier: 1.4
   baseDailyFee: 58
   prestigeRequired: 2
+  accessoryVestSuffixOverride: Shepherd_02
   dexEntry: "Toujours au travail, m\xEAme sans consigne. Un berger allemand qui tourne
     en rond depuis une heure n'attend pas une caresse, il attend une t\xE2che \u2014
     sa jauge de jeu, faute de mieux."

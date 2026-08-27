@@ -25,8 +25,8 @@ namespace PensionRoyale.UI
     /// — <c>Select(view, moveCamera)</c> connaît la différence mais ne la transmet pas, et
     /// il sort avant de lever l'évènement quand le chien tapoté est déjà sélectionné, ce
     /// qui est justement le cas le plus fréquent. Le dépliage passe donc par un onglet
-    /// compact qui ne porte que le nom du chien, en bas à gauche : le seul coin encore
-    /// libre, en miroir du bouton « Boutique ».
+    /// compact qui ne porte que le nom du chien, en bas à gauche, en miroir du bouton de
+    /// menu en bas à droite.
     /// </summary>
     public class DogSheetUI : MonoBehaviour
     {
@@ -63,6 +63,7 @@ namespace PensionRoyale.UI
         private Button _outdoor;
         private Text _outdoorLabel;
         private RectTransform _taskList;
+        private GameObject _trainButton;
         private RectTransform _needList;
         private readonly List<Image> _needBars = new List<Image>();
         private readonly List<GameObject> _taskRows = new List<GameObject>();
@@ -247,6 +248,10 @@ namespace PensionRoyale.UI
             _tabLabel.text = view.Instance.DisplayName;
             _panel.gameObject.SetActive(_open);
 
+            // Sans dressage assigné, le bouton n'aurait rien à ouvrir : mieux vaut ne pas
+            // le montrer que le laisser s'enfoncer sous le doigt sans effet.
+            _trainButton.SetActive(dressage != null);
+
             if (_open)
             {
                 // Un écran à la fois, dans les deux sens : ouvrir une fiche referme le
@@ -393,7 +398,13 @@ namespace PensionRoyale.UI
         /// sur les deux boutons du pied de fiche, puis sur le bouton « Boutique ».
         ///
         /// Un panneau de taille fixe qui reçoit un contenu de taille variable finit
-        /// toujours par déborder ; la seule question est quand.
+        /// toujours par déborder ; la seule question est quand. La liste des tâches est
+        /// donc devenue une zone **défilante** (<see cref="BuildTaskList"/>) : sa fenêtre
+        /// garde une hauteur fixe quel que soit le nombre de tâches, et c'est elle — pas
+        /// son contenu, qui continue de grandir derrière le masque — que la boucle
+        /// ci-dessous compte parmi les enfants du carton. La hauteur de la fiche ne dépend
+        /// donc plus du nombre de tâches ; le clamp qui suit reste en filet de sécurité
+        /// pour un futur enfant qu'on oublierait de border de la même façon.
         /// </summary>
         private void FitToContent(int taskCount)
         {
@@ -405,8 +416,10 @@ namespace PensionRoyale.UI
             const float rowHeight = 58f;
             const float rowSpacing = 4f;
 
-            _taskList.sizeDelta = new Vector2(540f,
-                taskCount * rowHeight + Mathf.Max(0, taskCount - 1) * rowSpacing);
+            // Le contenu défilant, lui, grandit toujours avec le nombre de tâches : c'est
+            // ce qui donne au `ScrollRect` de quoi défiler au-delà de sa fenêtre.
+            _taskList.sizeDelta = new Vector2(540f, Mathf.Max(TaskViewportHeight,
+                taskCount * rowHeight + Mathf.Max(0, taskCount - 1) * rowSpacing));
 
             // La hauteur se compte sur les enfants eux-mêmes, et non en demandant sa
             // hauteur préférée à la mise en page.
@@ -443,10 +456,22 @@ namespace PensionRoyale.UI
         // ------------------------------------------------------------- construction
 
         /// <summary>
-        /// La bande du bas, réservée aux deux boutons de sortie. Leur hauteur (56), leur
-        /// marge au bord (8), et de quoi respirer entre eux et le texte.
+        /// La bande du bas, réservée à la rangée d'actions. Leur hauteur (56), leur marge
+        /// au bord (8), et de quoi respirer entre elles et le texte.
         /// </summary>
         private const float FooterHeight = 82f;
+
+        /// <summary>
+        /// Hauteur de la fenêtre des tâches, fixe quel que soit le nombre de tâches — voir
+        /// <see cref="FitToContent"/>. Au-delà, on défile plutôt que d'agrandir la fiche.
+        ///
+        /// 176, et non une valeur ronde : c'est tout ce qui reste une fois retranchés du
+        /// plafond de 900 les autres éléments du carton, fixes eux aussi (476 de contenu,
+        /// 110 d'entre-deux à 10 chacun, 56 de marge intérieure, 82 de pied de fiche). Le
+        /// dépasser referait grandir la fiche sous le bandeau de pièces, ce que le plafond
+        /// existe justement pour empêcher.
+        /// </summary>
+        private const float TaskViewportHeight = 176f;
 
         private void Build()
         {
@@ -499,51 +524,7 @@ namespace PensionRoyale.UI
             blocker.raycastTarget = true;
 
             BuildTab(canvas != null ? canvas.transform : transform);
-
-            // Posé sur le cadre extérieur et non sur le carton, qui empile ses enfants
-            // dans un VerticalLayoutGroup : le bouton s'y serait rangé au fil du texte.
-            var close = UIKit.PillButton(outer, "Fermer", new Vector2(148f, 56f),
-                UIKit.Coral, new Color(0.62f, 0.2f, 0.1f), Color.white, Toggle);
-            var closeRect = close.GetComponent<RectTransform>();
-            closeRect.anchorMin = new Vector2(1f, 1f);
-            closeRect.anchorMax = new Vector2(1f, 1f);
-            closeRect.pivot = new Vector2(1f, 1f);
-            closeRect.anchoredPosition = new Vector2(-4f, -4f);
-
-            // Sous « Fermer », dans le même coin : le bas du cadre est déjà occupé par
-            // « Sortir au jardin » et « Concours », qui se touchent presque à 620 de large.
-            var train = UIKit.PillButton(outer, "Dresser", new Vector2(148f, 56f),
-                UIKit.Teal, UIKit.TealDark, Color.white, SendToDressage);
-
-            var trainRect = train.GetComponent<RectTransform>();
-            trainRect.anchorMin = new Vector2(1f, 1f);
-            trainRect.anchorMax = new Vector2(1f, 1f);
-            trainRect.pivot = new Vector2(1f, 1f);
-            trainRect.anchoredPosition = new Vector2(-4f, -68f);
-
-            // Le jardin, en bas du cadre extérieur pour la même raison que « Fermer » :
-            // le carton empile ses enfants, le bouton s'y serait rangé au fil du texte.
-            _outdoor = UIKit.PillButton(outer, "Sortir au jardin", new Vector2(262f, 56f),
-                UIKit.Teal, UIKit.TealDark, Color.white, ToggleOutdoor);
-
-            var outdoorRect = _outdoor.GetComponent<RectTransform>();
-            outdoorRect.anchorMin = new Vector2(0.5f, 0f);
-            outdoorRect.anchorMax = new Vector2(0.5f, 0f);
-            outdoorRect.pivot = new Vector2(0.5f, 0f);
-            outdoorRect.anchoredPosition = new Vector2(-138f, 14f);
-            _outdoorLabel = _outdoor.GetComponentInChildren<Text>();
-
-            // Le concours, à côté du jardin : les deux sont des sorties, et c'est la seule
-            // porte vers le parcours d'agility. En or, parce que c'est l'action qui
-            // rapporte le plus sur cet écran — et la seule qui rapporte du prestige.
-            var contest = UIKit.PillButton(outer, "Concours", new Vector2(262f, 56f),
-                UIKit.Gold, UIKit.GoldDark, UIKit.Ink, SendToAgility);
-
-            var contestRect = contest.GetComponent<RectTransform>();
-            contestRect.anchorMin = new Vector2(0.5f, 0f);
-            contestRect.anchorMax = new Vector2(0.5f, 0f);
-            contestRect.pivot = new Vector2(0.5f, 0f);
-            contestRect.anchoredPosition = new Vector2(138f, 14f);
+            BuildActionRow(outer);
 
             var layout = _cardLayout = panelObject.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(32, 32, 28, 28);
@@ -607,23 +588,104 @@ namespace PensionRoyale.UI
             MakeText(panelObject.transform, "À FAIRE PENDANT LE SÉJOUR", 18, muted).GetComponent<RectTransform>()
                 .sizeDelta = new Vector2(560f, 30f);
 
+            BuildTaskList(panelObject.transform);
+        }
+
+        /// <summary>
+        /// La liste des tâches, dans une fenêtre qui **défile** au lieu de grandir.
+        ///
+        /// Elle grandissait avec la fiche entière, plafonnée à 900 : au-delà de trois ou
+        /// quatre tâches, les dernières sortaient du carton et le masque du carton les
+        /// coupait net, sans aucun moyen de les atteindre. Même montage qu'ailleurs dans le
+        /// jeu — <see cref="CodexUI"/> fait défiler le détail d'une race de la même façon —
+        /// une fenêtre de hauteur fixe (<see cref="TaskViewportHeight"/>) posée dans le
+        /// carton, masquée par <see cref="RectMask2D"/>, et un contenu qui grandit derrière
+        /// elle. Le glissé tactile et son inertie viennent gratuitement avec
+        /// <see cref="ScrollRect"/> : c'est le même composant que la boutique et le carnet.
+        /// </summary>
+        private void BuildTaskList(Transform parent)
+        {
+            var viewport = UIKit.Rect(parent, "Fenêtre tâches", new Vector2(540f, TaskViewportHeight));
+            viewport.gameObject.AddComponent<RectMask2D>();
+
+            var scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            scroll.horizontal = false;
+            scroll.vertical = true;
+
             var listObject = new GameObject("Tâches", typeof(RectTransform));
             _taskList = listObject.GetComponent<RectTransform>();
-            _taskList.SetParent(panelObject.transform, false);
-            _taskList.sizeDelta = new Vector2(540f, 300f);
+            _taskList.SetParent(viewport, false);
+            _taskList.anchorMin = new Vector2(0f, 1f);
+            _taskList.anchorMax = new Vector2(0f, 1f);
+            _taskList.pivot = new Vector2(0f, 1f);
+            _taskList.sizeDelta = new Vector2(540f, TaskViewportHeight);
+            _taskList.anchoredPosition = Vector2.zero;
 
             var listLayout = listObject.AddComponent<VerticalLayoutGroup>();
             listLayout.spacing = 4f;
             listLayout.childForceExpandHeight = false;
             listLayout.childControlHeight = false;
+            listLayout.childForceExpandWidth = false;
+            listLayout.childControlWidth = false;
             listLayout.childAlignment = TextAnchor.UpperLeft;
+
+            scroll.viewport = viewport;
+            scroll.content = _taskList;
+        }
+
+        /// <summary>
+        /// La rangée d'actions du bas, sur le cadre extérieur et non sur le carton, qui
+        /// empile ses enfants dans un `VerticalLayoutGroup` : les boutons s'y seraient
+        /// rangés au fil du texte.
+        ///
+        /// Les quatre actions vivaient à trois endroits différents — « Fermer » et
+        /// « Dresser » empilés dans le coin haut droit du cadre, « Sortir au jardin » et
+        /// « Concours » côte à côte en bas — ce qui fait trois zones à repérer pour quatre
+        /// boutons. Regroupées en une seule rangée, dans l'ordre où on en a besoin :
+        /// sortir d'abord, puis les deux activités, la sortie vers le jardin en dernier.
+        /// </summary>
+        private void BuildActionRow(Transform outer)
+        {
+            // Largeur fixe et centrée, comme « Sortir au jardin » et « Concours » l'étaient
+            // déjà sur ce même cadre : 636, pour tenir dans les 658 que laisse le contour
+            // de la fiche (680 de large, moins l'incrustation de bord de UIKit.Surface).
+            var row = UIKit.Rect(outer, "Actions", new Vector2(636f, 56f));
+            row.anchorMin = new Vector2(0.5f, 0f);
+            row.anchorMax = new Vector2(0.5f, 0f);
+            row.pivot = new Vector2(0.5f, 0f);
+            row.anchoredPosition = new Vector2(0f, 14f);
+
+            var layout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
+            layout.spacing = 8f;
+            layout.childForceExpandWidth = false;
+            layout.childControlWidth = false;
+            layout.childForceExpandHeight = false;
+            layout.childControlHeight = false;
+            layout.childAlignment = TextAnchor.MiddleCenter;
+
+            // Toujours en premier, et rouge comme partout ailleurs dans le jeu : sortir
+            // d'un écran plein se fait au même endroit, quel que soit l'écran.
+            UIKit.PillButton(row, "Fermer", new Vector2(100f, 56f),
+                UIKit.Coral, new Color(0.62f, 0.2f, 0.1f), Color.white, Toggle);
+
+            var train = UIKit.PillButton(row, "Dresser", new Vector2(112f, 56f),
+                UIKit.Teal, UIKit.TealDark, Color.white, SendToDressage);
+            _trainButton = train.gameObject;
+
+            _outdoor = UIKit.PillButton(row, "Sortir au jardin", new Vector2(200f, 56f),
+                UIKit.Teal, UIKit.TealDark, Color.white, ToggleOutdoor);
+            _outdoorLabel = _outdoor.GetComponentInChildren<Text>();
+
+            // Le concours, en or : c'est l'action qui rapporte le plus sur cet écran — et
+            // la seule qui rapporte du prestige.
+            UIKit.PillButton(row, "Concours", new Vector2(200f, 56f),
+                UIKit.Gold, UIKit.GoldDark, UIKit.Ink, SendToAgility);
         }
 
         /// <summary>
         /// L'onglet qui déplie la fiche : le nom du chien, et rien d'autre. En bas à
-        /// gauche, le seul coin encore libre — le bandeau des pièces tient le haut droit,
-        /// la plaque de la pièce le haut centre, « Boutique » le bas droit, et l'étagère
-        /// d'outils le bas centre.
+        /// gauche — le bandeau des pièces tient le haut droit, la plaque de la pièce le
+        /// haut centre, et le menu (carnet, boutique, élevage) le bas droit.
         /// </summary>
         private void BuildTab(Transform parent)
         {
