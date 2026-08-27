@@ -35,6 +35,10 @@ namespace PensionRoyale.Diagnostics
             var host = new GameObject("Captures de diagnostic");
             Object.DontDestroyOnLoad(host);
             host.AddComponent<Runner>();
+
+            // La surveillance des murs tourne dès le départ : un enfoncement qui ne dure
+            // qu'une image ne se verrait pas sur une capture prise cinq secondes plus tard.
+            host.AddComponent<WallWatch>();
         }
 
         /// <summary>Le porteur de la coroutine : une capture demande d'attendre.</summary>
@@ -231,6 +235,47 @@ namespace PensionRoyale.Diagnostics
                             else
                             {
                                 Dump();
+                            }
+
+                            // L'inventaire des écrans : lequel est monté, lequel est
+                            // allumé, et dans quel ordre ils se dessinent. « L'écran ne se
+                            // déclenche pas » a trois causes possibles — pas construit,
+                            // pas allumé, ou allumé sous un autre — et une capture ne les
+                            // distingue pas.
+                            if (System.Array.IndexOf(
+                                    System.Environment.GetCommandLineArgs(), "-ecrans") >= 0)
+                            {
+                                var canvas = FindFirstObjectByType<Canvas>();
+
+                                if (canvas != null)
+                                {
+                                    var lines = new System.Text.StringBuilder();
+                                    lines.AppendLine($"[Écrans] {canvas.transform.childCount} " +
+                                                     $"sous le canevas, du fond vers l'avant :");
+
+                                    for (var c = 0; c < canvas.transform.childCount; c++)
+                                    {
+                                        var child = canvas.transform.GetChild(c);
+                                        lines.AppendLine($"  {c,2}. {(child.gameObject.activeSelf ? "allumé " : "éteint ")}" +
+                                                         $"{child.name}");
+                                    }
+
+                                    Debug.Log(lines.ToString());
+                                }
+
+                                var departs = FindFirstObjectByType<UI.StayEndUI>();
+
+                                if (departs != null)
+                                {
+                                    Debug.Log(departs.Describe());
+                                }
+
+                                var watch = FindFirstObjectByType<WallWatch>();
+
+                                if (watch != null)
+                                {
+                                    Debug.Log(watch.Describe());
+                                }
                             }
 
                             if (System.Array.IndexOf(

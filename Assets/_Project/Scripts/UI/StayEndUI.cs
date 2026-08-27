@@ -41,6 +41,7 @@ namespace PensionRoyale.UI
                 if (runner.Game != null)
                 {
                     runner.Game.StayReady += OnStayReady;
+                    _subscribed = true;
                 }
             }
 
@@ -53,11 +54,46 @@ namespace PensionRoyale.UI
             {
                 runner.Changed -= Refresh;
 
-                if (runner.Game != null)
+                if (runner.Game != null && _subscribed)
                 {
                     runner.Game.StayReady -= OnStayReady;
+                    _subscribed = false;
                 }
             }
+        }
+
+        /// <summary>
+        /// Ce que l'écran croit savoir. « Il ne se déclenche pas » a trois causes
+        /// possibles — pas abonné, jamais prévenu, ou prévenu mais masqué — et rien à
+        /// l'écran ne les distingue.
+        /// </summary>
+        public string Describe() =>
+            $"[Départs] abonné : {_subscribed}, {_ready.Count} chien(s) prêt(s), " +
+            $"panneau {(_panel != null && _panel.gameObject.activeSelf ? "allumé" : "éteint")}, " +
+            $"gains en attente : {(runner != null && runner.HasPendingOfflineEarnings ? "oui" : "non")}";
+
+        private bool _subscribed;
+
+        /// <summary>
+        /// S'abonne dès que la partie existe, et pas seulement à l'activation.
+        ///
+        /// C'est la cause de « l'écran des départs ne se déclenche pas » : l'abonnement
+        /// était pris dans <c>OnEnable</c>, qui s'exécute avant que le runner ait chargé
+        /// la partie. <c>runner.Game</c> valait alors null, la condition passait
+        /// silencieusement à côté, et plus rien ne réessayait ensuite. Quatre séjours
+        /// concluables, un écran qui ne l'a jamais su.
+        ///
+        /// Un booléen suffit à ce que ce test ne coûte rien une fois l'abonnement pris.
+        /// </summary>
+        private void Update()
+        {
+            if (_subscribed || runner == null || runner.Game == null)
+            {
+                return;
+            }
+
+            runner.Game.StayReady += OnStayReady;
+            _subscribed = true;
         }
 
         private void OnStayReady(DogInstance dog)

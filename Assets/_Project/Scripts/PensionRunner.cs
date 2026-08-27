@@ -1098,7 +1098,7 @@ namespace PensionRoyale
             var lane = new[] { 0f, -7.5f, 7.5f, -3.5f, 3.5f };
             var x = lane[rank % lane.Length];
 
-            var spot = Free(gardenAnchor.position + new Vector3(x, 0f, 0f));
+            var spot = gardenAnchor.position + new Vector3(x, 0f, 0f);
 
             // Le rayon de promenade se **mesure** sur place, il ne se décrète plus.
             //
@@ -1110,7 +1110,7 @@ namespace PensionRoyale
             // au lieu de marcher, et ça se lit comme « il va n'importe où ».
             //
             // Mesuré plutôt que corrigé une fois : le jardin bougera encore.
-            MoveTo(view, spot, FreeRadius(spot), 0.35f, new Vector2(1.2f, 3.5f));
+            MoveTo(view, spot, FreeRadius(Free(spot)), 0.35f, new Vector2(1.2f, 3.5f));
         }
 
         /// <summary>
@@ -1247,13 +1247,23 @@ namespace PensionRoyale
             var agent = view.GetComponent<Interactions.DogAgent>();
             agent?.Stop();
 
-            view.transform.position = position;
+            // Jamais dans un meuble.
+            //
+            // Deux chiens ont été relevés en jeu **entièrement à l'intérieur** d'un
+            // décor : l'un dans une niche, l'autre sous la table de jardin. Ce n'est pas
+            // l'évitement qui a échoué, c'est qu'on les avait posés là. L'évitement ne
+            // peut alors plus rien : toutes les directions sont bloquées, le chien reste
+            // dedans, et ça se lit comme « il va dans le mur ».
+            //
+            // Tout passe par ici — chambre, chenil, jardin, retour de bain — donc c'est le
+            // seul endroit où mettre ce garde-fou.
+            view.transform.position = Free(position);
 
             var wander = view.GetComponent<Interactions.DogWander>();
 
             if (wander != null)
             {
-                wander.SetArea(position, radius, runChance, pause);
+                wander.SetArea(view.transform.position, radius, runChance, pause);
                 wander.Resume();
             }
         }
@@ -1761,7 +1771,9 @@ namespace PensionRoyale
             // chevaucher, et sans qu'aucun ne se retrouve contre un mur.
             var spread = (rank - (state.OccupantDogIds.Count - 1) * 0.5f) * 0.9f;
 
-            return anchor.position + anchor.right * spread;
+            // Et libre : l'écart de 90 cm posait un chien de la suite royale **dans** la
+            // niche, relevé en jeu à 42 cm d'enfoncement, c'est-à-dire son corps entier.
+            return Free(anchor.position + anchor.right * spread);
         }
 
         /// <summary>
