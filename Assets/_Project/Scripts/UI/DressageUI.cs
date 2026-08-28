@@ -74,6 +74,15 @@ namespace PensionRoyale.UI
                 _reveal = null;
             }
 
+            // Le chien se relève.
+            //
+            // Le dressage le laisse dans la dernière pose demandée — c'est tout son
+            // intérêt, il tient l'ordre tant qu'on ne lui en donne pas d'autre — mais
+            // fermer l'écran ne lui en donnait aucun. Un chien à qui on avait dit
+            // « couché » restait couché pour le reste de la partie, y compris en marchant.
+            _view?.PlayPose(Dogs.DogView.StateToStand, Dogs.DogView.StateStand,
+                () => _view?.PlayIdle());
+
             Audio.GameAudio.Play(Audio.GameSound.Fermeture);
             _root.gameObject.SetActive(false);
             _view = null;

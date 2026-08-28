@@ -1114,6 +1114,50 @@ namespace PensionRoyale
         }
 
         /// <summary>
+        /// Ce que l'agrandissement propose, et ce qui manque pour chaque pièce.
+        ///
+        /// « On ne peut pas acheter de nouvelle pièce » a deux sens opposés : soit
+        /// l'offre est refusée à juste titre — pas assez de pièces, pas assez de
+        /// prestige — soit elle est cassée. L'écran affiche le motif, mais on ne peut pas
+        /// le lire sur une capture de téléphone.
+        /// </summary>
+        public string DescribeExpansions()
+        {
+            var report = new System.Text.StringBuilder();
+            report.AppendLine($"[Agrandissement] {Game.Wallet.Coins} pièces, " +
+                              $"{Game.Prestige} prestige.");
+
+            foreach (var definition in roomDefinitions)
+            {
+                if (definition == null)
+                {
+                    continue;
+                }
+
+                var state = Game.Rooms.FindState(definition.RoomId);
+
+                if (state == null)
+                {
+                    report.AppendLine($"  {definition.RoomId,-22} AUCUN ÉTAT EN SAUVEGARDE");
+                    continue;
+                }
+
+                if (state.Unlocked)
+                {
+                    continue;
+                }
+
+                var offer = new UI.RoomUnlockOffer(definition, Game.Prestige, Game.Wallet.Coins);
+
+                report.AppendLine($"  {definition.RoomId,-22} prix {definition.UnlockPrice,4}, " +
+                                  $"prestige requis {definition.PrestigeRequired,2} : " +
+                                  $"{(offer.Affordable ? "ACHETABLE" : "refuse : " + offer.Refusal.Replace((char)10, ' '))}");
+            }
+
+            return report.ToString();
+        }
+
+        /// <summary>
         /// L'état des séjours : combien de tâches sont faites, et le séjour est-il
         /// concluable ?
         ///

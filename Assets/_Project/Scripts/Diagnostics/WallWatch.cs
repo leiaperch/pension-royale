@@ -92,6 +92,31 @@ namespace PensionRoyale.Diagnostics
                 report.AppendLine("  aucun contact.");
             }
 
+            // Et la pose de chacun, à l'instant du relevé. « Le chien se bloque en
+            // position couchée » ne se voit pas sur une capture prise ailleurs, et le nom
+            // de l'état joué le dit sans ambiguïté.
+            report.AppendLine("[Poses]");
+
+            foreach (var view in FindObjectsByType<DogView>(FindObjectsSortMode.None))
+            {
+                if (!view.IsBound)
+                {
+                    continue;
+                }
+
+                var animator = view.GetComponent<Animator>();
+
+                if (animator == null || animator.runtimeAnimatorController == null)
+                {
+                    continue;
+                }
+
+                var clips = animator.GetCurrentAnimatorClipInfo(0);
+                var playing = clips.Length > 0 ? clips[0].clip.name : "(aucun)";
+
+                report.AppendLine($"  {view.Instance.DisplayName,-12} {playing}");
+            }
+
             return report.ToString();
         }
     }

@@ -263,6 +263,13 @@ namespace PensionRoyale.Diagnostics
                                     Debug.Log(lines.ToString());
                                 }
 
+                                var pension = FindFirstObjectByType<PensionRunner>();
+
+                                if (pension != null)
+                                {
+                                    Debug.Log(pension.DescribeExpansions());
+                                }
+
                                 var departs = FindFirstObjectByType<UI.StayEndUI>();
 
                                 if (departs != null)
