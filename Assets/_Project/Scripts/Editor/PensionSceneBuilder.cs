@@ -750,15 +750,27 @@ namespace PensionRoyale.EditorTools
             // une bande d'herbe rase en bas d'écran, qui se lisait comme du vide.
             const float fenceZ = -12.8f;
 
-            for (var x = -14f; x <= 14f; x += 2f)
+            // La clôture suit la largeur du bâtiment, elle ne se code plus en dur.
+            //
+            // Elle valait ±14 m, ce qui allait pour quatre chambres. Chaque chambre
+            // achetée en ajoute cinq et le bâtiment grandit **des deux côtés**, étant
+            // centré : à sept chambres il déborderait de trois mètres et demi de part et
+            // d'autre d'un jardin resté à sa taille d'origine. Un jardin plus étroit que
+            // sa maison se voit immédiatement.
+            //
+            // Le plancher de 14 m garde le jardin plus large que le bâtiment tant qu'on
+            // n'a pas beaucoup agrandi : une pelouse au ras des murs n'est pas un jardin.
+            var gardenHalf = Mathf.Max(14f, totalWidth * 0.5f + 2f);
+
+            for (var x = -gardenHalf; x <= gardenHalf; x += 2f)
             {
                 Place("SM_Env_Fence_White_Straight_01", new Vector3(x, 0f, fenceZ), 0f, garden);
             }
 
             for (var z = fenceZ; z < gardenZ + 3.5f; z += 2f)
             {
-                Place("SM_Env_Fence_White_Straight_01", new Vector3(-14f, 0f, z), 90f, garden);
-                Place("SM_Env_Fence_White_Straight_01", new Vector3(14f, 0f, z), 90f, garden);
+                Place("SM_Env_Fence_White_Straight_01", new Vector3(-gardenHalf, 0f, z), 90f, garden);
+                Place("SM_Env_Fence_White_Straight_01", new Vector3(gardenHalf, 0f, z), 90f, garden);
             }
 
             Place("SM_Env_Tree_01", new Vector3(-15.8f, 0f, gardenZ - 1f), 0f, garden);
@@ -940,7 +952,7 @@ namespace PensionRoyale.EditorTools
             // mètre carré contre 1,70 dans la salle de bain, qui est la seule pièce dont
             // personne ne s'est jamais plaint. Le garnissage se cale donc sur elle plutôt
             // que sur une impression. Voir DecorProbe.
-            ScatterGarden(garden, fenceZ, gardenZ);
+            ScatterGarden(garden, fenceZ, gardenZ, gardenHalf);
 
             // Et le vent, sur tout ce qui est feuillu, jardin comme arrière-plan.
             InstallAmbientLife(garden, backdrop);
@@ -2306,7 +2318,8 @@ namespace PensionRoyale.EditorTools
         /// des clôtures où les chiens ne vont pas : une touffe qui compte comme un mur
         /// ferait contourner le jardin entier.
         /// </summary>
-        private static void ScatterGarden(Transform garden, float fenceZ, float gardenZ)
+        private static void ScatterGarden(Transform garden, float fenceZ, float gardenZ,
+            float halfWidth)
         {
             var takenAt = new List<Vector2>();
             var takenRadius = new List<float>();
@@ -2401,8 +2414,8 @@ namespace PensionRoyale.EditorTools
             // --- Massifs le long des deux clôtures latérales. ---
             for (var z = fenceZ + 1.6f; z < gardenZ + 2f; z += 1.7f)
             {
-                Claim($"SM_Env_Bush_0{seed % 4 + 1}", -13.1f, z, 0.6f, seed * 37f);
-                Claim($"SM_Env_FlowerPatch_0{seed % 3 + 1}", 13.1f, z, 0.6f, seed * 53f);
+                Claim($"SM_Env_Bush_0{seed % 4 + 1}", -(halfWidth - 0.9f), z, 0.6f, seed * 37f);
+                Claim($"SM_Env_FlowerPatch_0{seed % 3 + 1}", halfWidth - 0.9f, z, 0.6f, seed * 53f);
                 seed++;
             }
 
@@ -2426,7 +2439,7 @@ namespace PensionRoyale.EditorTools
                     // Bien au large de la clôture : les piquets font deux mètres de long,
                     // donc un rayon d'un mètre, et tout ce qu'on posait à 14,7 tombait
                     // dedans.
-                    var depth = 15.5f + rank * 1.35f + (seed % 3) * 0.25f;
+                    var depth = halfWidth + 1.5f + rank * 1.35f + (seed % 3) * 0.25f;
 
                     // Rayon volontairement court : hors du terrain, les massifs ont le
                     // droit de se toucher, c'est même ce qui en fait une masse plutôt
@@ -2455,7 +2468,7 @@ namespace PensionRoyale.EditorTools
             // pas, si bien que la suite ne visitait que cinq bandes en z et retombait
             // indéfiniment sur des cases déjà prises. Cent trente touffes demandées, seize
             // posées.
-            var spanX = 26.8f;
+            var spanX = halfWidth * 2f - 1.2f;
 
             // Le semis s'arrête à 1,80 m du couloir, et non au ras du bâtiment. Le premier
             // jet montait jusqu'à z = -3,0, soit exactement le bord du couloir : une touffe
@@ -2468,7 +2481,7 @@ namespace PensionRoyale.EditorTools
 
             for (var i = 0; i < 900 && placed < 165; i++)
             {
-                var x = -13.4f + (i * stepX) % spanX;
+                var x = -(halfWidth - 0.6f) + (i * stepX) % spanX;
                 var z = fenceZ + 0.8f + (i * stepZ) % spanZ;
 
                 // Les fleurs restent en périphérie : au milieu de la pelouse, elles se

@@ -21,6 +21,6 @@ MonoBehaviour:
   prestigeRequired: 0
   prestigeValue: 2
   comfort:
-  - need: 2
-    decayMultiplier: 0.9
+  - need: 3
+    decayMultiplier: 0.8
   rarity: 0

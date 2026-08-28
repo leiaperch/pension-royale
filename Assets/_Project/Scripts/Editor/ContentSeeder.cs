@@ -50,6 +50,19 @@ namespace PensionRoyale.EditorTools
             new RoomSeed { id = "chambre_moyenne", name = "Chambre moyenne",  maxSize = DogSize.Medium, capacity = 1, slots = 4, calm = 0.6f,  price = 280, prestige = 1 },
             new RoomSeed { id = "suite_royale",    name = "Suite royale",     maxSize = DogSize.Large,  capacity = 2, slots = 8, calm = 0.95f, price = 900, prestige = 5 },
 
+            // L'agrandissement au-delà de la suite royale.
+            //
+            // Une partie avancée se retrouvait avec près de quatre mille pièces et **une
+            // seule** pièce encore verrouillée, qui demandait plus de prestige qu'elle
+            // n'en avait : plus rien à acheter, donc plus de raison de gagner. Ces trois
+            // chambres donnent un emploi à l'argent et une suite à la progression.
+            //
+            // Le palier de prestige monte plus vite que le prix : le prestige ne s'achète
+            // qu'en décorant, c'est donc lui qui rythme, et l'argent qui suit.
+            new RoomSeed { id = "chambre_grande",  name = "Grande chambre",   maxSize = DogSize.Large,  capacity = 1, slots = 5, calm = 0.7f,  price = 1200, prestige = 3 },
+            new RoomSeed { id = "chambre_double",  name = "Chambre double",   maxSize = DogSize.Medium, capacity = 2, slots = 6, calm = 0.65f, price = 1800, prestige = 6 },
+            new RoomSeed { id = "suite_deluxe",    name = "Suite de luxe",    maxSize = DogSize.Large,  capacity = 2, slots = 8, calm = 0.95f, price = 2600, prestige = 9 },
+
             // Le chenil se débloque par prestige, jamais par un prix récurrent (GDD §2.1) :
             // le prix reste à 0, seul le palier de prestige gate le déblocage. chenil_01
             // est à prestige 0 : la joueuse commence toujours avec un résident à elle
@@ -59,7 +72,13 @@ namespace PensionRoyale.EditorTools
             // libre pour la première adoption d'un pensionnaire attaché (GDD §2), sans
             // attendre chenil_02.
             new RoomSeed { id = "chenil_01", name = "Chenil",          maxSize = DogSize.Large, capacity = 2, slots = 4, calm = 0.8f,  price = 0, prestige = 0,  kind = RoomKind.Chenil },
-            new RoomSeed { id = "chenil_02", name = "Chenil agrandi",  maxSize = DogSize.Large, capacity = 3, slots = 6, calm = 0.85f, price = 0, prestige = 10, kind = RoomKind.Chenil }
+            // Abaissé de 10 à 6. À dix, il était le dernier verrou d'une partie qui avait
+            // déjà tout ouvert : la joueuse arrivait à sept de prestige avec quatre mille
+            // pièces et n'avait plus aucun achat possible, sans qu'on lui dise que seul
+            // le décor fait monter le prestige. Six se franchit avec deux ou trois
+            // décorations, et le palier suivant reprend le relais.
+            new RoomSeed { id = "chenil_02", name = "Chenil agrandi",  maxSize = DogSize.Large, capacity = 3, slots = 6, calm = 0.85f, price = 0, prestige = 6, kind = RoomKind.Chenil },
+            new RoomSeed { id = "chenil_03", name = "Grand chenil",    maxSize = DogSize.Large, capacity = 3, slots = 8, calm = 0.9f,  price = 0, prestige = 12, kind = RoomKind.Chenil }
         };
 
         private static readonly DecorSeed[] Decor =
