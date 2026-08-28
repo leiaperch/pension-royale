@@ -346,6 +346,19 @@ namespace PensionRoyale.Dogs
             _routine = StartCoroutine(TimedRoutine(StateReaction, duration, null));
         }
 
+        /// <summary>
+        /// Le chien joue-t-il vraiment son repos ?
+        ///
+        /// C'est la seule question qui permette à un composant d'ambiance de savoir s'il
+        /// a le droit d'intervenir. « Ne rien faire » ne se déduit ni de l'agent, qui
+        /// n'est pas toujours celui qui pilote, ni de <see cref="IsBusy"/>, qui ne
+        /// couvre que les séquences à rappel : sur le parcours d'agility, la position est
+        /// pilotée directement et le chien court sans qu'aucun des deux ne le signale.
+        /// </summary>
+        public bool IsResting =>
+            animator != null && animator.runtimeAnimatorController != null &&
+            animator.GetCurrentAnimatorStateInfo(0).IsName(StateIdle);
+
         public void PlayIdle() => Swap(StateIdle);
         public void PlayWalk() => Swap(StateWalk);
         public void PlayRun() => Swap(StateRun);

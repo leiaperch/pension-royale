@@ -65,7 +65,18 @@ namespace PensionRoyale.Interactions
 
         private void Update()
         {
-            if (_view == null || !_view.IsBound || _view.IsBusy ||
+            // La condition qui compte est « le chien joue son repos », et non « aucun
+            // des composants que je connais ne le pilote ».
+            //
+            // Les trois tests ci-dessous ne voyaient rien du parcours d'agility, où la
+            // position est pilotée directement par le contrôleur du parcours : le chien
+            // courait, l'agent ne bougeait pas, aucune séquence n'était en cours, et
+            // l'ambiance venait donc le faire renifler en plein saut. Toutes les
+            // animations du parcours en paraissaient cassées.
+            //
+            // Se fier à l'état réellement joué couvre aussi le bain, le dressage et tout
+            // ce qu'on branchera demain, sans avoir à y penser.
+            if (_view == null || !_view.IsBound || !_view.IsResting || _view.IsBusy ||
                 (_agent != null && _agent.IsMoving) ||
                 (_crossing != null && _crossing.IsCrossing))
             {
@@ -105,17 +116,13 @@ namespace PensionRoyale.Interactions
                     continue;
                 }
 
-                // « Assis » est une pose tenue et non une action : elle passe par sa
-                // transition et le chien y reste, jusqu'à ce qu'on lui demande autre chose
-                // ou qu'il reparte se promener.
-                if (Actions[i].state == DogView.StateSit)
-                {
-                    _view.PlayPose(DogView.StateToSit, DogView.StateSit);
-                }
-                else
-                {
-                    _view.PlayAction(Actions[i].state);
-                }
+                // Toutes minutées, y compris « assis ».
+                //
+                // La pose tenue convient au dressage, où un ordre doit durer, mais pas
+                // ici : un chien assis n'est plus au repos, donc l'ambiance cessait de
+                // le regarder et il restait assis jusqu'à ce qu'un autre système le fasse
+                // marcher. Minutée, la pose retombe d'elle-même.
+                _view.PlayAction(Actions[i].state);
 
                 return;
             }

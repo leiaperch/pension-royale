@@ -22,7 +22,7 @@ namespace PensionRoyale.Diagnostics
         /// autres si quelque chose apparaît ensuite — une interface qui se monte en
         /// retard, une caméra qui dérive vers le décor.
         /// </summary>
-        private static readonly float[] Moments = { 1.5f, 3f, 4.5f, 6f, 7.5f };
+        private static readonly float[] Moments = { 1.5f, 3f, 4.5f, 6f, 7.5f, 12f, 14f, 16f, 19f, 23f, 27f };
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Install()
@@ -39,6 +39,9 @@ namespace PensionRoyale.Diagnostics
             // La surveillance des murs tourne dès le départ : un enfoncement qui ne dure
             // qu'une image ne se verrait pas sur une capture prise cinq secondes plus tard.
             host.AddComponent<WallWatch>();
+
+            // Le pilote du parcours : il ne fait rien tant qu'aucun parcours ne tourne.
+            host.AddComponent<AgilityAutopilot>();
         }
 
         /// <summary>Le porteur de la coroutine : une capture demande d'attendre.</summary>
@@ -190,6 +193,18 @@ namespace PensionRoyale.Diagnostics
                     // le menu, puis la pension, puis une chambre, puis la fiche du chien.
                     // C'est la seule façon d'aller voir un écran qui ne s'ouvre qu'au
                     // doigt, et donc de le juger sans l'appareil sous la main.
+                    // Le relevé du parcours part à la **dernière** capture : au moment
+                    // des écrans, la course n'a pas encore commencé et il ne dirait rien.
+                    if (i == Moments.Length - 1)
+                    {
+                        var pilot = FindFirstObjectByType<AgilityAutopilot>();
+
+                        if (pilot != null)
+                        {
+                            Debug.Log(pilot.Describe());
+                        }
+                    }
+
                     if (!Guided)
                     {
                         continue;
@@ -218,6 +233,17 @@ namespace PensionRoyale.Diagnostics
                         // Et, si on le demande, l'écran de dressage : il ne s'ouvre que
                         // depuis la fiche du chien, donc il n'y a aucun autre moyen de le
                         // voir sans l'appareil sous la main.
+                        // Le parcours d'agility, qu'aucune capture n'avait jamais montré :
+                        // il faut ouvrir la fiche d'un chien puis taper « Concours », donc
+                        // il n'existe aucun autre moyen de le voir sans l'appareil en main.
+                        case 4 when System.Array.IndexOf(
+                                System.Environment.GetCommandLineArgs(), "-concours") >= 0:
+                            // À 7,5 s et non 6 : la rangée d'actions de la fiche n'est
+                            // montée qu'une image après son ouverture, et l'appui tombait
+                            // dans le vide.
+                            Press("Bouton Concours");
+                            break;
+
                         case 3:
                             if (System.Array.IndexOf(
                                     System.Environment.GetCommandLineArgs(), "-carnet") >= 0)
@@ -277,7 +303,7 @@ namespace PensionRoyale.Diagnostics
                                     Debug.Log(departs.Describe());
                                 }
 
-                                var watch = FindFirstObjectByType<WallWatch>();
+                                    var watch = FindFirstObjectByType<WallWatch>();
 
                                 if (watch != null)
                                 {

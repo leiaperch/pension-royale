@@ -40,8 +40,24 @@ namespace PensionRoyale.Agility
                                  "ligne et le premier obstacle avant que ça commence.")]
         private float countdownSeconds = 2.5f;
 
-        [SerializeField, Tooltip("Hauteur du saut, en mètres.")]
-        private float jumpHeight = 0.9f;
+        // Les hauteurs de franchissement ne sont plus un réglage unique.
+        //
+        // Le parcours soulevait le chien sur une parabole de 90 cm, la même pour les cinq
+        // agrès, **sans jouer le moindre clip de saut** : il traversait en courant, pattes
+        // au sol, pendant qu'un code le portait. C'est exactement ce qui a été corrigé au
+        // jardin, et le parcours avait son propre code, écrit avant.
+        //
+        // Les valeurs viennent du même relevé, sur les mêmes prefabs : voir
+        // CrossHeightProbe et PensionSceneBuilder.SampleHoleCentre.
+        // Relevé sur le parcours joué par le pilote automatique : à 1,52 les **pattes** du
+        // chien passaient à 1,08 m pour une barre à 1,23, donc dedans. La hauteur visée
+        // s'applique au pivot, alors que ce qui doit passer est le point le plus bas du
+        // corps, et l'écart entre les deux dépend de la pose du clip à cet instant. Réglé
+        // par mesure : 1,80 met les pattes à une bonne dizaine de centimètres au-dessus.
+        private const float HaieHeight = 1.80f;
+        private const float CerceauHeight = 0.87f; // centre du trou, ouverture 1,08 m
+        private const float RampeTop = 0.94f;      // sommet du plan incliné
+        private const float BasculeTop = 0.78f;    // plateau uni de la table
 
         [SerializeField, Tooltip("Vitesse de déport latéral. À 3,5 m/s le chien traverse " +
                                  "les 1,8 m d'une porte de slalom à l'autre en un demi-" +
@@ -61,8 +77,25 @@ namespace PensionRoyale.Agility
 
         private float _speed;
         private float _countdown;
-        private float _jumpLeft;
-        private float _jumpSpan;
+        private AgilityObstacleKind _crossKind;
+        private float _crossAt = float.NegativeInfinity;
+        private bool _crossing;
+        private bool _crossSmall;
+        private bool _airborne;
+        private bool _crossHopping;
+        private bool _crossClipPlayed;
+        private float _crossLastHeight;
+
+        /// <summary>
+        /// Demi-longueur de la portion sautée, en mètres.
+        ///
+        /// Elle valait 0,90 m, ce qui à quatre mètres par seconde fait 0,45 s en l'air
+        /// alors que la phase aérienne du clip en dure 0,90 : le chien retombait au sol
+        /// pendant que son animation le montrait encore en vol. C'est ce décalage qui
+        /// faisait « le saut n'est pas bon », et il se règle en accordant la cadence du
+        /// clip à la longueur parcourue plutôt qu'en espérant qu'elles coïncident.
+        /// </summary>
+        private const float AirHalfSpan = 1.6f;
 
         /// <summary>Les marqueurs rangés comme les règles les rangent : par distance.</summary>
         private AgilityObstacleMarker[] _ordered;
@@ -230,14 +263,70 @@ namespace PensionRoyale.Agility
             direction = (direction * Mathf.Max(0.5f, _speed * Run.SpeedMultiplier)
                          + side * drift).normalized;
 
-            if (_jumpLeft > 0f)
+            if (_crossing)
             {
-                _jumpLeft = Mathf.Max(0f, _jumpLeft - Time.deltaTime);
+                var along = Run.Distance - _crossAt;
+                var wanted = CrossProfile(_crossKind, along);
 
-                // Une parabole, pas une montée linéaire : un saut à vitesse constante
-                // ressemble à un ascenseur.
-                var t = _jumpSpan > 0.0001f ? 1f - _jumpLeft / _jumpSpan : 1f;
-                position.y += jumpHeight * 4f * t * (1f - t);
+                if (_airborne)
+                {
+                    // L'instant du clip se **calcule** depuis la position, il ne s'accumule
+                    // pas : c'est la seule façon que la phase aérienne du clip couvre
+                    // exactement la portion sautée, quelle que soit l'allure du chien.
+                    var air = _crossSmall ? DogView.HopAir : DogView.JumpAir;
+                    var takeOff = _crossSmall ? DogView.HopTakeoff : DogView.JumpTakeoff;
+
+                    var t = Mathf.Clamp01((along + AirHalfSpan) / (AirHalfSpan * 2f));
+                    var clipTime = takeOff + t * air;
+
+                    var lift = _crossSmall
+                        ? dog.HopLiftAt(clipTime)
+                        : dog.JumpLiftAt(clipTime);
+
+                    position.y += Mathf.Max(0f, wanted - lift);
+
+                    // Et la cadence de lecture suit la même règle : le clip doit parcourir
+                    // sa phase aérienne pendant que le chien parcourt la portion sautée.
+                    var pace = Mathf.Max(1f, _speed * Run.SpeedMultiplier);
+                    dog.SetStrideRate(air * pace / (AirHalfSpan * 2f));
+                }
+                else
+                {
+                    position.y += wanted;
+
+                    // Sur une rampe ou une table, l'animation suit la pente : le chien
+                    // bondit sur les bords francs et trotte sur le plat. C'est la vitesse
+                    // verticale qui départage, comme au jardin.
+                    var rise = Time.deltaTime > 0.0001f
+                        ? (wanted - _crossLastHeight) / Time.deltaTime
+                        : 0f;
+
+                    _crossLastHeight = wanted;
+
+                    var wantsHop = Mathf.Abs(rise) > 0.7f;
+
+                    if (wantsHop != _crossHopping)
+                    {
+                        _crossHopping = wantsHop;
+
+                        if (_crossHopping)
+                        {
+                            dog.PlayHop();
+                        }
+                        else
+                        {
+                            dog.PlayRun();
+                        }
+                    }
+                }
+
+                // Fini une fois l'agrès dépassé et le chien revenu au sol.
+                if (along > AirHalfSpan && wanted <= 0.001f)
+                {
+                    _crossing = false;
+                    _crossHopping = false;
+                    dog.PlayRun();
+                }
             }
 
             dog.transform.position = position;
@@ -245,8 +334,13 @@ namespace PensionRoyale.Agility
 
             // La cadence des pattes suit l'allure réelle, ralentissement compris : c'est
             // ce qui fait qu'un chien qui trébuche ne pédale pas à pleine vitesse.
-            var stride = dog.GetStrideSpeed(true);
-            dog.SetStrideRate(stride > 0.01f ? _speed * Run.SpeedMultiplier / stride : 1f);
+            // Pas pendant un franchissement : le clip de saut a sa propre durée, et la
+            // caler sur l'allure au sol le jouerait au ralenti ou en accéléré.
+            if (!_crossing)
+            {
+                var stride = dog.GetStrideSpeed(true);
+                dog.SetStrideRate(stride > 0.01f ? _speed * Run.SpeedMultiplier / stride : 1f);
+            }
         }
 
         /// <summary>
@@ -312,13 +406,111 @@ namespace PensionRoyale.Agility
             }
         }
 
+        /// <summary>
+        /// Engage le franchissement de l'agrès qu'on vient de valider.
+        ///
+        /// Piloté par la **distance** le long du tracé et non par un compte à rebours :
+        /// c'est la position de l'agrès qui dit où le chien doit être en l'air, et un
+        /// chien ralenti par une faute doit rester en l'air plus longtemps, pas retomber
+        /// avant l'obstacle. Même raisonnement que les fenêtres de tir, qui sont en mètres.
+        /// </summary>
         private void Jump()
         {
-            // La durée du saut se prend sur la distance de franchissement, pas sur une
-            // constante : à allure lente, un saut de 0,4 s laisserait le chien retomber
-            // avant la haie.
-            _jumpSpan = Mathf.Clamp(2.2f / Mathf.Max(0.5f, _speed), 0.3f, 0.9f);
-            _jumpLeft = _jumpSpan;
+            var index = Run.NextIndex - 1;
+
+            if (index < 0 || index >= _ordered.Length)
+            {
+                return;
+            }
+
+            _crossKind = _ordered[index].Kind;
+            _crossAt = _ordered[index].Distance;
+            _crossing = _crossKind != AgilityObstacleKind.Slalom;
+            _airborne = _crossKind == AgilityObstacleKind.Haie ||
+                        _crossKind == AgilityObstacleKind.Cerceau;
+            _crossSmall = _crossKind != AgilityObstacleKind.Haie;
+            _crossHopping = false;
+            _crossClipPlayed = false;
+            _crossLastHeight = 0f;
+
+            // La rampe et la table ne se sautent pas : on y monte et on les parcourt.
+            // C'est ce qui les distingue d'une haie, et le parcours les traitait comme
+            // tout le reste — un bond par-dessus, pattes repliées, sans jamais poser une
+            // patte dessus.
+            if (!_crossing || !_airborne)
+            {
+                return;
+            }
+
+            // Le clip se choisit sur la hauteur à franchir : le grand saut soulève de
+            // 1,30 m à lui seul, ce qui convient à une haie et survole un cerceau dont le
+            // trou est à 87 cm.
+            if (_crossSmall)
+            {
+                dog.PlayHop();
+            }
+            else
+            {
+                dog.PlayJump();
+            }
+
+            _crossClipPlayed = true;
+        }
+
+        /// <summary>
+        /// Le dessus de l'agrès à cette distance-là de son centre, en mètres.
+        ///
+        /// Une haie et un cerceau se franchissent en l'air, sur une parabole ; une rampe
+        /// se gravit et se redescend ; une table se monte, se traverse à plat et se quitte
+        /// de l'autre côté. Les quatre profils tiennent ici, seul endroit où la forme d'un
+        /// agrès est décrite.
+        /// </summary>
+        public static float CrossProfile(AgilityObstacleKind kind, float along)
+        {
+            switch (kind)
+            {
+                case AgilityObstacleKind.Haie:
+                case AgilityObstacleKind.Cerceau:
+                {
+                    if (Mathf.Abs(along) > AirHalfSpan)
+                    {
+                        return 0f;
+                    }
+
+                    var t = (along + AirHalfSpan) / (AirHalfSpan * 2f);
+                    var peak = kind == AgilityObstacleKind.Haie ? HaieHeight : CerceauHeight;
+
+                    return peak * 4f * t * (1f - t);
+                }
+
+                case AgilityObstacleKind.Rampe:
+                    return Plateau(along, RampeTop, 0.5f, 1.5f);
+
+                case AgilityObstacleKind.Bascule:
+                    return Plateau(along, BasculeTop, 0.6f, 1.1f);
+
+                default:
+                    return 0f;
+            }
+        }
+
+        /// <summary>
+        /// Un plateau plat entre deux pentes adoucies : plat jusqu'à
+        /// <paramref name="flat"/> de part et d'autre du centre, puis descente jusqu'à
+        /// <paramref name="foot"/>.
+        /// </summary>
+        private static float Plateau(float along, float top, float flat, float foot)
+        {
+            var d = Mathf.Abs(along);
+
+            if (d >= foot)
+            {
+                return 0f;
+            }
+
+            return d <= flat
+                ? top
+                : top * Mathf.SmoothStep(1f, 0f, (d - flat) / (foot - flat));
         }
 
         private void ReadTap()
