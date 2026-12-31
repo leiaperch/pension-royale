@@ -8,7 +8,7 @@ telles quelles en annexe, chacune tracée vers la mécanique qui la couvre.
 
 **Diffusion : APK privé, offert à Lou. Pas de Play Store, pas de monétisation, pas de
 publicité.** Ça a trois conséquences qui traversent tout le document : les licences non
-commerciales redeviennent utilisables (voir [D-005](DECISIONS.md)), le jalon 4 se réduit
+commerciales redeviennent utilisables, le jalon 4 se réduit
 à un APK signé et installable, et la seule utilisatrice du jeu est aussi sa
 co-conceptrice. On optimise pour qu'elle y joue, pas pour un public.
 
@@ -372,8 +372,7 @@ action ne doit être perdue si le joueur ferme l'app en plein milieu.
 ## 6bis. Direction artistique
 
 Stylisé bas-poly, style POLYGON de Synty : facettes visibles, couleurs plates, pas de
-texture détaillée, tout l'univers mappé sur des atlas de couleurs. Voir
-[D-006](DECISIONS.md).
+texture détaillée, tout l'univers mappé sur des atlas de couleurs.
 
 Ce choix n'est pas qu'esthétique, il porte trois décisions de production :
 
@@ -420,8 +419,8 @@ Trois gabarits de proportions au maximum (petit, moyen, grand), gérés par éch
 blendshapes sur le même rig.
 
 Le principe a été validé sur un cas réel le 2026-08-05 (rig Rigify partagé à 55 os chez
-RetroStyle Games, voir [D-001](DECISIONS.md)), et il reste le critère de sélection. Le
-pack retenu est désormais Synty POLYGON Dog, voir [D-006](DECISIONS.md) : son partage de
+RetroStyle Games), et il reste le critère de sélection. Le
+pack retenu est désormais Synty POLYGON Dog : son partage de
 rig entre les 18 modèles est **à vérifier avant achat**, au même protocole.
 
 ### 7.3 Orientation et interface

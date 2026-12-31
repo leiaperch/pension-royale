@@ -21,7 +21,7 @@ namespace PensionRoyale.Dogs
     /// Tout ce qui définit une race. Ticket J1-03.
     ///
     /// Le pack Synty fournit les 18 races comme autant de maillages d'un même FBX sur un
-    /// squelette unique (voir docs/DECISIONS.md, D-008). Une race est donc décrite ici par
+    /// squelette unique. Une race est donc décrite ici par
     /// un prefab et ses matériaux de robe, pas par un rig ni des animations qui lui
     /// seraient propres : les 88 clips sont communs à tout le monde.
     ///

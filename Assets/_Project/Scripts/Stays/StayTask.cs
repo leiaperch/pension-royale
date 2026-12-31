@@ -77,7 +77,7 @@ namespace PensionRoyale.Stays
         /// C'est aussi ce qui rend le paiement juste. Le tarif vaut « jours × satisfaction »,
         /// et un chien repart dès ses tâches finies : si le travail ne montait pas avec la
         /// durée, accepter un séjour de cinq jours rapporterait cinq fois plus pour le même
-        /// effort. Voir [D-009](../../../docs/DECISIONS.md).
+        /// effort.
         /// </summary>
         /// <param name="individualTemperament">Tempérament propre du chien. Omis dans les
         /// appels existants et par les tests : on retombe alors sur celui de la race, comme
