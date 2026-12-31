@@ -1,6 +1,6 @@
 # Pension Royale — Game Design Document
 
-Titre de travail. Clone de Dog Hotel, mobile en priorité, avec un volet élevage.
+Titre de travail. Jeu mobile inspiré de Dog Hotel, avec un volet élevage.
 Unity 6 / URP / Android d'abord, iOS ensuite.
 
 Source du concept : échange avec Lou (juillet 2026). Ses demandes brutes sont reprises

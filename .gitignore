@@ -74,3 +74,10 @@ tests.xml
 
 # Copies de travail des sondes
 .scratch/
+
+# Notes de travail : gardees sur le poste
+/HANDOFF.md
+/accueil.png
+/docs/GAUNTLET.md
+/docs/REFERENCE_DOGHOTEL.md
+/docs/BACKLOG.md

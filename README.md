@@ -1,124 +1,69 @@
-# Pension Royale
+<p align="center"><img src="docs/images/banner.jpg" alt="Pension Royale: a dog in front of the boarding house and its garden" width="100%"></p>
 
-Jeu mobile de gestion d'une pension pour chiens, avec un volet élevage.
-Unity 6 · URP · Android · **paysage**.
+<h1 align="center">Pension Royale</h1>
 
-Projet personnel, offert à Lou qui en est la co-conceptrice. Pas de publication sur un
-store, pas de monétisation : l'objectif est un APK installable sur son téléphone.
+<p align="center">A dog boarding house to run from your phone, with a breeding side.<br>
+Made with Unity 6 for Android, co-designed with my sister Lou.<br>
+<a href="https://altaxia.fr/projets/downloads/pension-royale.apk">Download the APK (60 MB)</a> · <a href="https://www.altaxia.fr/projets/pension-royale/">Project page</a> · <a href="README.fr.md">Lire en français</a></p>
 
----
+A client drops off a dog, with its story and its quirks. You feed it, groom it, wash it and play with it, then hand it back and get paid. The coins go into rooms, kennels and decoration, which bring in more demanding dogs.
 
-## Documentation
+Lou asked for two things that contradict each other: dogs that leave once they are happy, and puppies to raise. So the game has two kinds of dogs. **Boarders** come and go and bring in coins. **Residents** stay, grow up, train and have litters.
 
-| Document | Contenu |
+| | |
 |---|---|
-| [docs/GDD.md](docs/GDD.md) | Game design : boucles, mécaniques, économie, direction artistique, contraintes techniques |
-| [docs/BACKLOG.md](docs/BACKLOG.md) | 4 jalons, tickets avec critères d'acceptation |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Décisions tranchées, avec les mesures qui les justifient |
+| ![Reception with its desk and waiting room](docs/images/reception.jpg) | ![Bedroom with a kennel, baskets and bowls](docs/images/bedroom.jpg) |
+| **Reception**, where clients drop off their dogs. | **Bedrooms**, to unlock and decorate. |
+| ![Bathroom with its tub](docs/images/bathroom.jpg) | ![Dog walk on the agility course](docs/images/agility.jpg) |
+| **Bathroom**, where you scrub the dirt off with a finger. | **Agility course**, played on timing. |
 
-Les deux idées structurantes, si vous ne lisez qu'une chose :
+## What is in the game
 
-- **Deux catégories de chiens.** Les pensionnaires sont transitoires et rapportent des
-  pièces ; les résidents sont permanents et servent la collection et l'élevage.
-- **Un seul rig canin partagé** par les 18 races, ce qui rend l'ajout d'une race presque
-  gratuit. Vérifié, voir [D-008](docs/DECISIONS.md).
+- Ten breeds, fifteen character traits and a personality for each dog
+- Needs that go down over time, including while the game is closed, up to a limit
+- Ten rooms and kennels, ten decorations and ten accessories to wear
+- Litters of one to five puppies, with a coat inherited from both parents
+- An agility course where the timing of each jump makes the score
 
----
+## Genetics you can explain
 
-## Mise en route
+Each parent carries two coat genes and passes on one of them. The first one drawn shows, the other travels. A coat can skip a generation and come back in a grandchild, which gives a reason to raise more than one litter.
 
-### 1. Assets requis, non inclus
-
-Le dépôt ne contient **pas** les packs Synty : ce sont des assets payants, non
-redistribuables, et ils pèsent plus de 500 Mo en Git LFS.
-
-| Pack | Prix | Rôle |
-|---|---|---|
-| [POLYGON Dog Pack](https://syntystore.com/products/polygon-dog) | 99,99 $ | 18 races, 77 animations |
-| [POLYGON Town Pack](https://syntystore.com/products/polygon-town-pack) | 49,99 $ | Pension, jardin, mobilier, personnages |
-
-Importer les deux `.unitypackage` dans le projet. Ils se déposent sous `Assets/Synty/`,
-qui est ignoré par Git.
-
-> **Licence à l'achat unique uniquement.** L'abonnement SyntyPass ne donne aucun droit
-> perpétuel : à sa résiliation on ne peut plus faire évoluer le projet. Voir
-> [D-007](docs/DECISIONS.md).
-
-### 2. Génération du contenu
-
-Une fois les packs importés, dans l'éditeur, menu **Pension Royale** :
-
-1. `Générer les races du jalon 1` — crée les 4 races et leur catalogue
-2. `Construire la coque de chien` — assemble le prefab `Dog` à partir de `SK_Dog_ALL_01`
-3. `Construire l'écran titre` — reconstruit la scène de menu
-4. `Construire le banc d'essai chiens` — scène de vérification des performances
-
-Tous ces outils sont rejouables sans effet de bord : ils recréent ce qu'ils produisent.
-
----
-
-## Organisation du code
-
-```
-Assets/_Project/
-  Scripts/Dogs/      données et runtime des chiens
-  Scripts/Menu/      écran titre
-  Scripts/Editor/    outils de génération (aucun code de jeu)
-  ScriptableObjects/ races et catalogue
-  Scenes/            MainMenu, Pension, BancChiens
-  Settings/          URP, volume, contrôleurs d'animation
+```mermaid
+flowchart LR
+    M["Mother<br>two coat genes"] -- "one gene" --> P["Puppy"]
+    F["Father<br>two coat genes"] -- "one gene" --> P
+    P --> V["Visible coat"]
+    P --> H["Hidden gene"]
+    H -. "next litter" .-> G["Grandchild"]
 ```
 
-Le contenu est **data-driven** : ajouter une race ou une déco se fait dans l'inspecteur,
-sans écrire de C#.
+Everything is drawn from a seed. Closing and reopening the app gives the same puppies, so there is no point in rolling the dice again.
 
----
+## How it is built
 
-## Pièges déjà rencontrés
+- **One skeleton for every breed.** Animations, accessories and dirt spots are set up once and work on all dogs.
+- **Scenes built by code.** Rooms, garden, agility course and menus come out of editor tools, in the *Pension Royale* menu. 55 of the 189 C# scripts are such tools.
+- **Content in data files.** A breed, a trait, a room or a decoration is a ScriptableObject, added without writing code.
+- **Tests on the rules.** Needs, payments, saves, genetics and scoring are covered by EditMode tests.
 
-Notés ici parce qu'ils coûtent chacun une heure quand on retombe dessus.
+![The whole boarding house and its garden, seen from the editor](docs/images/overview.jpg)
 
-- **`AssetDatabase.FindAssets("nom t:GameObject")` remonte le FBX autant que le prefab.**
-  Instancier le FBX donne un objet tout gris : ses matériaux ne sont pas extraits. Filtrer
-  sur `t:Prefab` et vérifier l'extension.
-- **Les clips Synty portent du root motion.** Assigner un contrôleur fait décoller le
-  chien du sol dans l'éditeur. Porter la position sur un objet d'ancrage parent.
-- **Charger un asset avant `EditorSceneManager.NewScene`** invalide la référence : le
-  contrôle de nullité passe, puis l'affectation écrit un null silencieux.
-- **Le projet est en New Input System seul.** `StandaloneInputModule` lève une
-  `InvalidOperationException` dès la première frame ; utiliser `InputSystemUIInputModule`.
-- **`git filter-branch` réécrit aussi le répertoire de travail.** Sortir `Assets/Synty`
-  de l'historique a supprimé les fichiers du disque, et le projet s'est retrouvé sans
-  aucun modèle. Réimporter les deux packages suffit à réparer, mais il faut le savoir
-  avant de lancer la commande.
-- **Un Quad Unity montre sa face du côté -Z.** `Quaternion.LookRotation(normale)` pointe
-  son +Z le long de la normale, donc la face visible regarde vers l'intérieur de l'objet
-  et le back-face culling la supprime. Il faut `LookRotation(-normale)`. Symptôme
-  trompeur : le décor a l'air vide alors que les objets sont bien là, à la bonne place et
-  à la bonne taille.
-- **`SkinnedMeshRenderer.BakeMesh` rend des positions dans l'espace du renderer**, pas
-  dans celui de la racine de l'objet, et le maillage est animé. Il faut convertir en
-  monde puis rattacher à l'os le plus proche, sinon les décorations restent figées dans
-  la pose de cuisson.
-- **Un générateur qui réutilise son résultat précédent ment.** `BuildBench` ne
-  reconstruisait la coque que si elle manquait : un composant ajouté à `BuildShell`
-  n'arrivait jamais sur un prefab déjà généré. Ces outils recréent toujours ce qu'ils
-  produisent.
+## Open the project
 
----
+The art comes from two paid Synty packs. Their licence does not allow sharing the files, so they are **not in this repository** and the scenes will look empty without them.
 
-## Tests
+1. Install Unity 6000.0.51f1 with Android support.
+2. Import [POLYGON Dog Pack](https://syntystore.com/products/polygon-dog) and [POLYGON Town Pack](https://syntystore.com/products/polygon-town-pack). They go into `Assets/Synty`.
+3. Run *Pension Royale > Tout reconstruire* to rebuild the scenes.
+4. Run *Pension Royale > Construire l'APK* to build the Android app.
 
-```bash
-"C:\Program Files\Unity\Hub\Editor\6000.0.51f1\Editor\Unity.exe" -batchmode -runTests -projectPath . -testPlatform EditMode -testResults TestResults.xml
-```
+The code comments and the [design document](docs/GDD.md) are in French.
 
-Les tests couvrent la dégradation des besoins : plancher après une longue absence,
-plafond de rattrapage, équivalence entre un grand pas et beaucoup de petits, horloge qui
-recule, et relecture d'une sauvegarde antérieure à l'ajout d'un besoin.
+## Credits and rights
 
----
+Code and game design: Léïa Percherancier. The five music tracks were made for the game. Co-design and testing: Lou. The idea started from the mobile game *Dog Hotel*.
 
-## État
+Models and animations: [Synty Studios](https://syntystore.com). Sound effects: [Kenney](https://kenney.nl) (CC0). Font: Nunito (SIL Open Font License).
 
-Jalon 1 en cours. Voir les tickets du dépôt pour le détail.
+No open source licence. You are welcome to read the code; please ask before reusing anything, music included.
